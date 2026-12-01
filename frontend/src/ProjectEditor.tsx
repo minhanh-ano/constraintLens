@@ -137,17 +137,44 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, searchQuery = "" }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "" }: TaskListProps & {
   onMove: (index: number, status: KanbanStatus) => void;
   onAssign?: (index: number, memberId: string | null) => void;
   searchQuery?: string;
   onAdd?: (status: KanbanStatus) => void;
+  onRemove?: (index: number) => void;
+  canRemove?: (index: number) => boolean;
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<KanbanStatus | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const board = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<number | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement>(null);
+  const [contextMenu, setContextMenu] = useState<{ index: number; x: number; y: number; anchor: HTMLElement; confirmDelete: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!contextMenuRef.current?.contains(event.target as Node)) setContextMenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setContextMenu(null);
+      contextMenu.anchor.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
+    contextMenuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [contextMenu]);
 
   useEffect(() => {
     if (restoreFocus.current !== null) {
@@ -210,7 +237,14 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const member = members.find((item) => item.id === task.assignee_id);
                     const locked = lockedTasks.has(task.id);
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}>
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          setContextMenu({ index, x: Math.min(event.clientX, window.innerWidth - 256),
+                            y: Math.min(event.clientY, window.innerHeight - 310),
+                            anchor: event.currentTarget.querySelector<HTMLElement>("button") ?? event.currentTarget,
+                            confirmDelete: false });
+                        }}>
                         <div className="flex items-start gap-1.5">
                           {!locked && <span draggable className="-ml-1 inline-grid h-6 w-5 shrink-0 cursor-grab place-items-center rounded text-zinc-400 hover:bg-white/5 active:cursor-grabbing" title="Kéo để chuyển trạng thái"
                             onDragStart={(event) => {
@@ -275,6 +309,59 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
           })}
         </div>
       </div>
+      {contextMenu && (() => {
+        const task = tasks[contextMenu.index];
+        if (!task) return null;
+        const member = members.find((item) => item.id === task.assignee_id);
+        const prerequisiteNames = task.dependencies.map((id) => {
+          const prerequisite = tasks.find((item) => item.id === id);
+          return prerequisite ? `${id}: ${prerequisite.name}` : id;
+        });
+        const dependents = tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id));
+        const deletable = canRemove?.(contextMenu.index) ?? false;
+        const editable = !lockedTasks.has(task.id);
+        return <div ref={contextMenuRef} role="menu" aria-label={`Thao tác với ${task.name}`} className="task-context-menu"
+          style={{ left: Math.max(8, contextMenu.x), top: Math.max(8, contextMenu.y) }}
+          onKeyDown={(event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const items = [...(contextMenuRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)') ?? [])];
+            const current = items.indexOf(document.activeElement as HTMLButtonElement);
+            const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+              : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+            items[next]?.focus();
+          }}>
+          <div className="task-context-summary">
+            <div className="task-context-title"><strong>{task.name}</strong><span>{task.id}</span></div>
+            {!contextMenu.confirmDelete ? <>
+              <dl>
+                <div><dt>Trạng thái</dt><dd>{task.status ?? "To Do"}</dd></div>
+                <div><dt>Nhóm</dt><dd>{taskCategory(task)}</dd></div>
+                <div><dt>Thời lượng</dt><dd>{task.duration} ngày</dd></div>
+                <div><dt>Phụ trách</dt><dd>{member?.name ?? "Chưa phân công"}</dd></div>
+                <div><dt>Tiên quyết</dt><dd>{prerequisiteNames.length ? prerequisiteNames.join(", ") : "Không có"}</dd></div>
+              </dl>
+              <div className="task-context-actions">
+                {editable && <button type="button" role="menuitem" onClick={() => { setContextMenu(null); onEdit(contextMenu.index); }}><Pencil size={14} aria-hidden="true" /> Chỉnh sửa công việc</button>}
+                {onRemove && <button type="button" role="menuitem" className="task-context-delete" disabled={!deletable}
+                  onClick={() => setContextMenu({ ...contextMenu, confirmDelete: true })}>
+                  <Trash2 size={14} aria-hidden="true" /> Xóa công việc
+                </button>}
+                {!deletable && onRemove && <p className="task-context-note">Chỉ xóa được việc chưa bắt đầu và chưa có báo cáo tiến độ.</p>}
+              </div>
+            </> : <div className="task-context-confirm" role="alert">
+              <p>Xóa công việc này? {dependents.length > 0 && `Các việc ${dependents.map((item) => item.id).join(", ")} sẽ mất liên kết tiên quyết với ${task.id}.`}</p>
+              <div>
+                <button type="button" role="menuitem" onClick={() => setContextMenu({ ...contextMenu, confirmDelete: false })}>Giữ lại</button>
+                <button type="button" role="menuitem" className="task-context-delete" onClick={() => {
+                  setContextMenu(null);
+                  onRemove?.(contextMenu.index);
+                }}>Xóa công việc</button>
+              </div>
+            </div>}
+          </div>
+        </div>;
+      })()}
     </>
   );
 }
