@@ -305,6 +305,23 @@ export default function App() {
   const acceptedAssessment = accepted ? assessDeadline(accepted, acceptedDeadline) : null;
   const outdated = accepted !== null && (accepted.scheduleRevision !== scheduleRevision ||
     accepted.calendar.project_start_date !== calendar.project_start_date);
+  const projectMilestones = [
+    { label: "Chuẩn bị", done: ir.tasks.length > 0 && members.length > 0 && !!calendar.project_start_date },
+    { label: "Lập kế hoạch", done: accepted !== null && !outdated },
+    { label: "Theo dõi tiến độ", done: confirmedProgress !== null },
+  ];
+  const nextMilestone = projectMilestones.findIndex((milestone) => !milestone.done);
+  const projectProgressPercent = Math.round(projectMilestones.filter((milestone) => milestone.done).length / projectMilestones.length * 100);
+  const currentStage = nextMilestone < 0 ? 2 : nextMilestone;
+  const nextStepText = nextMilestone === 0
+    ? ir.tasks.length === 0 ? "Chọn mẫu hoặc thêm công việc" : members.length === 0 ? "Thêm thành viên phụ trách" : "Chọn ngày bắt đầu"
+    : nextMilestone === 1 ? accepted && outdated ? "Cập nhật lịch theo thay đổi mới" : "Mở kế hoạch để tính lịch"
+      : nextMilestone === 2 ? "Ghi nhận tiến độ thực tế" : "Dự án đã có báo cáo tiến độ";
+  function continueProject() {
+    if (nextMilestone === 0) goTo("setup", ir.tasks.length === 0 ? "source-heading" : members.length === 0 ? "members-heading" : "calendar-heading");
+    else if (nextMilestone === 1) goTo("planning", "solve-heading");
+    else goTo("recovery", "progress-heading");
+  }
   const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
   const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
   const lockedTasks = new Set(completed.keys());
@@ -798,6 +815,31 @@ export default function App() {
               </div>
               <HelpButton />
             </div>
+            <section className="project-journey" aria-label="Tiến độ dự án">
+              <div className="project-journey-topline">
+                <div className="project-journey-copy">
+                  <strong>{nextMilestone < 0 ? "Bạn đã hoàn tất các bước chính" : `Dự án đang ở bước ${currentStage + 1}/3: ${projectMilestones[currentStage].label}`}</strong>
+                  <span>{projectMilestones.filter((milestone) => milestone.done).length}/3 giai đoạn hoàn tất · Tiếp theo: {nextStepText}</span>
+                </div>
+                <button type="button" className="project-journey-action" onClick={continueProject}>
+                  {nextMilestone < 0 ? "Tiếp tục theo dõi" : "Làm tiếp"} <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="project-journey-track" role="progressbar" aria-label="Tiến độ dự án" aria-valuemin={0} aria-valuemax={100} aria-valuenow={projectProgressPercent}>
+                <span style={{ width: `${projectProgressPercent}%` }} />
+              </div>
+              <ol className="project-journey-steps">
+                {projectMilestones.map((milestone, index) => (
+                  <li key={milestone.label} className={milestone.done ? "is-complete" : index === currentStage ? "is-current" : ""}>
+                    <button type="button" aria-current={index === currentStage ? "step" : undefined}
+                      onClick={() => index === 0 ? goTo("setup", "source-heading") : index === 1 ? goTo("planning", "solve-heading") : goTo("recovery", "progress-heading")}>
+                      <span className="project-journey-number">{milestone.done ? <Check size={12} aria-hidden="true" /> : index + 1}</span>
+                      {milestone.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
           </div>
         </header>
 
