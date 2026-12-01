@@ -47,6 +47,22 @@ class GeneratePlanningRequest(ClarifyPlanningRequest):
         return clarifications
 
 
+class SuggestDurationRequest(DraftModel):
+    project_name: Label
+    task_name: Label
+    category: Label
+    prerequisites: list[Label] = Field(max_length=20)
+
+
+class DurationSuggestion(DraftModel):
+    duration_days: Annotated[int, Field(strict=True, ge=1, le=365)]
+    reason: Label
+
+
+class GeminiDurationSuggestion(DurationSuggestion):
+    pass
+
+
 class GeminiClarification(DraftModel):
     goal: Label | None
     questions: list[Label] = Field(max_length=3)
