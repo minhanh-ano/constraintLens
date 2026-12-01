@@ -214,6 +214,9 @@
   .setup-flow-topline { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.75rem; }
   .setup-flow-topline > div { display: grid; gap: 0.3rem; }
   .setup-manual-start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding-top: 0.25rem; }
+  .setup-manual-summary { display: grid; width: 100%; gap: 0.65rem; padding-top: 0.5rem; }
+  .setup-manual-summary ul { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.25rem; color: var(--muted); font-size: 0.8125rem; }
+  .setup-manual-summary > button { justify-self: start; }
   .setup-next-button { justify-self: start; margin-top: 0.25rem; }
   .setup-ready { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
   .setup-ready-icon { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 12px; background: #dcfff1; color: #216e4e; }
