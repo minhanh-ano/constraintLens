@@ -139,7 +139,7 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
           {asking.goal && <p className="helper break-words">Mục tiêu dự kiến · {decodeHtmlEntities(asking.goal)}</p>}
           {asking.questions.length > 0 ? (
             <fieldset className="grid gap-3" disabled={!!phase} aria-describedby="clarification-help">
-              <p id="clarification-help" className="helper">Bạn có thể trả lời một vài câu hoặc để trống những câu muốn bỏ qua. Nhấn Enter để tạo bản nháp; Shift+Enter để xuống dòng.</p>
+              <p id="clarification-help" className="helper">Bạn có thể trả lời một vài câu hoặc để trống những câu muốn bỏ qua.</p>
               {asking.questions.map(({ id, text }) => (
                 <label key={id} className="field break-words">{decodeHtmlEntities(text)}
                   <textarea className="control w-full resize-y" rows={2} maxLength={1000}
@@ -168,7 +168,7 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
                 }
               }} />
           </label>
-          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được. Nhấn Enter để tiếp tục; Shift+Enter để xuống dòng.</p>
+          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được.</p>
         </>
       )}
       <div className="setup-draft-actions">
