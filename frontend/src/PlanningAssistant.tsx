@@ -4,6 +4,15 @@ import { generateProjectDraft, type DraftRequestUpdates } from "./draft";
 import { cancelPlanningRequest, confirmPlanningDraft, planningApi, type ClarificationSession, type PlanningApplyTarget } from "./planning";
 import type { PlanningClarification, PlanningDraftResult, QuestionID, SchedulingIR } from "./types";
 
+function decodeHtmlEntities(value: string) {
+  if (!value.includes("&")) return value;
+  return value.replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (entity, hex: string | undefined, decimal: string | undefined) => {
+    const codePoint = Number.parseInt(hex ?? decimal ?? "", hex ? 16 : 10);
+    return codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ? String.fromCodePoint(codePoint) : entity;
+  });
+}
+
 type PlanningStep = "describe" | "clarify" | "review";
 type PlanningPhase = "clarifying" | "generating" | "confirming";
 
@@ -127,14 +136,20 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
       {asking ? (
         <>
           <h3 id="clarification-heading" tabIndex={-1} className="section-title">Làm rõ yêu cầu</h3>
-          {asking.goal && <p className="helper break-words">Mục tiêu dự kiến · {asking.goal}</p>}
+          {asking.goal && <p className="helper break-words">Mục tiêu dự kiến · {decodeHtmlEntities(asking.goal)}</p>}
           {asking.questions.length > 0 ? (
             <fieldset className="grid gap-3" disabled={!!phase} aria-describedby="clarification-help">
               <p id="clarification-help" className="helper">Bạn có thể trả lời một vài câu hoặc để trống những câu muốn bỏ qua.</p>
               {asking.questions.map(({ id, text }) => (
-                <label key={id} className="field break-words">{text}
+                <label key={id} className="field break-words">{decodeHtmlEntities(text)}
                   <textarea className="control w-full resize-y" rows={2} maxLength={1000}
-                    value={asking.answers[id] ?? ""} onChange={(event) => assistant.changeAnswer(id, event.target.value)} />
+                    value={asking.answers[id] ?? ""} onChange={(event) => assistant.changeAnswer(id, event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        void assistant.generate(false);
+                      }
+                    }} />
                 </label>
               ))}
             </fieldset>
