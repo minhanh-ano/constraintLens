@@ -94,6 +94,7 @@ export function DateField({
           <CalendarDays size={16} aria-hidden="true" />
         </button>
       </div>
+      <p className="helper date-hint">Nhập ngày/tháng/năm, ví dụ 02/12/2026, hoặc chọn ngày trong lịch.</p>
       {showError && <p className="date-error" id={inputError}>{error}</p>}
       <dialog ref={dialog} className="calendar-dialog panel" aria-labelledby={calendarTitle} onClose={() => {
         setCursor("");

@@ -138,7 +138,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
           {todoReview.length > 0 && (
             <section className="notice warning progress-review" aria-labelledby="progress-review-heading">
               <h4 id="progress-review-heading" className="font-semibold">Xác nhận công việc chưa bắt đầu</h4>
-              <p role="status">{todoReview.length} công việc đã đến ngày bắt đầu dự kiến và vẫn ở trạng thái To Do. Hãy kiểm tra tiến độ thực tế.</p>
+              <p role="status">Ngày bắt đầu dự kiến của {todoReview.length} việc đã tới, nhưng trạng thái vẫn là “Chưa làm (To Do)”. Hãy kiểm tra danh sách; nếu các việc này thật sự chưa bắt đầu, đánh dấu ô xác nhận bên dưới.</p>
               <ul className="review-list">
                 {todoReview.map(({ id, name, plannedStart }) => (
                   <li key={id}>
