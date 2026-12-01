@@ -139,13 +139,13 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
           {asking.goal && <p className="helper break-words">Mục tiêu dự kiến · {decodeHtmlEntities(asking.goal)}</p>}
           {asking.questions.length > 0 ? (
             <fieldset className="grid gap-3" disabled={!!phase} aria-describedby="clarification-help">
-              <p id="clarification-help" className="helper">Bạn có thể trả lời một vài câu hoặc để trống những câu muốn bỏ qua.</p>
+              <p id="clarification-help" className="helper">Bạn có thể trả lời một vài câu hoặc để trống những câu muốn bỏ qua. Nhấn Enter để tạo bản nháp; Shift+Enter để xuống dòng.</p>
               {asking.questions.map(({ id, text }) => (
                 <label key={id} className="field break-words">{decodeHtmlEntities(text)}
                   <textarea className="control w-full resize-y" rows={2} maxLength={1000}
                     value={asking.answers[id] ?? ""} onChange={(event) => assistant.changeAnswer(id, event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
+                      if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                         event.preventDefault();
                         void assistant.generate(false);
                       }
@@ -162,13 +162,13 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
               value={assistant.prompt} maxLength={12000} aria-describedby="description-help"
               placeholder="Ví dụ: Tôi muốn làm một trang web nhận đơn hàng cho cửa hàng nhỏ."
               onChange={(event) => assistant.changePrompt(event.target.value)} onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                   event.preventDefault();
                   void assistant.clarify();
                 }
               }} />
           </label>
-          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được.</p>
+          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được. Nhấn Enter để tiếp tục; Shift+Enter để xuống dòng.</p>
         </>
       )}
       <div className="setup-draft-actions">
