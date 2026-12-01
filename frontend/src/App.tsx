@@ -293,26 +293,24 @@ export default function App() {
 
   const dateErrors = calendarErrors(calendar, dateInputs.deadline);
   const localErrors = [...dateErrors, ...schedulingErrors(ir)];
-  const setupSteps = [
-    { label: "Công việc", detail: ir.tasks.length ? `${ir.tasks.length} việc đã thêm` : "Thêm hoặc tạo việc", complete: ir.tasks.length > 0, target: "source-heading" },
-    { label: "Thành viên", detail: members.length ? `${members.length} người trong nhóm` : "Thêm người phụ trách", complete: members.length > 0, target: "members-heading" },
-    { label: "Ngày bắt đầu", detail: calendar.project_start_date ? formatDate(calendar.project_start_date) : "Chọn ngày bắt đầu", complete: !!calendar.project_start_date, target: "calendar-heading" },
-  ];
-  const setupStepsComplete = setupSteps.filter((step) => step.complete).length;
   const { accepted, proposal, confirmedProgress } = plans;
+  const unassignedCount = ir.tasks.filter((task) => task.assignee_id == null).length;
   const planningProgress = plans.confirmedProgress?.snapshot ?? progressFromPlan(accepted);
   const acceptedDeadline = dateErrors.length ? accepted?.calendar.target_deadline_date : calendar.target_deadline_date;
   const acceptedAssessment = accepted ? assessDeadline(accepted, acceptedDeadline) : null;
   const outdated = accepted !== null && (accepted.scheduleRevision !== scheduleRevision ||
     accepted.calendar.project_start_date !== calendar.project_start_date);
   const projectSteps = [
-    { label: "Thêm công việc", detail: "Chọn mẫu có sẵn hoặc thêm các việc cần hoàn thành.", done: ir.tasks.length > 0 },
+    { label: "Chọn công việc", detail: "Chọn một mẫu có sẵn hoặc tự thêm những việc cần hoàn thành.", done: ir.tasks.length > 0 },
     { label: "Thêm thành viên", detail: "Thêm người sẽ phụ trách các công việc trong dự án.", done: members.length > 0 },
     { label: "Chọn ngày bắt đầu", detail: "Chọn ngày để ConstraintLens xếp lịch cho dự án.", done: !!calendar.project_start_date },
-    { label: "Tính và áp dụng lịch", detail: proposal?.source === "planning" && accepted === null
+    { label: "Phân công công việc", detail: unassignedCount > 0
+      ? `Còn ${unassignedCount} việc chưa có người phụ trách. Chọn người ngay trên từng thẻ ở bảng công việc.`
+      : "Tất cả công việc đã có người phụ trách.", done: ir.tasks.length > 0 && unassignedCount === 0 },
+    { label: "Tính và áp dụng lịch", detail: proposal?.revision === plans.revision
       ? "Đã có lịch đề xuất. Xem lại rồi chấp nhận để tiếp tục." : accepted && outdated
         ? "Thông tin dự án đã thay đổi. Hãy tính lại để cập nhật lịch." : "Tính lịch ban đầu rồi xem và chấp nhận lịch đề xuất.",
-      done: accepted !== null && !outdated },
+      done: accepted !== null && !outdated && proposal?.revision !== plans.revision },
     { label: "Cập nhật tiến độ", detail: "Ghi nhận tình hình thực tế để theo dõi và điều chỉnh lịch.", done: confirmedProgress !== null },
   ];
   const nextStepIndex = projectSteps.findIndex((step) => !step.done);
@@ -321,11 +319,12 @@ export default function App() {
   const currentProjectStep = projectSteps[currentStepIndex];
   const projectProgressPercent = Math.round(completedProjectSteps / projectSteps.length * 100);
   function continueProject() {
-    if (nextStepIndex === 0) goTo("setup", "source-heading");
+    if (nextStepIndex === 0) goTo("setup", "template-gallery-heading");
     else if (nextStepIndex === 1) goTo("setup", "members-heading");
     else if (nextStepIndex === 2) goTo("setup", "calendar-heading");
-    else if (nextStepIndex === 3 && proposal?.source === "planning" && accepted === null) goTo("planning", "schedule-proposal");
-    else if (nextStepIndex === 3) goTo("planning", "solve-heading");
+    else if (nextStepIndex === 3) goTo("planning", "kanban-heading");
+    else if (nextStepIndex === 4 && proposal?.revision === plans.revision) goTo(proposal.source === "progress" ? "recovery" : "planning", "schedule-proposal");
+    else if (nextStepIndex === 4) goTo("planning", "solve-heading");
     else goTo("recovery", "progress-heading");
   }
   const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
@@ -829,7 +828,7 @@ export default function App() {
                   <span>{currentProjectStep.detail}</span>
                 </div>
                 <button type="button" className="project-journey-action" onClick={continueProject}>
-                  {nextStepIndex < 0 ? "Mở theo dõi tiến độ" : nextStepIndex === 0 ? "Thêm công việc" : nextStepIndex === 1 ? "Thêm thành viên" : nextStepIndex === 2 ? "Chọn ngày" : nextStepIndex === 3 && proposal?.source === "planning" && accepted === null ? "Xem lịch đề xuất" : nextStepIndex === 3 ? "Tính lịch" : "Cập nhật tiến độ"} <ArrowRight size={14} aria-hidden="true" />
+                  {nextStepIndex < 0 ? "Mở theo dõi tiến độ" : nextStepIndex === 0 ? "Chọn mẫu bắt đầu" : nextStepIndex === 1 ? "Thêm thành viên" : nextStepIndex === 2 ? "Chọn ngày" : nextStepIndex === 3 ? `Phân công ${unassignedCount} việc` : nextStepIndex === 4 && proposal?.revision === plans.revision ? "Xem lịch đề xuất" : nextStepIndex === 4 ? "Tính lịch" : "Cập nhật tiến độ"} <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
               <div className="project-journey-track" role="progressbar" aria-label="Tiến độ dự án" aria-valuemin={0} aria-valuemax={100} aria-valuenow={projectProgressPercent}>
@@ -877,30 +876,14 @@ export default function App() {
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
               ) : <p className="template-loading helper">Đang tải các mẫu dự án…</p>}
             </section>
-            <section className="recent-projects" aria-labelledby="recent-projects-heading">
-              <div className="template-gallery-heading"><div><h3 id="recent-projects-heading">Dự án gần đây</h3><p className="helper">Mở nhanh bảng việc của dự án đang làm.</p></div></div>
-              {ir.tasks.length ? <button type="button" className="recent-project-card" onClick={goToBoard}>
+            {ir.tasks.length > 0 && <section className="recent-projects" aria-labelledby="recent-projects-heading">
+              <div className="template-gallery-heading"><div><h3 id="recent-projects-heading">Dự án đang làm</h3><p className="helper">Mở nhanh bảng việc của dự án hiện tại.</p></div></div>
+              <button type="button" className="recent-project-card" onClick={goToBoard}>
                 <span className="recent-project-art" aria-hidden="true"><ListTodo size={25} /></span>
                 <span className="recent-project-copy"><strong>{ir.project_name}</strong><span>{ir.tasks.length} công việc · {members.length} thành viên</span></span>
                 <span className="recent-project-open">Mở bảng việc <ArrowRight size={14} aria-hidden="true" /></span>
-              </button> : <div className="recent-project-empty"><span className="recent-empty-icon"><LayoutGrid size={18} aria-hidden="true" /></span><span><strong>Chưa có dự án nào</strong><small>Chọn một mẫu ở trên hoặc tạo dự án mới để bắt đầu.</small></span></div>}
-            </section>
-            <section className="setup-progress" aria-label="Tiến độ thiết lập dự án">
-              <div className="setup-progress-heading">
-                <div><p className="font-semibold">Bắt đầu dự án</p><p className="helper">Hoàn tất các mục cơ bản để sẵn sàng lập lịch.</p></div>
-                <span className="setup-progress-count">{setupStepsComplete}/3 hoàn tất</span>
-              </div>
-              <div className="setup-step-list">
-                {setupSteps.map((step, index) => (
-                  <button key={step.label} type="button" className={`setup-step ${step.complete ? "is-complete" : ""}`}
-                    onClick={() => focusSection(step.target)} aria-label={`${step.label}: ${step.detail}`}>
-                    <span className="setup-step-icon" aria-hidden="true">{step.complete ? <Check size={15} /> : index + 1}</span>
-                    <span className="setup-step-copy"><strong>{step.label}</strong><span>{step.detail}</span></span>
-                    <ArrowRight size={15} aria-hidden="true" className="setup-step-arrow" />
-                  </button>
-                ))}
-              </div>
-            </section>
+              </button>
+            </section>}
             <div className="setup-grid">
               <section className="setup-source" aria-labelledby="source-heading">
                 <div className="section-bar">
@@ -1067,6 +1050,8 @@ export default function App() {
                   <ul className="mt-1 list-disc space-y-1 pl-4" aria-label="Điều kiện lập lịch">
                     {localErrors.map((error, index) => <li key={index}>{error}</li>)}
                   </ul>
+                  {unassignedCount > 0 && <button type="button" className="text-link mt-2 inline-flex items-center gap-1 underline"
+                    onClick={() => goTo("planning", "kanban-heading")}>Mở bảng để phân công <ArrowRight size={14} aria-hidden="true" /></button>}
                 </div>
               )}
               {feedback && (
@@ -1111,9 +1096,16 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng công việc</SectionTitle>
-                    <p className="helper mt-1">Kéo thẻ qua cột để cập nhật tiến độ. Chọn tên người để phân công nhanh.</p>
+                    <p className="helper mt-1">Mỗi thẻ là một việc. Chọn tên người trên thẻ để phân công.</p>
                   </div>
-                  {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
+                    {unassigned > 0 && members.length === 1 && ir.tasks.some((task) => task.assignee_id == null && !lockedTasks.has(task.id)) && <button type="button" className="button"
+                      onClick={() => changeProject((current) => ({ ...current, tasks: current.tasks.map((task) =>
+                        task.assignee_id == null && !lockedTasks.has(task.id) ? { ...task, assignee_id: members[0].id } : task) }))}>
+                      Gán các việc chưa hoàn thành cho {members[0].name}
+                    </button>}
+                  </div>
                 </div>
                 <div className="kanban-cover" style={{ backgroundImage: `linear-gradient(120deg, rgb(23 43 77 / 28%), rgb(23 43 77 / 12%)), url("${coverImage}")` }}>
                   <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
