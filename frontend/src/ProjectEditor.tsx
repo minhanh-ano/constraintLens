@@ -6,14 +6,21 @@ import type { EditableTask } from "./draft";
 import type { KanbanStatus, ProjectMember, Task } from "./types";
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
+const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
 const STATUS_COLORS: Record<KanbanStatus, string> = {
-  "To Do": "border-zinc-500",
-  Doing: "border-[var(--accent)] bg-[var(--accent-soft)]",
-  Done: "border-emerald-400 bg-emerald-400",
+  "To Do": "border-slate-400 bg-slate-400",
+  Doing: "border-blue-600 bg-blue-600",
+  Done: "border-emerald-600 bg-emerald-600",
 };
 
 export function taskCategory(task: Pick<Task, "category" | "kanban_stage">) {
   return task.category ?? task.kanban_stage;
+}
+
+function categoryTone(category: string) {
+  let hash = 0;
+  for (const character of category.toLocaleLowerCase("vi")) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  return CATEGORY_TONES[(hash >>> 0) % CATEGORY_TONES.length];
 }
 
 interface MembersProps {
@@ -130,8 +137,11 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, searchQuery = "" }: TaskListProps & {
   onMove: (index: number, status: KanbanStatus) => void;
+  onAssign?: (index: number, memberId: string | null) => void;
+  searchQuery?: string;
+  onAdd?: (status: KanbanStatus) => void;
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<KanbanStatus | null>(null);
@@ -153,6 +163,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
     setAnnouncement(`${task.id} đã chuyển sang ${status}.`);
   }
 
+  const query = searchQuery.trim().toLocaleLowerCase("vi");
+
   return (
     <>
       <p className="sr-only" role="status">{announcement}</p>
@@ -161,9 +173,14 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
         <div className="kanban-columns">
           {STATUSES.map((status) => {
             const columnTasks = tasks.map((task, index) => ({ task, index }))
-              .filter(({ task }) => (task.status ?? "To Do") === status);
+              .filter(({ task }) => {
+                if ((task.status ?? "To Do") !== status) return false;
+                if (!query) return true;
+                const member = members.find((item) => item.id === task.assignee_id);
+                return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
+              });
             return (
-              <section key={status} aria-label={status}
+              <section key={status} aria-label={status} data-status={status}
                 className={`kanban-column ${over === status ? "is-over" : ""}`}
                 onDragOver={(event) => {
                   if (dragging === null) return;
@@ -186,14 +203,14 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
                   <span className="badge ml-auto tabular-nums">{columnTasks.length}</span>
                 </div>
                 {columnTasks.length === 0 && (
-                  <p className="empty-state">Chưa có công việc</p>
+                  <p className="empty-state">{query ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
                 )}
                 <ul className="space-y-2">
                   {columnTasks.map(({ task, index }) => {
                     const member = members.find((item) => item.id === task.assignee_id);
                     const locked = lockedTasks.has(task.id);
                     return (
-                      <li key={`${task.id}-${index}`} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}>
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}>
                         <div className="flex items-start gap-1.5">
                           {!locked && <span draggable className="-ml-1 inline-grid h-6 w-5 shrink-0 cursor-grab place-items-center rounded text-zinc-400 hover:bg-white/5 active:cursor-grabbing" title="Kéo để chuyển trạng thái"
                             onDragStart={(event) => {
@@ -210,7 +227,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
                           <span className="max-w-[4rem] truncate font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                          <span className="badge">{taskCategory(task)}</span>
+                          <span className="category-chip" data-tone={categoryTone(taskCategory(task))}>{taskCategory(task)}</span>
                           <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden="true" />{task.duration} ngày</span>
                           {task.dependencies.length > 0 && (
                             <span className="inline-flex items-center gap-1" title={task.dependencies.join(", ")}>
@@ -218,11 +235,22 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
                             </span>
                           )}
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2" data-status-index={index}>
-                          <span className={`inline-flex min-w-0 items-center gap-1.5 break-words text-xs ${member ? "text-zinc-300" : "text-amber-300"}`}>
-                            <UserRound size={13} className="shrink-0" aria-hidden="true" />
-                            <span className="min-w-0">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
-                          </span>
+                        <div className="kanban-card-footer" data-status-index={index}>
+                          {onAssign && !locked ? (
+                            <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
+                              <span className="avatar" aria-hidden="true">{member?.name.trim().slice(0, 1).toLocaleUpperCase("vi") ?? <UserRound size={13} />}</span>
+                              <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
+                                onChange={(event) => onAssign(index, event.target.value || null)}>
+                                <option value="">Chưa phân công</option>
+                                {members.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                              </select>
+                            </label>
+                          ) : (
+                            <span className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
+                              <span className="avatar" aria-hidden="true">{member?.name.trim().slice(0, 1).toLocaleUpperCase("vi") ?? <UserRound size={13} />}</span>
+                              <span className="kanban-assignee-name">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
+                            </span>
+                          )}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
                             <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`} value="" onChange={(event) => {
                               restoreFocus.current = index;
@@ -237,6 +265,11 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove }: TaskList
                     );
                   })}
                 </ul>
+                {onAdd && (
+                  <button type="button" className="kanban-add-card" onClick={() => onAdd(status)}>
+                    <Plus size={15} aria-hidden="true" /> Thêm công việc
+                  </button>
+                )}
               </section>
             );
           })}

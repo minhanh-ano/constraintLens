@@ -10,32 +10,49 @@ export interface HelpApi {
 
 const GuideLauncher = createContext<((trigger: HTMLButtonElement) => void) | null>(null);
 const GUIDE_ID = "application-guide";
+type GuideDestination = "setup" | "calendar" | "board" | "progress";
 
 export function HelpButton() {
   const open = useContext(GuideLauncher);
   if (!open) return null;
   return (
     <button type="button" className="button guide-trigger" aria-haspopup="dialog"
+      aria-label="Hỏi ConstraintLens" title="Hướng dẫn sử dụng"
       onClick={(event) => open(event.currentTarget)}>
-      <CircleHelp size={16} aria-hidden="true" /> Hỏi ConstraintLens
+      <CircleHelp size={16} aria-hidden="true" /> Hướng dẫn
     </button>
   );
 }
 
-export function ApplicationGuide({ workspace, api, children }: { workspace: Workspace; api: HelpApi; children: ReactNode }) {
+export function ApplicationGuide({ workspace, api, onNavigate, children }: {
+  workspace: Workspace;
+  api: HelpApi;
+  onNavigate: (destination: GuideDestination) => void;
+  children: ReactNode;
+}) {
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
+  const navigating = useRef(false);
   return (
     <GuideLauncher.Provider value={setTrigger}>
       {children}
-      {trigger && <GuidePanel workspace={workspace} api={api} onClose={() => {
+      {trigger && <GuidePanel workspace={workspace} api={api} onNavigate={(destination) => {
+        navigating.current = true;
+        onNavigate(destination);
+      }} onClose={() => {
         setTrigger(null);
-        trigger.focus();
+        if (!navigating.current) trigger.focus();
+        navigating.current = false;
       }} />}
     </GuideLauncher.Provider>
   );
 }
 
-function GuidePanel({ workspace, api, onClose }: { workspace: Workspace; api: HelpApi; onClose: () => void }) {
+function GuidePanel({ workspace, api, onNavigate, onClose }: {
+  workspace: Workspace;
+  api: HelpApi;
+  onNavigate: (destination: GuideDestination) => void;
+  onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const activeQuestion = useRef<AbortController | null>(null);
@@ -90,17 +107,56 @@ function GuidePanel({ workspace, api, onClose }: { workspace: Workspace; api: He
     }
   }
 
+  function navigateTo(destination: GuideDestination) {
+    dialog.current?.close();
+    onNavigate(destination);
+  }
+
   return (
     <dialog id={GUIDE_ID} ref={dialog} aria-labelledby="application-guide-title" className="panel guide-dialog"
       onClose={() => { activeQuestion.current?.abort(); onClose(); }}>
       <header className="dialog-header guide-header">
         <h2 id="application-guide-title" className="section-title">
-          <CircleHelp size={16} aria-hidden="true" /> Hỏi ConstraintLens
+          <CircleHelp size={16} aria-hidden="true" /> Hướng dẫn sử dụng
         </h2>
         <button type="button" className="button quiet icon-button" aria-label="Đóng trợ giúp"
           onClick={() => dialog.current?.close()}><X size={18} aria-hidden="true" /></button>
       </header>
       <div className="guide-body">
+        <section className="guide-start" aria-labelledby="guide-start-title">
+          <div>
+            <span className="guide-start-kicker">BẮT ĐẦU NHANH</span>
+            <h3 id="guide-start-title">Làm quen trong 4 bước</h3>
+            <p className="helper">Không cần biết kỹ thuật. Cứ làm lần lượt theo hướng dẫn này.</p>
+          </div>
+          <ol className="guide-steps">
+            <li>
+              <span className="guide-step-number">1</span>
+              <div><strong>Tạo danh sách việc</strong><p>Chọn kịch bản mẫu hoặc mô tả dự án để ConstraintLens tạo bản nháp.</p></div>
+              <button type="button" className="guide-step-link" onClick={() => navigateTo("setup")}>Thiết lập</button>
+            </li>
+            <li>
+              <span className="guide-step-number">2</span>
+              <div><strong>Thêm người và chia việc</strong><p>Gán người phụ trách, thời lượng; kéo thẻ qua cột khi việc bắt đầu hoặc hoàn tất.</p></div>
+              <button type="button" className="guide-step-link" onClick={() => navigateTo("board")}>Mở bảng việc</button>
+            </li>
+            <li>
+              <span className="guide-step-number">3</span>
+              <div><strong>Để app xếp lịch</strong><p>Chọn ngày bắt đầu rồi bấm “Tính lịch ban đầu”. App xếp việc theo thời lượng và thứ tự cần làm trước.</p></div>
+              <button type="button" className="guide-step-link" onClick={() => navigateTo("calendar")}>Chọn ngày</button>
+            </li>
+            <li>
+              <span className="guide-step-number">4</span>
+              <div><strong>Cập nhật khi thực tế thay đổi</strong><p>Chấp nhận lịch, vào Tiến độ, nhập ngày báo cáo và cập nhật việc còn lại.</p></div>
+              <button type="button" className="guide-step-link" onClick={() => navigateTo("progress")}>Mở Tiến độ</button>
+            </li>
+          </ol>
+          <p className="guide-glossary"><strong>“Việc tiên quyết”</strong> là việc cần làm xong trước khi bắt đầu việc khác.</p>
+        </section>
+        <div className="guide-ask-heading">
+          <h3>Hỏi thêm nếu bạn cần</h3>
+          <p className="helper">Chọn câu hỏi gợi ý hoặc hỏi bằng lời của bạn.</p>
+        </div>
         <form onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
           <label className="field" htmlFor="application-guide-question">Câu hỏi về cách sử dụng</label>
           <div className="guide-form-row">
