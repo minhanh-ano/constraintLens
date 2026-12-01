@@ -202,6 +202,9 @@ export default function App() {
   const activeRequest = useRef<AbortController | null>(null);
   const [workspace, setWorkspace] = useState<Workspace>("setup");
   const [setupMethod, setSetupMethod] = useState<"choose" | "ai" | "manual" | "template">("choose");
+  const [taskStepConfirmed, setTaskStepConfirmed] = useState(false);
+  const [teamStepConfirmed, setTeamStepConfirmed] = useState(false);
+  const [dateStepConfirmed, setDateStepConfirmed] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [planningView, setPlanningView] = useState<"board" | "list" | "timeline">("board");
   const [taskSearch, setTaskSearch] = useState("");
@@ -220,10 +223,16 @@ export default function App() {
     const conflict = confirmed.tasks.find(({ id }) => usedTaskIds.has(id));
     if (conflict) throw new Error(`Mã ${conflict.id} đã từng được dùng trong dự án. Hãy đổi mã trong bản nháp rồi áp dụng lại.`);
     changeProject((current) => ({ ...confirmed, members: current.members }));
+    setTaskStepConfirmed(true);
     setSelectedPreset("");
     setHasPlanningResult(false);
     setFeedback({ message: "Đã áp dụng bản nháp. Chọn người phụ trách cho từng công việc.", errors: [] });
-    goTo("planning");
+    if (members.length && calendar.project_start_date) goTo("planning");
+    else {
+      setTeamStepConfirmed(false);
+      setDateStepConfirmed(false);
+      focusTarget.current = "setup-team-step-heading";
+    }
   });
   const previousAssistantStep = useRef(assistant.step);
 
@@ -277,25 +286,14 @@ export default function App() {
     else target?.scrollIntoView({ block: "start" });
   }
 
-  useEffect(() => {
-    if (focusTarget.current) {
-      focusSection(focusTarget.current);
-      focusTarget.current = null;
-    }
-  }, [workspace, planningView]);
-  useEffect(() => {
-    if (previousAssistantStep.current !== assistant.step && workspace === "setup") {
-      focusSection(assistant.step === "review" ? "draft-heading"
-        : assistant.step === "clarify" ? "clarification-heading" : "planning-description");
-    }
-    previousAssistantStep.current = assistant.step;
-  }, [assistant.step, workspace]);
   const nextMemberId = useRef(1);
 
   const dateErrors = calendarErrors(calendar, dateInputs.deadline);
   const localErrors = [...dateErrors, ...schedulingErrors(ir)];
   const setupStage = ir.tasks.length === 0 ? setupMethod === "choose" ? "choose" : "tasks"
-    : members.length === 0 ? "members" : !calendar.project_start_date || dateErrors.length ? "dates" : "ready";
+    : !taskStepConfirmed ? "tasks"
+      : members.length === 0 || !teamStepConfirmed ? "members"
+      : !dateStepConfirmed || !calendar.project_start_date || dateErrors.length ? "dates" : "ready";
   const setupDatesComplete = !!calendar.project_start_date && dateErrors.length === 0;
   const { accepted, proposal, confirmedProgress } = plans;
   const unassignedCount = ir.tasks.filter((task) => task.assignee_id == null).length;
@@ -305,9 +303,25 @@ export default function App() {
   const outdated = accepted !== null && (accepted.scheduleRevision !== scheduleRevision ||
     accepted.calendar.project_start_date !== calendar.project_start_date);
   const projectSteps = [
-    { label: "Chọn cách bắt đầu", detail: "Nhờ AI gợi ý, tự thêm công việc hoặc bắt đầu bằng một mẫu.", done: ir.tasks.length > 0 },
-    { label: "Thêm thành viên", detail: "Thêm người sẽ phụ trách các công việc trong dự án.", done: members.length > 0 },
-    { label: "Chọn ngày bắt đầu", detail: "Chọn ngày để ConstraintLens xếp lịch cho dự án.", done: !!calendar.project_start_date },
+    { label: ir.tasks.length ? "Xem lại danh sách công việc" : "Tạo danh sách công việc",
+      detail: taskStepConfirmed ? `Đã xác nhận danh sách gồm ${ir.tasks.length} công việc.`
+        : setupMethod === "ai" && assistant.step === "clarify" ? "Trả lời câu hỏi cần thiết; có thể bỏ qua câu nào bạn chưa biết."
+          : setupMethod === "ai" && assistant.step === "review" ? "Rà soát danh sách AI đề xuất rồi xác nhận để tiếp tục."
+            : ir.tasks.length ? `Đã có ${ir.tasks.length} công việc. Xem lại, thêm việc còn thiếu, rồi chọn tiếp theo.`
+              : setupMethod === "ai" ? "Mô tả dự án để AI gợi ý danh sách việc. Bạn sẽ xem lại trước khi xác nhận."
+                : setupMethod === "manual" ? "Thêm các công việc cần hoàn thành; bạn có thể nhập từng việc một."
+                  : setupMethod === "template" ? "Chọn một dự án mẫu gần với nhu cầu của bạn nhất."
+                    : "Chọn nhờ AI gợi ý, tự thêm công việc hoặc bắt đầu bằng một mẫu.",
+      done: taskStepConfirmed && ir.tasks.length > 0 },
+    { label: "Thêm thành viên", detail: members.length === 0
+      ? "Thêm những người sẽ phụ trách công việc. Bạn có thể thêm nhiều người trước khi tiếp tục."
+      : `Đã thêm ${members.length} ${members.length === 1 ? "thành viên" : "thành viên"}. Thêm người còn lại nếu cần, rồi chọn tiếp theo.`,
+      done: members.length > 0 && teamStepConfirmed },
+    { label: "Chọn ngày bắt đầu", detail: !setupDatesComplete
+      ? "Chọn ngày bắt đầu để ConstraintLens có thể xếp lịch cho dự án."
+      : dateStepConfirmed ? `Đã xác nhận ngày bắt đầu ${formatDate(calendar.project_start_date)}.`
+        : `Ngày bắt đầu đã chọn là ${formatDate(calendar.project_start_date)}. Chọn tiếp theo để phân công công việc.`,
+      done: setupDatesComplete && dateStepConfirmed },
     { label: "Phân công công việc", detail: unassignedCount > 0
       ? `Còn ${unassignedCount} việc chưa có người phụ trách. Chọn người ngay trên từng thẻ ở bảng công việc.`
       : "Tất cả công việc đã có người phụ trách.", done: ir.tasks.length > 0 && unassignedCount === 0 },
@@ -322,15 +336,72 @@ export default function App() {
   const currentStepIndex = nextStepIndex < 0 ? projectSteps.length - 1 : nextStepIndex;
   const currentProjectStep = projectSteps[currentStepIndex];
   const projectProgressPercent = Math.round(completedProjectSteps / projectSteps.length * 100);
+  useEffect(() => {
+    if (focusTarget.current) {
+      focusSection(focusTarget.current);
+      focusTarget.current = null;
+    }
+  }, [workspace, planningView, setupStage]);
+  useEffect(() => {
+    if (previousAssistantStep.current !== assistant.step && workspace === "setup") {
+      if (assistant.step === "review") focusSection("draft-heading");
+      else if (assistant.step === "clarify") focusSection("clarification-heading");
+      else if (setupStage === "tasks" && setupMethod === "ai") focusSection("planning-description");
+    }
+    previousAssistantStep.current = assistant.step;
+  }, [assistant.step, workspace, setupStage, setupMethod]);
+  function advanceToMembers() {
+    if (!ir.tasks.length) {
+      goTo("setup", setupMethod === "choose" ? "setup-method-heading" : "source-heading");
+      return;
+    }
+    focusTarget.current = "setup-team-step-heading";
+    setTaskStepConfirmed(true);
+  }
+  function advanceToDates() {
+    if (!members.length) {
+      goTo("setup", "setup-team-step-heading");
+      return;
+    }
+    focusTarget.current = "calendar-heading";
+    setTeamStepConfirmed(true);
+    if (workspace !== "setup") setWorkspace("setup");
+  }
+  function advanceToPlanning() {
+    if (!setupDatesComplete) {
+      goTo("setup", "calendar-heading");
+      return;
+    }
+    setDateStepConfirmed(true);
+    goTo("planning", "kanban-heading");
+  }
   function continueProject() {
-    if (nextStepIndex === 0) goTo("setup", "setup-method-heading");
-    else if (nextStepIndex === 1) goTo("setup", "members-heading");
-    else if (nextStepIndex === 2) goTo("setup", "calendar-heading");
+    if (nextStepIndex === 0) {
+      if (setupMethod === "manual" && ir.tasks.length > 0) advanceToMembers();
+      else goTo("setup", setupMethod === "choose" ? "setup-method-heading"
+        : setupMethod === "ai" ? assistant.step === "clarify" ? "clarification-heading"
+          : assistant.step === "review" ? "draft-heading" : "planning-description" : "source-heading");
+    }
+    else if (nextStepIndex === 1) {
+      if (members.length) advanceToDates();
+      else goTo("setup", "setup-team-step-heading");
+    }
+    else if (nextStepIndex === 2) advanceToPlanning();
     else if (nextStepIndex === 3) goTo("planning", "kanban-heading");
     else if (nextStepIndex === 4 && proposal?.revision === plans.revision) goTo(proposal.source === "progress" ? "recovery" : "planning", "schedule-proposal");
-    else if (nextStepIndex === 4) goTo("planning", "solve-heading");
+    else if (nextStepIndex === 4) void validateProject(true);
     else goTo("recovery", "progress-heading");
   }
+  const journeyActionLabel = nextStepIndex < 0 ? "Mở theo dõi tiến độ"
+    : nextStepIndex === 0 ? setupMethod === "choose" ? "Chọn cách bắt đầu"
+      : setupMethod === "ai" ? assistant.step === "clarify" ? "Trả lời câu hỏi AI"
+        : assistant.step === "review" ? "Xem bản nháp" : "Mô tả dự án cho AI"
+        : setupMethod === "manual" ? ir.tasks.length ? "Tiếp theo: thành viên" : "Thêm công việc" : "Chọn mẫu"
+      : nextStepIndex === 1 ? members.length ? "Tiếp theo: chọn ngày" : "Thêm thành viên"
+        : nextStepIndex === 2 ? setupDatesComplete ? "Tiếp theo: phân công" : "Chọn ngày bắt đầu"
+          : nextStepIndex === 3 ? `Phân công ${unassignedCount} việc`
+            : nextStepIndex === 4 && proposal?.revision === plans.revision ? "Xem lịch đề xuất"
+              : nextStepIndex === 4 ? "Tính lịch" : "Cập nhật tiến độ";
   const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
   const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
   const lockedTasks = new Set(completed.keys());
@@ -397,10 +468,11 @@ export default function App() {
   function changeCalendar(field: keyof typeof EMPTY_DATES, value: string) {
     if (dateInputs[field] === value) return;
     changeProject((current) => current, false);
+    setDateStepConfirmed(false);
     setDateInputs((current) => ({ ...current, [field]: value }));
   }
 
-  function loadProject(next: SchedulingIR, preset: string) {
+  function loadProject(next: SchedulingIR, preset: string, confirmTaskStep = false) {
     editVersion.current += 1;
     cancelScheduling();
     setProject((current) => ({
@@ -413,6 +485,9 @@ export default function App() {
       dirty: false,
     }));
     setSelectedPreset(preset);
+    setTaskStepConfirmed(confirmTaskStep);
+    setTeamStepConfirmed(false);
+    setDateStepConfirmed(false);
     setHasPlanningResult(false);
     dispatchPlan({ type: "reset" });
     setFeedback(null);
@@ -427,7 +502,7 @@ export default function App() {
     if (!confirmReplace()) return;
     assistant.cancelRequest();
     setSetupMethod("template");
-    loadProject(presets[name], name);
+    loadProject(presets[name], name, true);
   }
 
   function changeCover(nextCover: ProjectCover) {
@@ -466,6 +541,10 @@ export default function App() {
 
   function chooseSetupMethod(method: "ai" | "manual" | "template") {
     assistant.cancelRequest();
+    assistant.describe();
+    setTaskStepConfirmed(false);
+    setTeamStepConfirmed(false);
+    setDateStepConfirmed(false);
     setSetupMethod(method);
   }
 
@@ -607,6 +686,7 @@ export default function App() {
       id = `member-${nextMemberId.current++}`;
     } while (members.some((member) => member.id === id));
     changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name }] }));
+    setTeamStepConfirmed(false);
   }
 
   function updateTask(index: number, patch: Partial<Task>, affectsSchedule = true) {
@@ -676,6 +756,11 @@ export default function App() {
       }));
       return { ...current, tasks };
     });
+    if (ir.tasks.length === 1) {
+      setTaskStepConfirmed(false);
+      setTeamStepConfirmed(false);
+      setDateStepConfirmed(false);
+    }
   }
 
   function openTaskEditor(selection: number | "new", status: KanbanStatus = "To Do") {
@@ -838,10 +923,11 @@ export default function App() {
                   <span>{currentProjectStep.detail}</span>
                 </div>
                 <button type="button" className="project-journey-action" onClick={continueProject}>
-                  {nextStepIndex < 0 ? "Mở theo dõi tiến độ" : nextStepIndex === 0 ? "Chọn mẫu bắt đầu" : nextStepIndex === 1 ? "Thêm thành viên" : nextStepIndex === 2 ? "Chọn ngày" : nextStepIndex === 3 ? `Phân công ${unassignedCount} việc` : nextStepIndex === 4 && proposal?.revision === plans.revision ? "Xem lịch đề xuất" : nextStepIndex === 4 ? "Tính lịch" : "Cập nhật tiến độ"} <ArrowRight size={14} aria-hidden="true" />
+                  {journeyActionLabel} <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </div>
-              <div className="project-journey-track" role="progressbar" aria-label="Tiến độ dự án" aria-valuemin={0} aria-valuemax={100} aria-valuenow={projectProgressPercent}>
+              <div className="project-journey-track" role="progressbar" aria-label="Tiến độ dự án" aria-valuemin={0} aria-valuemax={100}
+                aria-valuenow={projectProgressPercent} aria-valuetext={`${currentProjectStep.label}. Đã xong ${completedProjectSteps} trên ${projectSteps.length} bước.`}>
                 <span style={{ width: `${projectProgressPercent}%` }} />
               </div>
             </section>
@@ -898,8 +984,15 @@ export default function App() {
               {setupMethod === "ai" && assistant.step !== "review" && <PlanningInput assistant={assistant} />}
               {setupMethod === "manual" && <div className="setup-manual-start">
                 <button type="button" className="button primary" onClick={() => openTaskEditor("new")}>
-                  <Plus size={16} aria-hidden="true" /> Thêm công việc đầu tiên
+                  <Plus size={16} aria-hidden="true" /> {ir.tasks.length ? "Thêm công việc khác" : "Thêm công việc đầu tiên"}
                 </button>
+                {ir.tasks.length > 0 && <div className="setup-manual-summary">
+                  <strong>Đã thêm {ir.tasks.length} công việc</strong>
+                  <ul>{ir.tasks.map((task) => <li key={task.id}>{task.name || task.id}</li>)}</ul>
+                  <button type="button" className="button primary" onClick={advanceToMembers}>
+                    Xong phần công việc · tiếp theo: thành viên <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                </div>}
               </div>}
               {setupMethod === "template" && (Object.keys(presets).length ? (
                 <div className="template-card-grid">
@@ -929,7 +1022,9 @@ export default function App() {
               <div className="setup-flow-heading">
                 <span className="setup-flow-step">BƯỚC 2 · NHÓM DỰ ÁN</span>
                 <h3 id="setup-team-step-heading">Ai sẽ tham gia dự án?</h3>
-                <p className="helper">Thêm ít nhất một người. Nếu làm một mình, hãy nhập tên của bạn.</p>
+                <p className="helper">{members.length === 0
+                  ? "Thêm ít nhất một người. Nếu làm một mình, chỉ cần nhập tên của bạn."
+                  : `Đã thêm ${members.length} thành viên. Bạn có thể thêm người khác; nhấn tiếp theo khi danh sách đã đủ.`}</p>
               </div>
               <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
                 onRename={(id, name) => {
@@ -940,7 +1035,7 @@ export default function App() {
                   if (ir.tasks.some((task) => task.assignee_id === id)) return;
                   changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
                 }} />
-              {members.length > 0 && <button type="button" className="button primary setup-next-button" onClick={() => focusSection("calendar-heading")}>
+              {members.length > 0 && <button type="button" className="button primary setup-next-button" onClick={advanceToDates}>
                 Tiếp theo: chọn ngày bắt đầu <ArrowRight size={15} aria-hidden="true" />
               </button>}
             </section>}
@@ -959,7 +1054,7 @@ export default function App() {
               </div>
               <p className="helper">Lịch tính theo ngày dương lịch, kể cả cuối tuần.</p>
               <button type="button" className="button primary setup-next-button" disabled={!setupDatesComplete}
-                onClick={() => goTo("planning", "kanban-heading")}>
+                onClick={advanceToPlanning}>
                 Tiếp theo: phân công công việc <ArrowRight size={15} aria-hidden="true" />
               </button>
             </section>}
