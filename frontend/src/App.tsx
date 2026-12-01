@@ -201,6 +201,7 @@ export default function App() {
   const [progressFeedback, setProgressFeedback] = useState<Feedback | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const [workspace, setWorkspace] = useState<Workspace>("setup");
+  const [setupMethod, setSetupMethod] = useState<"choose" | "ai" | "manual" | "template">("choose");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [planningView, setPlanningView] = useState<"board" | "list" | "timeline">("board");
   const [taskSearch, setTaskSearch] = useState("");
@@ -293,6 +294,9 @@ export default function App() {
 
   const dateErrors = calendarErrors(calendar, dateInputs.deadline);
   const localErrors = [...dateErrors, ...schedulingErrors(ir)];
+  const setupStage = ir.tasks.length === 0 ? setupMethod === "choose" ? "choose" : "tasks"
+    : members.length === 0 ? "members" : !calendar.project_start_date || dateErrors.length ? "dates" : "ready";
+  const setupDatesComplete = !!calendar.project_start_date && dateErrors.length === 0;
   const { accepted, proposal, confirmedProgress } = plans;
   const unassignedCount = ir.tasks.filter((task) => task.assignee_id == null).length;
   const planningProgress = plans.confirmedProgress?.snapshot ?? progressFromPlan(accepted);
@@ -301,7 +305,7 @@ export default function App() {
   const outdated = accepted !== null && (accepted.scheduleRevision !== scheduleRevision ||
     accepted.calendar.project_start_date !== calendar.project_start_date);
   const projectSteps = [
-    { label: "Chọn công việc", detail: "Chọn một mẫu có sẵn hoặc tự thêm những việc cần hoàn thành.", done: ir.tasks.length > 0 },
+    { label: "Chọn cách bắt đầu", detail: "Nhờ AI gợi ý, tự thêm công việc hoặc bắt đầu bằng một mẫu.", done: ir.tasks.length > 0 },
     { label: "Thêm thành viên", detail: "Thêm người sẽ phụ trách các công việc trong dự án.", done: members.length > 0 },
     { label: "Chọn ngày bắt đầu", detail: "Chọn ngày để ConstraintLens xếp lịch cho dự án.", done: !!calendar.project_start_date },
     { label: "Phân công công việc", detail: unassignedCount > 0
@@ -319,7 +323,7 @@ export default function App() {
   const currentProjectStep = projectSteps[currentStepIndex];
   const projectProgressPercent = Math.round(completedProjectSteps / projectSteps.length * 100);
   function continueProject() {
-    if (nextStepIndex === 0) goTo("setup", "template-gallery-heading");
+    if (nextStepIndex === 0) goTo("setup", "setup-method-heading");
     else if (nextStepIndex === 1) goTo("setup", "members-heading");
     else if (nextStepIndex === 2) goTo("setup", "calendar-heading");
     else if (nextStepIndex === 3) goTo("planning", "kanban-heading");
@@ -422,6 +426,7 @@ export default function App() {
   function choosePreset(name: string) {
     if (!confirmReplace()) return;
     assistant.cancelRequest();
+    setSetupMethod("template");
     loadProject(presets[name], name);
   }
 
@@ -455,8 +460,13 @@ export default function App() {
   function startBlankProject() {
     if (!confirmReplace()) return;
     assistant.cancelRequest();
+    setSetupMethod("choose");
     loadProject(EMPTY_PROJECT, "");
-    focusSection("source-heading");
+  }
+
+  function chooseSetupMethod(method: "ai" | "manual" | "template") {
+    assistant.cancelRequest();
+    setSetupMethod(method);
   }
 
   function confirmReplace() {
@@ -844,16 +854,54 @@ export default function App() {
               <div>
                 <p className="eyebrow">KHÔNG GIAN DỰ ÁN</p>
                 <h2 id="setup-heading" tabIndex={-1}>Bắt đầu một dự án</h2>
-                <p>Chọn mẫu có sẵn hoặc tạo dự án theo cách của bạn. Bạn có thể chỉnh mọi thứ sau.</p>
+                <p>Mình sẽ hướng dẫn từng bước. Bạn có thể quay lại chỉnh sửa bất cứ lúc nào.</p>
               </div>
-              <button className="button primary" onClick={() => goTo("planning")}>Đến kế hoạch <ArrowRight size={15} aria-hidden="true" /></button>
+              {ir.tasks.length > 0 && <button className="button" onClick={startBlankProject}><Plus size={15} aria-hidden="true" /> Tạo dự án mới</button>}
             </div>
-            <section className="template-gallery" aria-labelledby="template-gallery-heading">
-              <div className="template-gallery-heading">
-                <div><h3 id="template-gallery-heading">Bắt đầu với một mẫu</h3><p className="helper">Chọn mẫu gần với công việc của bạn nhất.</p></div>
-                <button className="button" onClick={startBlankProject}><Plus size={15} aria-hidden="true" /> Tạo dự án mới</button>
+            {setupStage === "choose" && <section className="setup-flow-card" aria-labelledby="setup-method-heading">
+              <div className="setup-flow-heading">
+                <span className="setup-flow-step">BƯỚC 1</span>
+                <h3 id="setup-method-heading">Bạn muốn bắt đầu dự án theo cách nào?</h3>
+                <p className="helper">Chọn một cách. Sau đó mình sẽ hướng dẫn từng bước.</p>
               </div>
-              {Object.keys(presets).length ? (
+              <div className="setup-method-grid">
+                <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
+                  <span className="setup-method-icon"><Sparkles size={19} aria-hidden="true" /></span>
+                  <strong>Nhờ AI gợi ý</strong>
+                  <span>Mô tả dự án, AI sẽ đề xuất các công việc để bạn xem lại.</span>
+                  <span className="setup-method-action">Bắt đầu với AI <ArrowRight size={14} aria-hidden="true" /></span>
+                </button>
+                <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("manual")}>
+                  <span className="setup-method-icon"><ListTodo size={19} aria-hidden="true" /></span>
+                  <strong>Tự thêm công việc</strong>
+                  <span>Nhập từng việc theo đúng cách nhóm bạn làm.</span>
+                  <span className="setup-method-action">Tự thiết lập <ArrowRight size={14} aria-hidden="true" /></span>
+                </button>
+                <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("template")}>
+                  <span className="setup-method-icon"><Layers3 size={19} aria-hidden="true" /></span>
+                  <strong>Dùng mẫu có sẵn</strong>
+                  <span>Chọn một dự án mẫu rồi thay đổi cho phù hợp.</span>
+                  <span className="setup-method-action">Xem các mẫu <ArrowRight size={14} aria-hidden="true" /></span>
+                </button>
+              </div>
+            </section>}
+
+            {setupStage === "tasks" && <section className="setup-flow-card" aria-labelledby="source-heading">
+              <div className="setup-flow-topline">
+                <div>
+                  <span className="setup-flow-step">BƯỚC 1 · CÔNG VIỆC</span>
+                  <h3 id="source-heading">{setupMethod === "ai" ? "Mô tả dự án để AI gợi ý" : setupMethod === "manual" ? "Thêm công việc đầu tiên" : "Chọn một mẫu để bắt đầu"}</h3>
+                  <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Chọn mẫu gần với dự án của bạn nhất; có thể sửa lại sau."}</p>
+                </div>
+                <button type="button" className="button quiet" onClick={() => { assistant.cancelRequest(); setSetupMethod("choose"); }}>Đổi cách bắt đầu</button>
+              </div>
+              {setupMethod === "ai" && assistant.step !== "review" && <PlanningInput assistant={assistant} />}
+              {setupMethod === "manual" && <div className="setup-manual-start">
+                <button type="button" className="button primary" onClick={() => openTaskEditor("new")}>
+                  <Plus size={16} aria-hidden="true" /> Thêm công việc đầu tiên
+                </button>
+              </div>}
+              {setupMethod === "template" && (Object.keys(presets).length ? (
                 <div className="template-card-grid">
                   {Object.entries(presets).map(([name], index) => {
                     const templateInfo = [
@@ -874,63 +922,55 @@ export default function App() {
                 </div>
               ) : presetError ? (
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
-              ) : <p className="template-loading helper">Đang tải các mẫu dự án…</p>}
-            </section>
-            {ir.tasks.length > 0 && <section className="recent-projects" aria-labelledby="recent-projects-heading">
-              <div className="template-gallery-heading"><div><h3 id="recent-projects-heading">Dự án đang làm</h3><p className="helper">Mở nhanh bảng việc của dự án hiện tại.</p></div></div>
-              <button type="button" className="recent-project-card" onClick={goToBoard}>
-                <span className="recent-project-art" aria-hidden="true"><ListTodo size={25} /></span>
-                <span className="recent-project-copy"><strong>{ir.project_name}</strong><span>{ir.tasks.length} công việc · {members.length} thành viên</span></span>
-                <span className="recent-project-open">Mở bảng việc <ArrowRight size={14} aria-hidden="true" /></span>
+              ) : <p className="template-loading helper">Đang tải các mẫu dự án…</p>)}
+            </section>}
+
+            {setupStage === "members" && <section className="setup-flow-card" aria-labelledby="setup-team-step-heading">
+              <div className="setup-flow-heading">
+                <span className="setup-flow-step">BƯỚC 2 · NHÓM DỰ ÁN</span>
+                <h3 id="setup-team-step-heading">Ai sẽ tham gia dự án?</h3>
+                <p className="helper">Thêm ít nhất một người. Nếu làm một mình, hãy nhập tên của bạn.</p>
+              </div>
+              <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+                onRename={(id, name) => {
+                  if (members.find((member) => member.id === id)?.name === name) return;
+                  changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
+                }}
+                onRemove={(id) => {
+                  if (ir.tasks.some((task) => task.assignee_id === id)) return;
+                  changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
+                }} />
+              {members.length > 0 && <button type="button" className="button primary setup-next-button" onClick={() => focusSection("calendar-heading")}>
+                Tiếp theo: chọn ngày bắt đầu <ArrowRight size={15} aria-hidden="true" />
+              </button>}
+            </section>}
+
+            {setupStage === "dates" && <section className="setup-flow-card" aria-labelledby="calendar-heading">
+              <div className="setup-flow-heading">
+                <span className="setup-flow-step">BƯỚC 3 · THỜI GIAN</span>
+                <h3 id="calendar-heading">Khi nào dự án bắt đầu?</h3>
+                <p className="helper">Ngày bắt đầu là bắt buộc. Hạn chót có thể để trống.</p>
+              </div>
+              <div className="setup-calendar-fields">
+                <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
+                  onChange={(value) => changeCalendar("start", value)} />
+                <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || undefined}
+                  onChange={(value) => changeCalendar("deadline", value)} />
+              </div>
+              <p className="helper">Lịch tính theo ngày dương lịch, kể cả cuối tuần.</p>
+              <button type="button" className="button primary setup-next-button" disabled={!setupDatesComplete}
+                onClick={() => goTo("planning", "kanban-heading")}>
+                Tiếp theo: phân công công việc <ArrowRight size={15} aria-hidden="true" />
               </button>
             </section>}
-            <div className="setup-grid">
-              <section className="setup-source" aria-labelledby="source-heading">
-                <div className="section-bar">
-                  <SectionTitle id="source-heading" icon={ListTodo}>Khởi tạo công việc</SectionTitle>
-                  <button className="button" aria-label="Thêm công việc thủ công" onClick={() => openTaskEditor("new")}>
-                    <Plus size={15} aria-hidden="true" /> Thêm thủ công
-                  </button>
-                </div>
-                {presetError && (
-                  <div role="alert" className="notice error">
-                    <p>{presetError}</p>
-                    <button className="button mt-2" onClick={() => {
-                      setPresetError("");
-                      setPresetRequest((number) => number + 1);
-                    }}>Tải lại kịch bản</button>
-                  </div>
-                )}
-                {assistant.step !== "review" && <PlanningInput assistant={assistant} />}
-              </section>
-              <div className="setup-details">
-                <section aria-labelledby="calendar-heading">
-                  <SectionTitle id="calendar-heading" icon={CalendarDays}>Lịch dự án</SectionTitle>
-                  <div className="setup-calendar-fields">
-                    <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
-                      onChange={(value) => changeCalendar("start", value)} />
-                    <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || undefined}
-                      onChange={(value) => changeCalendar("deadline", value)} />
-                  </div>
-                  <p className="helper mt-2">Lịch tính theo ngày dương lịch, kể cả cuối tuần.</p>
-                </section>
-                <div className="section-rule">
-                  <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
-                    onRename={(id, name) => {
-                      if (members.find((member) => member.id === id)?.name === name) return;
-                      changeProject((current) => ({
-                        ...current,
-                        members: current.members?.map((member) => member.id === id ? { ...member, name } : member),
-                      }), false);
-                    }}
-                    onRemove={(id) => {
-                      if (ir.tasks.some((task) => task.assignee_id === id)) return;
-                      changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
-                    }} />
-                </div>
-              </div>
-            </div>
-            {assistant.step === "review" && assistant.draft && (
+
+            {setupStage === "ready" && <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
+              <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
+              <div><h3 id="setup-ready-heading">Thông tin cơ bản đã sẵn sàng</h3><p className="helper">Tiếp theo, phân công người phụ trách cho từng việc rồi tính lịch.</p></div>
+              <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
+            </section>}
+
+            {setupStage === "tasks" && assistant.step === "review" && assistant.draft && (
               <DraftEditor result={assistant.draft} confirming={assistant.phase === "confirming"} error={assistant.error}
                 blocked={applyBlocked} onChange={assistant.changeDraft} onConfirm={() => void assistant.confirm()}
                 onClose={assistant.describe} onBack={assistant.revisitQuestions} onStop={assistant.cancelRequest} />
