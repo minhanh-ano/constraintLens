@@ -17,7 +17,7 @@ import { recoveryContext } from "./recoveryContext";
 import { prepareScheduleResult } from "./schedulingFeedback";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
-import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, ValidateResponse, Workspace } from "./types";
+import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -1333,7 +1333,9 @@ export default function App() {
         </div>
       </main>
       {editedTask && (
-        <TaskDialog task={editedTask} tasks={ir.tasks} members={members} onSave={saveTask} planningOnly={workspace !== "recovery"}
+        <TaskDialog task={editedTask} tasks={ir.tasks} members={members} projectName={ir.project_name}
+          onSuggestDuration={(input) => post<TaskDurationSuggestion>("/api/planning/duration", input)}
+          onSave={saveTask} planningOnly={workspace !== "recovery"}
           lockId={typeof editing === "number" && protectTaskIdentity(editedTask)}
           onRemove={typeof editing === "number" && !protectTaskIdentity(editedTask) ? () => removeTask(editing) : undefined}
           onClose={() => setEditing(null)} />

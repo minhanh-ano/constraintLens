@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Clock3, GripVertical, Link2, Pencil, Plus, Trash2, UserRound, UsersRound, X } from "lucide-react";
+import { Clock3, GripVertical, Link2, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
 import type { EditableTask } from "./draft";
-import type { KanbanStatus, ProjectMember, Task } from "./types";
+import type { KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
 const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
@@ -429,13 +429,15 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
   );
 }
 
-export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], draftReview, planningOnly, lockId, onSave, onRemove, onClose }: {
+export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], draftReview, planningOnly, lockId, projectName, onSuggestDuration, onSave, onRemove, onClose }: {
   task: T;
   tasks: T[];
   members?: ProjectMember[];
   draftReview?: { duration: boolean; dependencies: boolean };
   planningOnly?: boolean;
   lockId?: boolean;
+  projectName?: string;
+  onSuggestDuration?: (input: { project_name: string; task_name: string; category: string; prerequisites: string[] }) => Promise<TaskDurationSuggestion>;
   onSave: (updated: T, review: { duration: boolean; dependencies: boolean }) => string | void;
   onRemove?: () => void;
   onClose: () => void;
@@ -447,6 +449,9 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   const [dependenciesReviewed, setDependenciesReviewed] = useState(false);
   const [error, setError] = useState<{ field: "name" | "id" | "category" | "duration"; message: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [durationSuggestion, setDurationSuggestion] = useState<TaskDurationSuggestion | null>(null);
+  const [suggestionLoading, setSuggestionLoading] = useState(false);
+  const [suggestionError, setSuggestionError] = useState("");
   const dependencies = new Map(tasks.filter((item) => item !== task).map((item) => [item.id, item.name]));
   const dependencyOptions = new Set([...dependencies.keys(), ...fields.dependencies]);
   const sharesId = tasks.some((item) => item !== task && item.id === task.id);
@@ -466,6 +471,29 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   function validationProps(field: NonNullable<typeof error>["field"]) {
     return { name: field, "aria-invalid": error?.field === field || undefined,
       "aria-describedby": error?.field === field ? "task-field-error" : undefined };
+  }
+
+  async function suggestDuration() {
+    if (!onSuggestDuration) return;
+    setSuggestionLoading(true);
+    setSuggestionError("");
+    setDurationSuggestion(null);
+    try {
+      const prerequisites = fields.dependencies.map((id) => {
+        const prerequisite = tasks.find((item) => item.id === id);
+        return prerequisite ? `${prerequisite.name} (${prerequisite.duration ?? "chưa rõ"} ngày)` : id;
+      });
+      setDurationSuggestion(await onSuggestDuration({
+        project_name: projectName?.trim() || "Dự án mới",
+        task_name: fields.name.trim() || "Công việc chưa đặt tên",
+        category: taskCategory(fields).trim() || "Chưa phân loại",
+        prerequisites,
+      }));
+    } catch (failure) {
+      setSuggestionError(failure instanceof Error ? failure.message : "Chưa lấy được gợi ý. Hãy thử lại.");
+    } finally {
+      setSuggestionLoading(false);
+    }
   }
 
   function save(event: FormEvent) {
@@ -516,10 +544,26 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
             <label className="field">Mã công việc
               <input {...validationProps("id")} required readOnly={lockId} className="control w-full font-mono" value={fields.id} onChange={(event) => setFields({ ...fields, id: event.target.value })} />
             </label>
-            <label className="field">Thời lượng (ngày)
-              <input {...validationProps("duration")} type="number" required={!draftReview} min="1" step="1" className="control w-full" value={duration}
-                onChange={(event) => setDuration(event.target.value)} />
-            </label>
+            <div className="field">
+              <label htmlFor="task-duration">Thời lượng (ngày)</label>
+              <div className="mt-1 flex gap-2">
+                <input id="task-duration" {...validationProps("duration")} type="number" required={!draftReview} min="1" step="1" className="control w-full" value={duration}
+                  onChange={(event) => { setDuration(event.target.value); setDurationSuggestion(null); }} />
+                {onSuggestDuration && !draftReview && (
+                  <button type="button" className="button shrink-0" onClick={() => void suggestDuration()} disabled={suggestionLoading}>
+                    {suggestionLoading ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+                    {suggestionLoading ? "Đang tính" : "AI gợi ý"}
+                  </button>
+                )}
+              </div>
+              {suggestionError && <p className="mt-1 text-xs text-rose-300" role="alert">{suggestionError}</p>}
+              {durationSuggestion && (
+                <div className="notice mt-2 flex flex-wrap items-center justify-between gap-2" role="status">
+                  <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Hãy xem lại trước khi dùng.</span></p>
+                  <button type="button" className="button primary shrink-0" onClick={() => { setDuration(String(durationSuggestion.duration_days)); setDurationSuggestion(null); }}>Dùng {durationSuggestion.duration_days} ngày</button>
+                </div>
+              )}
+            </div>
           </div>
           <label className="field">Nhóm công việc
             <input {...validationProps("category")} required maxLength={draftReview ? 180 : undefined} className="control w-full" value={taskCategory(fields)}

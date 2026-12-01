@@ -37,6 +37,11 @@ export interface Task {
   assignee_id?: string | null;
 }
 
+export interface TaskDurationSuggestion {
+  duration_days: number;
+  reason: string;
+}
+
 /**
  * Cấu hình quy trình Kanban và giới hạn số thẻ tối đa (WIP).
  * Tương ứng với class KanbanConfig trong models.py.

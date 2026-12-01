@@ -26,8 +26,8 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from application_guide import create_help_router
 from models import KanbanConfig, ProgressSnapshot, SchedulingIR, Task
-from parser import GeminiDraftError, _draft_model, clarify_project, parse_kanban_prompt, parse_project_draft, propose_project_plan
-from planning_draft import ClarificationResult, ClarifyPlanningRequest, GeneratePlanningRequest, PlanningResult
+from parser import GeminiDraftError, _draft_model, clarify_project, parse_kanban_prompt, parse_project_draft, propose_project_plan, suggest_task_duration
+from planning_draft import ClarificationResult, ClarifyPlanningRequest, DurationSuggestion, GeneratePlanningRequest, PlanningResult, SuggestDurationRequest
 from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, calendar_range_errors
 from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
@@ -305,6 +305,11 @@ async def clarify_planning(payload: ClarifyPlanningRequest):
 @planning_router.post("/draft", response_model=PlanningResult)
 async def generate_planning_draft(payload: GeneratePlanningRequest):
     return await propose_project_plan(payload, _get_gemini_api_key())
+
+
+@planning_router.post("/duration", response_model=DurationSuggestion)
+async def suggest_planning_duration(payload: SuggestDurationRequest):
+    return await suggest_task_duration(payload, _get_gemini_api_key())
 
 
 app.include_router(planning_router)

@@ -35,7 +35,9 @@ from models import SchedulingIR
 from planning_draft import (
     ClarificationQuestion,
     ClarificationResult,
+    DurationSuggestion,
     FieldSource,
+    GeminiDurationSuggestion,
     GeminiClarification,
     GeminiPlan,
     GeneratePlanningRequest,
@@ -43,6 +45,7 @@ from planning_draft import (
     PlanningResult,
     PlanningSources,
     QuestionID,
+    SuggestDurationRequest,
     TaskSources,
 )
 from project_draft import DraftModel, DraftTask, Extraction, ProjectDraft, Review
@@ -445,6 +448,14 @@ Duration and dependency quotes must name the relevant tasks. Use null for inferr
 evidence. Return only the schema's JSON fields.
 """
 
+_DURATION_PROMPT = """
+Estimate the focused work duration for exactly one project task, in whole working days.
+Use the project name, task name, category, and listed prerequisites as context. Make a practical
+estimate for a small team project; do not add contingency for unrelated project-wide waiting.
+Return a short Vietnamese reason unless the task context is clearly in another language. Be realistic
+and concise. This is an estimate, not a commitment. Return only the schema's JSON fields.
+"""
+
 _PlanningOutput = TypeVar("_PlanningOutput", bound=DraftModel)
 _EvidenceClauses = list[tuple[str, FieldSource]]
 
@@ -832,6 +843,14 @@ async def propose_project_plan(request: GeneratePlanningRequest, api_key: str) -
             tasks=task_sources,
         ),
     )
+
+
+async def suggest_task_duration(request: SuggestDurationRequest, api_key: str) -> DurationSuggestion:
+    result = await _generate_planning_output(
+        request.model_dump_json(), api_key, GeminiDurationSuggestion, _DURATION_PROMPT,
+        stage="duration-suggestion",
+    )
+    return DurationSuggestion.model_validate(result)
 
 
 # ---------------------------------------------------------------------------
