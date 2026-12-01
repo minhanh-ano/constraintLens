@@ -427,6 +427,25 @@
   .kanban-card:hover, .kanban-card:focus-within { border-color: #b6c2cf; box-shadow: 0 4px 10px rgb(9 30 66 / 0.13); transform: translateY(-1px); }
   .kanban-card[data-status="Doing"]:hover, .kanban-card[data-status="Doing"]:focus-within { border-left-color: #0c66e4; }
   .kanban-card[data-status="Done"]:hover, .kanban-card[data-status="Done"]:focus-within { border-left-color: #1f845a; }
+  .task-context-menu { position: fixed; z-index: 100; width: 16rem; max-width: calc(100vw - 1rem); max-height: calc(100vh - 1rem); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 12px 32px rgb(9 30 66 / 0.24); }
+  .task-context-summary { padding: 0.75rem; }
+  .task-context-title { display: flex; align-items: start; justify-content: space-between; gap: 0.5rem; padding-bottom: 0.625rem; border-bottom: 1px solid var(--line); }
+  .task-context-title strong { min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; line-height: 1.4; }
+  .task-context-title > span { flex: none; color: var(--muted); font-family: ui-monospace, monospace; font-size: 0.6875rem; }
+  .task-context-menu dl { display: grid; gap: 0.375rem; margin-block: 0.625rem; font-size: 0.75rem; }
+  .task-context-menu dl > div { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); gap: 0.375rem; }
+  .task-context-menu dt { color: var(--muted); }
+  .task-context-menu dd { min-width: 0; overflow-wrap: anywhere; }
+  .task-context-actions { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+  .task-context-actions > button, .task-context-confirm button { display: flex; width: 100%; min-height: 2.25rem; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; border-radius: 7px; color: var(--text); font-size: 0.75rem; text-align: left; }
+  .task-context-actions > button:hover:not(:disabled), .task-context-confirm button:hover { background: var(--raised-hover); }
+  .task-context-actions > button:focus-visible, .task-context-confirm button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .task-context-actions > button:disabled { color: #8590a2; cursor: not-allowed; }
+  .task-context-actions > .task-context-delete, .task-context-confirm .task-context-delete { color: var(--danger); }
+  .task-context-note { padding: 0.25rem 0.5rem; color: var(--muted); font-size: 0.6875rem; line-height: 1.4; }
+  .task-context-confirm { padding-top: 0.625rem; font-size: 0.75rem; line-height: 1.45; }
+  .task-context-confirm > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; margin-top: 0.5rem; }
+  .task-context-confirm button { justify-content: center; border: 1px solid var(--line); text-align: center; }
   .category-chip { display: inline-flex; max-width: 100%; align-items: center; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
   .category-chip[data-tone="blue"] { color: #0747a6; background: #e9f2ff; }
   .category-chip[data-tone="violet"] { color: #5e4db2; background: #f3f0ff; }

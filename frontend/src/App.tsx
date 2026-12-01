@@ -1080,6 +1080,7 @@ export default function App() {
                 <div className="kanban-cover" style={{ backgroundImage: `linear-gradient(120deg, rgb(23 43 77 / 28%), rgb(23 43 77 / 12%)), url("${coverImage}")` }}>
                   <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
                     searchQuery={taskSearch} onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
+                    onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
                     onAdd={(status) => openTaskEditor("new", status)}
                     onMove={(index, status) => updateTask(index, { status }, false)} />
                 </div>
@@ -1140,6 +1141,7 @@ export default function App() {
               {progressNotice}
               <div className="kanban-cover" style={{ backgroundImage: `linear-gradient(120deg, rgb(23 43 77 / 28%), rgb(23 43 77 / 12%)), url("${coverImage}")` }}>
                 <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
+                  onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
                   onMove={(index, status) => updateTask(index, { status }, false)} />
               </div>
             </section>
