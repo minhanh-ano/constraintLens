@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Clock3, GripVertical, Link2, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
+import { GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
 import type { EditableTask } from "./draft";
 import type { KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
@@ -261,17 +261,10 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                           {locked ? <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug">{task.name}</span>
                             : <button className="min-w-0 flex-1 break-words rounded text-left text-sm font-semibold leading-snug hover:text-[var(--accent)]"
                               onClick={() => onEdit(index)} aria-label={`Sửa công việc ${task.id} trên Kanban: ${task.name}`}>{task.name}</button>}
-                          <span className="max-w-[4rem] truncate font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
+                          <span className="sr-only">{task.id}</span>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                          <span className="category-chip" data-tone={categoryTone(taskCategory(task))}>{taskCategory(task)}</span>
-                          <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden="true" />{task.duration} ngày</span>
-                          {task.dependencies.length > 0 && (
-                            <span className="inline-flex items-center gap-1" title={task.dependencies.join(", ")}>
-                              <Link2 size={13} aria-hidden="true" />{task.dependencies.length} tiên quyết
-                            </span>
-                          )}
-                        </div>
+                        <p className="kanban-card-meta">{task.duration} ngày{task.dependencies.length > 0 &&
+                          `, sau ${task.dependencies.map((id) => tasks.find((item) => item.id === id)?.name ?? id).join(" và ")}`}</p>
                         <div className="kanban-card-footer" data-status-index={index}>
                           {onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
@@ -288,6 +281,9 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                               <span className="kanban-assignee-name">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
                             </span>
                           )}
+                          {task.status === "Done" || task.status === "Doing" ? <span className={`kanban-status-tag is-${task.status.toLowerCase()}`}>
+                            {task.status === "Done" ? "✓ Xong" : "Đang làm"}
+                          </span> : null}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
                             <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`} value="" onChange={(event) => {
                               restoreFocus.current = index;

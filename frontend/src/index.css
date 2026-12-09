@@ -993,3 +993,34 @@
   .project-stat-grid .project-stat { min-height: 0; padding: 0.6rem 1rem; border-radius: 14px; }
   .project-stat-grid .project-stat strong { font-size: 1.75rem; line-height: 1.1; }
 }
+@layer components {
+  /* Tờ giấy note gọn: tên việc, một câu thường về thời lượng và việc phải chờ, người làm, nhãn trạng thái. */
+  .kanban-card-meta { margin-top: 0.35rem; color: rgb(0 0 0 / 0.64); font-size: 0.875rem; line-height: 1.4; }
+  .kanban-card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.85rem; padding-top: 0.6rem; }
+  .kanban-card-footer .kanban-assignee { flex: 1 1 auto; min-width: 0; }
+  .kanban-status-tag { padding: 0.15rem 0.55rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; background: rgb(255 255 255 / 0.65); color: var(--ink); }
+  .kanban-status-tag.is-todo { background: rgb(255 255 255 / 0.65); }
+  .kanban-status-tag.is-doing { background: var(--ink); color: #fff; }
+  .kanban-status-tag.is-done { background: transparent; color: #2f6b2f; }
+  .kanban-card .move-select { width: auto; min-width: 0; padding-inline: 0.5rem 1.6rem; font-size: 0.8125rem; }
+}
+@layer components {
+  .kanban-card, .kanban-card[data-status] { border-left: 0; }
+  .kanban-card-footer { flex-wrap: nowrap; }
+  .kanban-card-footer .kanban-assignee-select { max-width: 7rem; text-overflow: ellipsis; }
+  .kanban-card-footer .move-select { flex: none; width: 7.5rem; max-width: none; }
+}
+@layer components {
+  .decision-trace { margin: 0.25rem 0 0.5rem; padding: 0.85rem 1rem; border-radius: 12px; background: var(--inset); }
+  .decision-trace summary { cursor: pointer; font-weight: 700; }
+  .decision-trace-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+  .decision-trace-step { display: flex; gap: 0.6rem; padding: 0.75rem; border-radius: 3px; background: var(--note-none); box-shadow: var(--note-shadow); }
+  .decision-trace-step[data-status="ok"] { background: var(--note-3); }
+  .decision-trace-step[data-status="error"] { background: var(--note-2); }
+  .decision-trace-step[data-status="skipped"] { background: var(--raised); }
+  .decision-trace-number { display: grid; flex: none; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--ink); color: #fff; font-size: 0.8125rem; font-weight: 700; }
+  .decision-trace-label { font-weight: 700; }
+  .decision-trace-status { display: inline-flex; align-items: center; gap: 0.2rem; margin-left: 0.35rem; font-size: 0.75rem; font-weight: 700; color: rgb(0 0 0 / 0.66); }
+  .decision-trace-detail { margin-top: 0.2rem; color: rgb(0 0 0 / 0.68); font-size: 0.8125rem; line-height: 1.45; }
+  @media (max-width: 899px) { .decision-trace-steps { grid-template-columns: 1fr; } }
+}

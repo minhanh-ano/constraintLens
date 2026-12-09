@@ -15,6 +15,7 @@ import { hasUnscheduledStatusChanges, todoTasksDueForReview } from "./progressRe
 import { RecoveryAssistant } from "./RecoveryAssistant";
 import { recoveryContext } from "./recoveryContext";
 import { prepareScheduleResult } from "./schedulingFeedback";
+import { DecisionTrace } from "./DecisionTrace";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
 import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
@@ -665,7 +666,7 @@ export default function App() {
         return;
       }
       const body: SolveRequest = { ir, scheduling_mode: "member", calendar };
-      const { result: solved, calendar: solvedCalendar } = await post<SolveResponse>("/api/solve", body, signal);
+      const { result: solved, calendar: solvedCalendar, trace } = await post<SolveResponse>("/api/solve", body, signal);
       if (signal.aborted) return;
       if (solved.scheduling_mode !== "member") {
         report("Không thể hiển thị lịch", ["API cần trả về lịch theo thành viên. Kiểm tra phiên bản máy chủ."]);
@@ -677,7 +678,7 @@ export default function App() {
         if (!(await prepareScheduleResult(startedAt, signal, () => setPhase("preparingSchedule")))) return;
         dispatchPlan({ type: "propose", revision: plans.revision, plan: {
           calendar: solvedCalendar, status: solved.status, scheduledTasks: solved.scheduled_tasks,
-          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members, scheduleRevision, recovery: null,
+          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members, scheduleRevision, recovery: null, trace,
         } });
         setHasPlanningResult(true);
         report("Đã tính xong lịch đề xuất.");
@@ -926,6 +927,7 @@ export default function App() {
             }}>Chấp nhận lịch</button>
           </div>
         </div>
+        {proposal.plan.trace && proposal.plan.trace.length > 0 && <DecisionTrace steps={proposal.plan.trace} />}
         {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem lịch của lần tính trước.</p>}
         {late && assessment && <DeadlineWarning assessment={assessment} onRevise={revisePlan} />}
         {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
