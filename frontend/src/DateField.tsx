@@ -11,6 +11,7 @@ interface DateFieldProps {
   required?: boolean;
   hideLabel?: boolean;
   describedBy?: string;
+  minMessage?: string;
 }
 
 function today() {
@@ -35,7 +36,7 @@ const weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const dayKeys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 export function DateField({
-  label, value, onChange, min = FIRST_DATE, max = LAST_DATE, required, hideLabel, describedBy,
+  label, value, onChange, min = FIRST_DATE, max = LAST_DATE, required, hideLabel, describedBy, minMessage,
 }: DateFieldProps) {
   const id = useId();
   const inputError = id + "-error";
@@ -48,8 +49,11 @@ export function DateField({
   const [cursor, setCursor] = useState("");
   const date = parseDateInput(value);
   let error = "";
-  if (!date && (required || value.trim())) error = "Nhập ngày hợp lệ theo định dạng DD/MM/YYYY.";
-  else if (date && date < min) error = "Chọn ngày từ " + formatDate(min) + " trở đi.";
+  if (!value.trim() && required) error = "Bạn chưa nhập ngày.";
+  else if (!date && value.trim()) error = /^\s*[0-9]{1,2}\s*[/.\-]\s*[0-9]{1,2}\s*[/.\-]\s*[0-9]{2,4}\s*$/.test(value)
+    ? "Ngày này không có trên lịch, bạn xem lại ngày và tháng nhé."
+    : "Mình chưa hiểu ngày này. Gõ theo kiểu ngày/tháng/năm, ví dụ 1/1/2027.";
+  else if (date && date < min) error = minMessage ?? "Chọn ngày từ " + formatDate(min) + " trở đi.";
   else if (date && date > max) error = "Chọn ngày đến " + formatDate(max) + ".";
   const showError = touched && !!error;
   const description = showError ? [describedBy, inputError].filter(Boolean).join(" ") : describedBy;
@@ -88,13 +92,16 @@ export function DateField({
         <input id={id} type="text" className="control date-input" placeholder="DD/MM/YYYY"
           autoComplete="off" spellCheck={false} value={value} required={required}
           aria-invalid={showError || undefined} aria-describedby={description}
-          onChange={(event) => onChange(event.target.value)} onBlur={() => setTouched(true)} />
+          onChange={(event) => onChange(event.target.value)} onBlur={() => {
+            setTouched(true);
+            if (date && formatDate(date) !== value) onChange(formatDate(date));
+          }} />
         <button ref={trigger} className="button quiet icon-button date-trigger" type="button" aria-haspopup="dialog"
           aria-label={"Mở lịch cho " + label.toLocaleLowerCase("vi")} disabled={min > max} onClick={openCalendar}>
           <CalendarDays size={16} aria-hidden="true" />
         </button>
       </div>
-      <p className="helper date-hint">Nhập ngày/tháng/năm, ví dụ 02/12/2026, hoặc chọn ngày trong lịch.</p>
+      <p className="helper date-hint">Nhập ngày/tháng/năm, ví dụ 1/1/2027, hoặc chọn ngày trong lịch.</p>
       {showError && <p className="date-error" id={inputError}>{error}</p>}
       <dialog ref={dialog} className="calendar-dialog panel" aria-labelledby={calendarTitle} onClose={() => {
         setCursor("");
