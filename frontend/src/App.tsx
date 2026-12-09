@@ -942,7 +942,7 @@ export default function App() {
           </div>
         </div>
         {proposal.plan.trace && proposal.plan.trace.length > 0 && <DecisionTrace steps={proposal.plan.trace} />}
-        {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem lịch của lần tính trước.</p>}
+        {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem đề xuất từ lần tính trước.</p>}
         {late && assessment && <DeadlineWarning assessment={assessment} onRevise={revisePlan} />}
         {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
