@@ -29,7 +29,7 @@ class Topic:
 TOPICS = {
     "create-schedule": Topic(
         "Làm sao tạo lịch dự án?",
-        "Trong Thiết lập, chọn Kịch bản mẫu hoặc thêm công việc, nhập Ngày bắt đầu dự án và thêm thành viên. "
+        "Trong Thiết lập, chọn Dùng mẫu có sẵn hoặc tự thêm công việc, thêm thành viên rồi nhập Ngày bắt đầu dự án. "
         "Sang Kế hoạch, chọn Người phụ trách cho từng việc và bấm Tính lịch ban đầu. "
         "Xem lịch đề xuất trên Gantt rồi bấm Chấp nhận lịch nếu chưa đặt hạn hoặc lịch đáp ứng hạn chót.",
         ("tạo lịch", "tính lịch ban đầu", "tạo lịch trình", "lập lịch", "lên lịch"),

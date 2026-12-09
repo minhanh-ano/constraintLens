@@ -64,10 +64,13 @@ export function comparisonPair(state: PlanState, reference: ComparisonReference 
 type PlanAction =
   | { type: "reset" | "cancel" | "accept" }
   | { type: "inputsChanged"; todoConfirmed?: boolean | null }
+  | { type: "restore"; state: PlanState }
   | { type: "propose"; revision: number; plan: Plan; confirmation?: ConfirmedProgress };
 
 export function planReducer(state: PlanState, action: PlanAction): PlanState {
   switch (action.type) {
+    case "restore":
+      return action.state;
     case "reset":
       return { ...initialPlans, revision: state.revision + 1 };
     case "inputsChanged":
