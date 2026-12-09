@@ -1058,3 +1058,21 @@
   .gantt-bar-label { padding-inline: 0.4rem; overflow: hidden; color: var(--ink); font-size: 0.6875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
   .gantt-critical-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 5px; background: var(--pin); color: #fff; font-size: 0.625rem; font-weight: 700; vertical-align: middle; }
 }
+@layer components {
+  @media (max-width: 759px) {
+    /* Điện thoại: các cột xếp dọc thay vì cuộn ngang. */
+    .kanban-columns { grid-template-columns: 1fr; gap: 1.25rem; }
+    .project-title { max-width: none; white-space: normal; font-size: 1rem; }
+    .project-bar-inner { grid-template-columns: minmax(0, 1fr) auto; }
+    .assistant-fab span { display: none; }
+    .assistant-fab { padding: 0.9rem; }
+  }
+}
+@layer components {
+  @media (max-width: 759px) {
+    .kanban-columns { min-width: 0; padding-inline: 0.35rem; }
+    .kanban-column, .kanban-card { min-width: 0; }
+    .kanban-card-meta { overflow-wrap: anywhere; }
+    .kanban-card-footer .kanban-assignee-select { max-width: 9rem; }
+  }
+}

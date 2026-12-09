@@ -197,7 +197,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   return (
     <>
       <p className="sr-only" role="status">{announcement}</p>
-      <p className="helper min-[760px]:hidden">Vuốt ngang để xem cột Đang làm và Xong.</p>
+      <p className="helper min-[760px]:hidden">Kéo xuống để xem cột Đang làm và Xong.</p>
       <div ref={board} className="overflow-x-auto pb-1" role="region" aria-label="Các cột Kanban" tabIndex={0}>
         <div className="kanban-columns">
           {STATUSES.map((status) => {
