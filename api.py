@@ -33,6 +33,7 @@ from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
 from solver import RescheduleResult, ScheduleResult, SchedulingMode, reschedule_project, solve_schedule
 from validator import validate_ir, validate_progress
+from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
 from decision_trace import TraceStep, build_solve_trace, log_trace
 import time
 
@@ -321,6 +322,12 @@ async def suggest_planning_duration(payload: SuggestDurationRequest):
 app.include_router(planning_router)
 app.include_router(create_help_router(lambda: _get_gemini_api_key(), _draft_model))
 app.include_router(create_recovery_router(lambda: _get_gemini_api_key(), _draft_model))
+
+
+@app.post("/api/assistant", response_model=AssistantReply)
+def ask_assistant(payload: AssistantRequest):
+    """Trợ lý trò chuyện: phân loại ý định bằng luật rồi trả lời từ dữ liệu dự án gửi kèm."""
+    return assistant_answer(payload)
 
 
 @app.post("/api/validate", response_model=ValidateResponse)

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
-import { formatDate, isCalendarDate, parseDateInput } from "./calendar";
+import { dateAtOffset, formatDate, isCalendarDate, parseDateInput } from "./calendar";
 import { DateField } from "./DateField";
 import { DeadlineWarning } from "./DeadlineWarning";
 import { DraftEditor } from "./DraftEditor";
@@ -16,6 +16,8 @@ import { RecoveryAssistant } from "./RecoveryAssistant";
 import { recoveryContext } from "./recoveryContext";
 import { prepareScheduleResult } from "./schedulingFeedback";
 import { DecisionTrace } from "./DecisionTrace";
+import { AssistantChat } from "./AssistantChat";
+import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
 import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
@@ -267,6 +269,18 @@ export default function App() {
       focusTarget.current = target;
       setWorkspace(view);
     }
+  }
+
+  function askAssistant(message: string) {
+    const start = accepted?.calendar.project_start_date;
+    return post<AssistantReply>("/api/assistant", { message, project: {
+      ir,
+      schedule: accepted && start ? accepted.scheduledTasks.map((task) => ({
+        id: task.id, start_date: dateAtOffset(start, task.start_day), end_date: dateAtOffset(start, task.end_day - 1),
+      })) : [],
+      final_work_date: accepted?.calendar.final_work_date ?? null,
+      target_deadline_date: calendar.target_deadline_date || null,
+    } });
   }
 
   function goToBoard() {
@@ -963,6 +977,13 @@ export default function App() {
       if (!(event.target instanceof Element && event.target.closest("[data-recovery-assistant]"))) editVersion.current += 1;
     }}>
       <a className="skip-link" href="#project-heading">Đến nội dung dự án</a>
+      <AssistantChat ask={askAssistant} onAction={(target) => {
+        if (target === "schedule") goTo("planning", "solve-heading");
+        else if (target === "board") goToBoard();
+        else if (target === "progress") goTo("recovery");
+        else if (target === "setup") goTo("setup");
+        else document.querySelector<HTMLButtonElement>(".help-button, [aria-label='Hướng dẫn']")?.click();
+      }} />
       <p role="status" className="sr-only">{announcement}</p>
       <aside className="app-rail">
         <div className="brand">

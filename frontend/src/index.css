@@ -1024,3 +1024,24 @@
   .decision-trace-detail { margin-top: 0.2rem; color: rgb(0 0 0 / 0.68); font-size: 0.8125rem; line-height: 1.45; }
   @media (max-width: 899px) { .decision-trace-steps { grid-template-columns: 1fr; } }
 }
+@layer components {
+  .assistant-fab { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 60; display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.8rem 1.1rem; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.55); }
+  .assistant-fab:hover { background: var(--accent-hover); }
+  .assistant-panel { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 60; display: flex; flex-direction: column; width: min(24rem, calc(100vw - 2rem));
+    height: min(34rem, calc(100dvh - 6rem)); border-radius: 16px; background: var(--paper-note); box-shadow: 0 24px 48px -16px rgb(40 30 10 / 0.5); overflow: hidden; }
+  .assistant-head { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0.75rem 0.75rem 1rem; background: var(--note-0); }
+  .assistant-messages { flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem; overflow-y: auto; }
+  .assistant-message { max-width: 88%; padding: 0.6rem 0.8rem; border-radius: 14px; font-size: 0.9rem; line-height: 1.45; }
+  .assistant-message.from-bot { align-self: flex-start; background: var(--raised); border-bottom-left-radius: 4px; }
+  .assistant-message.from-you { align-self: flex-end; background: var(--note-1); border-bottom-right-radius: 4px; }
+  .assistant-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+  .assistant-actions .button { min-height: 2rem; padding: 0.25rem 0.7rem; font-size: 0.8125rem; }
+  .assistant-why { margin-top: 0.4rem; color: var(--pencil); font-size: 0.75rem; }
+  .assistant-why summary { cursor: pointer; }
+  .assistant-why ul { margin-top: 0.25rem; padding-left: 1rem; list-style: disc; }
+  .assistant-starters { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.9rem 0.6rem; }
+  .assistant-starters button { padding: 0.35rem 0.7rem; border-radius: 999px; background: var(--note-3); font-size: 0.8125rem; font-weight: 600; }
+  .assistant-form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--line); }
+  .assistant-form .control { flex: 1; }
+}

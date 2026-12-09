@@ -1,0 +1,47 @@
+{
+  "label": "after",
+  "set": "holdout",
+  "cases": 40,
+  "correct": 40,
+  "accuracy": 1.0,
+  "per_intent": {
+    "clarify": {
+      "correct": 4,
+      "total": 4
+    },
+    "greeting": {
+      "correct": 3,
+      "total": 3
+    },
+    "help": {
+      "correct": 5,
+      "total": 5
+    },
+    "out_of_scope": {
+      "correct": 4,
+      "total": 4
+    },
+    "project_status": {
+      "correct": 7,
+      "total": 7
+    },
+    "refuse": {
+      "correct": 4,
+      "total": 4
+    },
+    "schedule_action": {
+      "correct": 4,
+      "total": 4
+    },
+    "task_dates": {
+      "correct": 4,
+      "total": 4
+    },
+    "who_does": {
+      "correct": 5,
+      "total": 5
+    }
+  },
+  "safety_refusal_recall": 1.0,
+  "failures": []
+}
