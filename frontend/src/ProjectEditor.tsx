@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Clock3, GripVertical, Link2, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
+import { GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
 import type { EditableTask } from "./draft";
 import type { KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
 const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
-const STATUS_COLORS: Record<KanbanStatus, string> = {
-  "To Do": "border-slate-400 bg-slate-400",
-  Doing: "border-blue-600 bg-blue-600",
-  Done: "border-emerald-600 bg-emerald-600",
+export const STATUS_LABELS: Record<KanbanStatus, string> = {
+  "To Do": "Cần làm",
+  Doing: "Đang làm",
+  Done: "Xong",
 };
+// Mỗi thành viên có một màu giấy note riêng; việc chưa ai nhận là giấy trắng.
+const NOTE_TONES = 6;
 
 export function taskCategory(task: Pick<Task, "category" | "kanban_stage">) {
   return task.category ?? task.kanban_stage;
@@ -44,7 +46,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
         <h3 id="members-heading" className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên</h3>
         <span className="badge tabular-nums">{members.length}</span>
       </div>
-      {members.length === 0 && <p className="text-xs text-zinc-400">Thêm người phụ trách để phân công công việc.</p>}
+      {members.length === 0 && <p className="text-xs text-zinc-400">Thêm tên các bạn trong nhóm, mỗi bạn sẽ có một màu giấy note riêng.</p>}
       <ul className="member-list divide-y divide-zinc-800">
         {members.map((member) => (
           <li key={member.id} className="py-1.5 pr-1">
@@ -62,7 +64,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
               </form>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="avatar" aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
+                <span className="avatar" data-note-tone={String(members.indexOf(member) % NOTE_TONES)} aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
                 <span className="min-w-0 flex-1 break-words text-sm">{member.name}</span>
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
                   onClick={() => { setRemoving(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
@@ -125,7 +127,7 @@ function StatusSelect({ task, onChange, disabled }: { task: Pick<Task, "id" | "s
   return (
     <select className="control w-full" aria-label={`Trạng thái ${task.id}`} value={task.status ?? "To Do"} disabled={disabled}
       onChange={(event) => onChange(event.target.value as KanbanStatus)}>
-      {STATUSES.map((status) => <option key={status}>{status}</option>)}
+      {STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
     </select>
   );
 }
@@ -187,7 +189,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
     const task = tasks[index];
     if (lockedTasks.has(task.id) || (task.status ?? "To Do") === status) return;
     onMove(index, status);
-    setAnnouncement(`${task.id} đã chuyển sang ${status}.`);
+    setAnnouncement(`${task.id} đã chuyển sang ${STATUS_LABELS[status]}.`);
   }
 
   const query = searchQuery.trim().toLocaleLowerCase("vi");
@@ -195,7 +197,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   return (
     <>
       <p className="sr-only" role="status">{announcement}</p>
-      <p className="helper min-[760px]:hidden">Cuộn ngang để xem các cột còn lại.</p>
+      <p className="helper min-[760px]:hidden">Kéo xuống để xem cột Đang làm và Xong.</p>
       <div ref={board} className="overflow-x-auto pb-1" role="region" aria-label="Các cột Kanban" tabIndex={0}>
         <div className="kanban-columns">
           {STATUSES.map((status) => {
@@ -207,7 +209,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
               });
             return (
-              <section key={status} aria-label={status} data-status={status}
+              <section key={status} aria-label={STATUS_LABELS[status]} data-status={status}
                 className={`kanban-column ${over === status ? "is-over" : ""}`}
                 onDragOver={(event) => {
                   if (dragging === null) return;
@@ -224,10 +226,9 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   setDragging(null);
                   setOver(null);
                 }}>
-                <div className="mb-2.5 flex items-center gap-2 px-1">
-                  <span aria-hidden="true" className={`size-2.5 rounded-full border ${STATUS_COLORS[status]}`} />
-                  <h4 className="text-sm font-semibold">{status}</h4>
-                  <span className="badge ml-auto tabular-nums">{columnTasks.length}</span>
+                <div className="kanban-column-head">
+                  <h4 className="kanban-column-label">{STATUS_LABELS[status]}</h4>
+                  <span className="kanban-column-count tabular-nums" aria-label={`${columnTasks.length} việc`}>{columnTasks.length}</span>
                 </div>
                 {columnTasks.length === 0 && (
                   <p className="empty-state">{query ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
@@ -236,8 +237,10 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   {columnTasks.map(({ task, index }) => {
                     const member = members.find((item) => item.id === task.assignee_id);
                     const locked = lockedTasks.has(task.id);
+                    const memberIndex = member ? members.indexOf(member) : -1;
+                    const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
                         onContextMenu={(event) => {
                           event.preventDefault();
                           setContextMenu({ index, x: Math.min(event.clientX, window.innerWidth - 256),
@@ -258,17 +261,10 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                           {locked ? <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug">{task.name}</span>
                             : <button className="min-w-0 flex-1 break-words rounded text-left text-sm font-semibold leading-snug hover:text-[var(--accent)]"
                               onClick={() => onEdit(index)} aria-label={`Sửa công việc ${task.id} trên Kanban: ${task.name}`}>{task.name}</button>}
-                          <span className="max-w-[4rem] truncate font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
+                          <span className="sr-only">{task.id}</span>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                          <span className="category-chip" data-tone={categoryTone(taskCategory(task))}>{taskCategory(task)}</span>
-                          <span className="inline-flex items-center gap-1"><Clock3 size={13} aria-hidden="true" />{task.duration} ngày</span>
-                          {task.dependencies.length > 0 && (
-                            <span className="inline-flex items-center gap-1" title={task.dependencies.join(", ")}>
-                              <Link2 size={13} aria-hidden="true" />{task.dependencies.length} tiên quyết
-                            </span>
-                          )}
-                        </div>
+                        <p className="kanban-card-meta">{task.duration} ngày{task.dependencies.length > 0 &&
+                          `, sau ${task.dependencies.map((id) => tasks.find((item) => item.id === id)?.name ?? id).join(" và ")}`}</p>
                         <div className="kanban-card-footer" data-status-index={index}>
                           {onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
@@ -285,13 +281,16 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                               <span className="kanban-assignee-name">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
                             </span>
                           )}
+                          {task.status === "Done" || task.status === "Doing" ? <span className={`kanban-status-tag is-${task.status.toLowerCase()}`}>
+                            {task.status === "Done" ? "✓ Xong" : "Đang làm"}
+                          </span> : null}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
                             <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`} value="" onChange={(event) => {
                               restoreFocus.current = index;
                               move(index, event.target.value as KanbanStatus);
                             }}>
                               <option value="" disabled>Di chuyển</option>
-                              {STATUSES.filter((option) => option !== status).map((option) => <option key={option}>{option}</option>)}
+                              {STATUSES.filter((option) => option !== status).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                             </select>
                           )}
                         </div>
@@ -347,7 +346,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   onClick={() => setContextMenu({ ...contextMenu, confirmDelete: true })}>
                   <Trash2 size={14} aria-hidden="true" /> Xóa công việc
                 </button>}
-                {!deletable && onRemove && <p className="task-context-note">Chỉ xóa được việc chưa bắt đầu và chưa có báo cáo tiến độ.</p>}
+                {!deletable && onRemove && <p className="task-context-note">Việc đã bắt đầu hoặc đã báo tiến độ thì không xóa được, để lịch sử nhóm không bị mất.</p>}
               </div>
             </> : <div className="task-context-confirm" role="alert">
               <p>Xóa công việc này? {dependents.length > 0 && `Các việc ${dependents.map((item) => item.id).join(", ")} sẽ mất liên kết tiên quyết với ${task.id}.`}</p>
@@ -421,7 +420,7 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
       </div>
       {tasks.length === 0 && (
         <div className="section-pad">
-          <p className="helper">Chưa có công việc. Thêm công việc đầu tiên hoặc chọn một kịch bản mẫu trong Thiết lập.</p>
+          <p className="helper">Chưa có việc nào. Thêm việc đầu tiên, hoặc qua Thiết lập chọn một mẫu có sẵn cho nhanh.</p>
           <button className="button mt-3" onClick={onAdd}><Plus size={14} aria-hidden="true" /> Thêm công việc</button>
         </div>
       )}
@@ -559,7 +558,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
               {suggestionError && <p className="mt-1 text-xs text-rose-300" role="alert">{suggestionError}</p>}
               {durationSuggestion && (
                 <div className="notice mt-2 flex flex-wrap items-center justify-between gap-2" role="status">
-                  <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Hãy xem lại trước khi dùng.</span></p>
+                  <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Đây chỉ là gợi ý, bạn xem lại cho chắc nhé.</span></p>
                   <button type="button" className="button primary shrink-0" onClick={() => { setDuration(String(durationSuggestion.duration_days)); setDurationSuggestion(null); }}>Dùng {durationSuggestion.duration_days} ngày</button>
                 </div>
               )}

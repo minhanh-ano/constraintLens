@@ -33,6 +33,9 @@ from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
 from solver import RescheduleResult, ScheduleResult, SchedulingMode, reschedule_project, solve_schedule
 from validator import validate_ir, validate_progress
+from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
+from decision_trace import TraceStep, build_solve_trace, log_trace
+import time
 
 
 # =============================================================================
@@ -210,6 +213,10 @@ class SolveResponse(BaseModel):
         description="Danh sách gợi ý What-If Counterfactual để giải cứu deadline.",
     )
     calendar: CalendarFinish | None = None
+    trace: list[TraceStep] = Field(
+        default_factory=list,
+        description="Các bước hệ thống đã làm: kiểm tra dữ liệu, giải CP-SAT, kiểm chứng độc lập.",
+    )
 
 
 class RescheduleRequest(BaseModel):
@@ -317,6 +324,12 @@ app.include_router(create_help_router(lambda: _get_gemini_api_key(), _draft_mode
 app.include_router(create_recovery_router(lambda: _get_gemini_api_key(), _draft_model))
 
 
+@app.post("/api/assistant", response_model=AssistantReply)
+def ask_assistant(payload: AssistantRequest):
+    """Trợ lý trò chuyện: phân loại ý định bằng luật rồi trả lời từ dữ liệu dự án gửi kèm."""
+    return assistant_answer(payload)
+
+
 @app.post("/api/validate", response_model=ValidateResponse)
 def validate_schedule(ir: SchedulingIR, require_assignments: bool = False):
     """
@@ -342,7 +355,12 @@ def solve_project_schedule(payload: SolveRequest):
         if errors:
             raise HTTPException(status_code=422, detail=errors[0])
     time_limit = payload.time_limit_sec if payload.time_limit_sec and payload.time_limit_sec > 0 else 10.0
+    started = time.perf_counter()
+    validate_ir(payload.ir, require_assignments=payload.scheduling_mode == "member")
+    validate_ms = (time.perf_counter() - started) * 1000
     result = solve_schedule(payload.ir, time_limit_sec=time_limit, scheduling_mode=payload.scheduling_mode)
+    trace = build_solve_trace(payload.ir, result, validate_ms)
+    log_trace("/api/solve", payload.ir, result, trace)
 
     rescue_suggestions: list[str] = []
 
@@ -458,6 +476,7 @@ def solve_project_schedule(payload: SolveRequest):
         result=result,
         rescue_suggestions=rescue_suggestions,
         calendar=None if payload.calendar is None else calendar_finish(payload.calendar, end_day),
+        trace=trace,
     )
 
 

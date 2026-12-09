@@ -29,7 +29,7 @@ class Topic:
 TOPICS = {
     "create-schedule": Topic(
         "Làm sao tạo lịch dự án?",
-        "Trong Thiết lập, chọn Kịch bản mẫu hoặc thêm công việc, nhập Ngày bắt đầu dự án và thêm thành viên. "
+        "Trong Thiết lập, chọn Dùng mẫu có sẵn hoặc tự thêm công việc, thêm thành viên rồi nhập Ngày bắt đầu dự án. "
         "Sang Kế hoạch, chọn Người phụ trách cho từng việc và bấm Tính lịch ban đầu. "
         "Xem lịch đề xuất trên Gantt rồi bấm Chấp nhận lịch nếu chưa đặt hạn hoặc lịch đáp ứng hạn chót.",
         ("tạo lịch", "tính lịch ban đầu", "tạo lịch trình", "lập lịch", "lên lịch"),
@@ -50,26 +50,26 @@ TOPICS = {
     ),
     "kanban-vs-gantt": Topic(
         "Kanban và Gantt khác nhau thế nào?",
-        "Bảng Kanban trong Tiến độ theo dõi trạng thái To Do, Doing và Done. "
+        "Bảng công việc trong Kế hoạch theo dõi trạng thái Cần làm (To Do), Đang làm (Doing) và Xong (Done). "
         "Gantt trong Kế hoạch hiển thị khoảng ngày dự kiến của công việc và các mốc hoàn thành thực tế đã xác nhận, nếu có.",
         ("kanban và gantt", "kanban khác gantt", "kanban khác gì gantt", "gantt khác kanban", "kanban với gantt", "gantt là gì", "đọc gantt", "so sánh kanban"),
     ),
     "kanban": Topic(
         "Bảng Kanban dùng như thế nào?",
-        "Mở tab Tiến độ để xem Bảng Kanban, nơi công việc được nhóm theo trạng thái To Do, Doing và Done. "
-        "Kéo thẻ sang cột khác hoặc dùng Di chuyển trên thẻ để cập nhật trạng thái. "
-        "To Do là chưa bắt đầu, Doing là đang thực hiện và Done là đã hoàn thành.",
+        "Mở tab Kế hoạch để xem Bảng công việc (Kanban). Mỗi tờ giấy note là một việc, xếp theo ba cột Cần làm, Đang làm và Xong. "
+        "Kéo tờ giấy sang cột khác hoặc dùng Di chuyển trên tờ giấy để cập nhật trạng thái. "
+        "Màu tờ giấy cho biết bạn nào đang làm việc đó.",
         ("kanban", "bảng kanban", "bảng thẻ", "bảng công việc theo trạng thái", "kanban board", "kanban là gì"),
     ),
     "kanban-doing": Topic(
         "Làm sao chuyển công việc sang Doing?",
-        "Trong Bảng Kanban ở tab Tiến độ, kéo thẻ sang cột Doing hoặc chọn Doing từ ô Di chuyển trên thẻ. "
-        "Khi lập báo cáo tiến độ, nhập số ngày còn cần cho công việc Doing vào cột Còn lại thực tế.",
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy. "
+        "Khi lập báo cáo tiến độ, nhập số ngày còn cần cho việc Đang làm vào cột Còn lại thực tế.",
         ("bắt đầu công việc trên kanban", "chuyển sang đang làm", "đổi sang đang làm"),
     ),
     "kanban-done": Topic(
         "Làm sao đánh dấu công việc đã hoàn thành?",
-        "Trong Bảng Kanban ở tab Tiến độ, kéo thẻ sang cột Done hoặc chọn Done từ ô Di chuyển trên thẻ. "
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển trên tờ giấy. "
         "Sau khi có lịch đã chấp nhận, nhập Ngày hoàn thành thực tế trong Báo cáo tiến độ để ghi nhận ngày hoàn thành. "
         "Công việc có ngày hoàn thành đã xác nhận sẽ được khóa trên Kanban.",
         ("đánh dấu hoàn thành", "chuyển sang done", "cho vào cột done"),

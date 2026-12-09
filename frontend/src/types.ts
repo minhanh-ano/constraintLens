@@ -145,10 +145,20 @@ export interface ScheduleResult {
  * Dữ liệu trả về khi gọi POST /api/solve.
  * Chứa kết quả solver và danh sách giải pháp What-If Counterfactual.
  */
+/** Một bước trong dấu vết quyết định mà /api/solve trả về. */
+export interface TraceStep {
+  stage: "validate" | "solve" | "verify";
+  label: string;
+  status: "ok" | "warning" | "error" | "skipped";
+  detail: string;
+  duration_ms: number;
+}
+
 export interface SolveResponse {
   result: ScheduleResult;
   rescue_suggestions: string[];
   calendar: CalendarFinish | null;
+  trace?: TraceStep[];
 }
 
 /**

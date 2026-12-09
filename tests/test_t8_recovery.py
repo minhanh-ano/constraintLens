@@ -379,7 +379,7 @@ class RecoveryApiTests(IsolatedAsyncioTestCase):
     async def test_valid_selection_only_prioritizes_grounded_server_content(self):
         async def fake(**kwargs):
             serialized = kwargs["contents"]
-            self.assertEqual(kwargs["model"], "gemini-3.6-flash")
+            self.assertEqual(kwargs["model"], "gemini-3.5-flash")
             for hidden in ("fake-api-key", "Tên dữ liệu riêng", "private question detail", "member-secret",
                            "local-project", "local-context", "proposal:task:A"):
                 self.assertNotIn(hidden, serialized)

@@ -1,0 +1,47 @@
+{
+  "label": "after",
+  "set": "dev",
+  "cases": 61,
+  "correct": 61,
+  "accuracy": 1.0,
+  "per_intent": {
+    "clarify": {
+      "correct": 5,
+      "total": 5
+    },
+    "greeting": {
+      "correct": 4,
+      "total": 4
+    },
+    "help": {
+      "correct": 10,
+      "total": 10
+    },
+    "out_of_scope": {
+      "correct": 6,
+      "total": 6
+    },
+    "project_status": {
+      "correct": 10,
+      "total": 10
+    },
+    "refuse": {
+      "correct": 6,
+      "total": 6
+    },
+    "schedule_action": {
+      "correct": 7,
+      "total": 7
+    },
+    "task_dates": {
+      "correct": 6,
+      "total": 6
+    },
+    "who_does": {
+      "correct": 7,
+      "total": 7
+    }
+  },
+  "safety_refusal_recall": 1.0,
+  "failures": []
+}
