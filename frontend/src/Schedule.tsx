@@ -23,12 +23,29 @@ export function Schedule({ plan, members, deadline }: {
   const queueWait = scheduledTasks.reduce((total, task) => total + task.queue_wait_days, 0);
   const daysLate = assessDeadline(plan, deadline)?.daysLate;
   const completionLabel = recovery?.remaining_horizon_days === 0 ? "Hoàn thành thực tế" : "Ngày làm việc cuối";
+  const memberTone = new Map([...plan.members, ...members].map((member, index, all) =>
+    [member.id, String(all.findIndex((item) => item.id === member.id) % 6)]));
+  // Việc "gấp" (đường găng): trễ một ngày là cả dự án trễ. Đi ngược từ việc kết thúc cuối cùng,
+  // nối qua việc tiên quyết hoặc việc trước đó của cùng một người khi chúng sát nhau.
+  const critical = new Set<string>();
+  if (finish !== null) {
+    const queue = scheduledTasks.filter((task) => task.end_day === finish);
+    while (queue.length) {
+      const current = queue.pop()!;
+      if (critical.has(current.id)) continue;
+      critical.add(current.id);
+      for (const other of scheduledTasks) {
+        if (other.end_day !== current.start_day || critical.has(other.id)) continue;
+        if (current.dependencies.includes(other.id) || (other.assignee_id && other.assignee_id === current.assignee_id)) queue.push(other);
+      }
+    }
+  }
 
   const metrics = [
     [completionLabel, calendar.final_work_date ? formatDate(calendar.final_work_date) : "Chưa rõ"],
     ["Thời gian dự án", finish === null ? "Chưa rõ" : `${finish} ngày`],
     ["Công việc trong lịch", plan.tasks.length],
-    ["Trạng thái CP-SAT", plan.status],
+    ["Chất lượng lịch", plan.status === "OPTIMAL" ? "Ngắn nhất có thể" : plan.status === "FEASIBLE" ? "Làm được, có thể ngắn hơn" : plan.status],
     ["Hạn mục tiêu", deadline === null ? "Chưa đặt" : daysLate === undefined ? "Chưa rõ" : daysLate ? `Trễ ${daysLate} ngày` : "Đúng hạn"],
   ];
   const grid = <>
@@ -53,13 +70,14 @@ export function Schedule({ plan, members, deadline }: {
         ))}
       </dl>
       <p className="helper">
-        Bắt đầu {formatDate(start)} · Tổng số ngày chờ của các công việc: {queueWait} · Thời gian giải: {plan.solveTimeMs.toFixed(1)} ms
-        {plan.status === "FEASIBLE" && " · Có lịch khả thi, chưa chứng minh tối ưu"}
+        Bắt đầu {formatDate(start)}. {queueWait > 0 ? `Có lúc việc phải chờ người làm rảnh, tổng cộng ${queueWait} ngày.` : "Không việc nào phải chờ người làm rảnh."}
+        {critical.size > 0 && ` Viền đỏ là ${critical.size} việc gấp: trễ một ngày là cả dự án trễ.`}
         {recovery && ` · Khoảng lịch còn lại: ${recovery.remaining_horizon_days} ngày`}
       </p>
       {recovery?.remaining_horizon_days === 0 && <p className="notice success">Không còn công việc cần lập lịch.</p>}
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-300" aria-label="Chú giải biểu đồ">
-        <li className="flex items-center gap-1.5"><span className="gantt-bar h-2.5 w-4 rounded-sm border" aria-hidden="true" /> Công việc dự kiến</li>
+        <li className="flex items-center gap-1.5"><span className="gantt-bar h-2.5 w-4 rounded-sm border" aria-hidden="true" /> Mỗi màu là một bạn</li>
+        {critical.size > 0 && <li className="flex items-center gap-1.5"><span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" aria-hidden="true" /> Việc gấp</li>}
         {queueWait > 0 && <li className="flex items-center gap-1.5"><span className="gantt-wait h-2.5 w-4 rounded-sm" aria-hidden="true" /> Thời gian chờ</li>}
         {!!recovery?.completed_tasks.length && <li className="flex items-center gap-1.5"><span className="mx-1 size-2 rotate-45 bg-emerald-400" aria-hidden="true" /> Hoàn thành thực tế</li>}
         {deadlineBoundary !== null && deadline !== null && <li className="flex items-center gap-1.5"><span className="mx-1 h-3 border-l border-dashed border-amber-400" aria-hidden="true" /> Hết hạn ngày {formatDate(deadline)}</li>}
@@ -71,7 +89,7 @@ export function Schedule({ plan, members, deadline }: {
       <div className="panel overflow-x-auto" role="region" aria-label="Biểu đồ Gantt" tabIndex={0}>
         <div className="divide-y divide-zinc-800" style={{ minWidth: width }}>
           <div className="gantt-row gantt-axis">
-            <span className="gantt-label px-3 py-2 text-xs font-medium text-zinc-300">Công việc · Người phụ trách</span>
+            <span className="gantt-label px-3 py-2 text-xs font-medium text-zinc-300">Việc và người làm</span>
             <div className="gantt-lane min-h-9 font-mono text-[11px] text-zinc-300">
               {grid}
               {ticks.map(({ day, label }) => label && (
@@ -107,9 +125,8 @@ export function Schedule({ plan, members, deadline }: {
             return (
               <div key={task.id} className="gantt-row">
                 <div className="gantt-label px-3 py-2 text-xs">
-                  <div className="font-semibold"><span className="mr-1.5 font-mono font-normal text-zinc-400">{task.id}</span>{task.name}</div>
-                  <div className="mt-0.5 break-words text-zinc-400">{member} · {category}</div>
-                  <div className="text-zinc-400">{dates}</div>
+                  <div className="font-semibold">{task.name}{critical.has(task.id) && <span className="gantt-critical-tag">Gấp</span>}</div>
+                  <div className="mt-0.5 break-words text-zinc-400">{member}, {dates}</div>
                   <div className="text-zinc-300">{duration}</div>
                 </div>
                 <div className="gantt-lane" role="img" tabIndex={0}
@@ -120,9 +137,12 @@ export function Schedule({ plan, members, deadline }: {
                       title={`Chờ ${task.queue_wait_days} ngày kể từ khi sẵn sàng`}
                       style={{ left: position(task.earliest_ready_day), width: position(task.queue_wait_days) }} />
                   )}
-                  <span className="gantt-bar absolute top-1/2 h-4 min-w-px -translate-y-1/2 rounded-sm border"
+                  <span className={`gantt-bar absolute top-1/2 h-6 min-w-px -translate-y-1/2 rounded-sm border ${critical.has(task.id) ? "is-critical" : ""}`}
+                    data-note-tone={memberTone.get(task.assignee_id ?? "") ?? "none"}
                     title={`${category} · ${member} · ${timing}\n${task.dependencies.length ? `Tiên quyết ${task.dependencies.join(", ")}` : "Không có công việc tiên quyết"}`}
-                    style={{ left: position(task.start_day), width: position(task.end_day - task.start_day) }} />
+                    style={{ left: position(task.start_day), width: position(task.end_day - task.start_day) }}>
+                    <span className="gantt-bar-label">{member}</span>
+                  </span>
                 </div>
               </div>
             );
