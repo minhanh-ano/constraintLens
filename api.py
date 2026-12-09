@@ -327,7 +327,7 @@ app.include_router(create_recovery_router(lambda: _get_gemini_api_key(), _draft_
 @app.post("/api/assistant", response_model=AssistantReply)
 def ask_assistant(payload: AssistantRequest):
     """Trợ lý trò chuyện: phân loại ý định bằng luật rồi trả lời từ dữ liệu dự án gửi kèm."""
-    return assistant_answer(payload)
+    return assistant_answer(payload, api_key=_get_gemini_api_key())
 
 
 @app.post("/api/validate", response_model=ValidateResponse)
