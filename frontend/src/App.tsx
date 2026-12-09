@@ -604,6 +604,29 @@ export default function App() {
     loadProject(presets[name], name, true);
   }
 
+  function tryDemoProject() {
+    const name = Object.keys(presets)[0];
+    if (!name || !confirmReplace()) return;
+    assistant.cancelRequest();
+    const members = ["An", "Bình", "Chi", "Dũng"].map((member, index) => ({ id: `M${index + 1}`, name: member }));
+    const base = presets[name];
+    const demo: SchedulingIR = {
+      ...base,
+      members,
+      tasks: base.tasks.map((task, index) => ({ ...task, assignee_id: members[index % members.length].id })),
+    };
+    const iso = (day: Date) => `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}/${day.getFullYear()}`;
+    const today = new Date();
+    const deadline = new Date(today);
+    deadline.setDate(today.getDate() + 42);
+    setSetupMethod("template");
+    loadProject(demo, name, true);
+    setDateInputs({ start: iso(today), deadline: iso(deadline) });
+    setTeamStepConfirmed(true);
+    setDateStepConfirmed(true);
+    goTo("planning", "kanban-heading");
+  }
+
   function changeCover(nextCover: ProjectCover) {
     setProject((current) => ({ ...current, cover: nextCover }));
     setCoverUploadError("");
@@ -1070,6 +1093,13 @@ export default function App() {
                 <h3 id="setup-method-heading">Bạn muốn bắt đầu dự án theo cách nào?</h3>
                 <p className="helper">Chọn cách nào cũng được, mình sẽ dắt bạn đi tiếp.</p>
               </div>
+              {Object.keys(presets).length > 0 && (
+                <button type="button" className="demo-project-button" onClick={tryDemoProject}>
+                  <span aria-hidden="true">👀</span>
+                  <span><strong>Xem thử với dự án mẫu</strong><small>Có sẵn 4 bạn, việc đã chia, bấm là thấy bảng ngay.</small></span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              )}
               <div className="setup-method-grid">
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
                   <span className="setup-method-icon"><Sparkles size={19} aria-hidden="true" /></span>
@@ -1270,64 +1300,6 @@ export default function App() {
                 </div>
               </div>
             </section>
-            <section className="panel section-pad space-y-3 planning-run-panel" aria-labelledby="solve-heading">
-              <div className="section-bar">
-                <div>
-                  <SectionTitle id="solve-heading" icon={ChartGantt}>Lập lịch</SectionTitle>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                    <p className="helper">Bắt đầu: {calendar.project_start_date ? formatDate(calendar.project_start_date) : "Chưa chọn"} · Hạn: {calendar.target_deadline_date ? formatDate(calendar.target_deadline_date) : "Chưa đặt"}</p>
-                    <button className="text-link" onClick={() => goTo("setup", "calendar-heading")}>Chỉnh ngày</button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button className="button" disabled={!!phase || localErrors.length > 0}
-                    aria-describedby={localErrors.length ? "solve-requirements" : undefined} onClick={() => void validateProject(false)}>Kiểm tra</button>
-                  <button className="button primary schedule-action" disabled={!!phase || localErrors.length > 0 || planningNeedsReport}
-                    aria-describedby={planningNeedsReport ? "planning-progress-required" : localErrors.length ? "solve-requirements" : undefined}
-                    onClick={() => void validateProject(true)}>
-                    {planningPhase && planningPhase !== "validating" ? <LoaderCircle size={15} className="busy-icon" aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
-                    {planningPhase && planningPhase !== "validating" ? REQUEST_STATUS[planningPhase]
-                      : accepted || hasPlanningResult ? "Lập lịch lại" : "Tính lịch ban đầu"}
-                  </button>
-                </div>
-              </div>
-              {planningPhase === "validating" && <p className="helper">{REQUEST_STATUS.validating}</p>}
-              {confirmedAsOf && <p className="helper">Báo cáo dùng để lập lại lịch: đã xác nhận đến hết <time dateTime={confirmedAsOf}>{formatDate(confirmedAsOf)}</time>.</p>}
-              {planningNeedsReport && <div id="planning-progress-required" className="notice warning">
-                <p role="status">Bạn vừa sửa tiến độ nhưng lịch chưa tính lại theo đó.</p>
-                <button className="text-link underline" onClick={() => goTo("recovery", "progress-heading")}>
-                  Đến báo cáo tiến độ
-                </button>
-              </div>}
-              {localErrors.length > 0 && (
-                <div id="solve-requirements" className="notice warning">
-                  <p className="font-semibold">Còn vài thứ trước khi máy xếp lịch được</p>
-                  <ul className="mt-1 list-disc space-y-1 pl-4" aria-label="Điều kiện lập lịch">
-                    {localErrors.map((error, index) => <li key={index}>{error}</li>)}
-                  </ul>
-                  {unassignedCount > 0 && <button type="button" className="text-link mt-2 inline-flex items-center gap-1 underline"
-                    onClick={() => goTo("planning", "kanban-heading")}>Mở bảng để phân công <ArrowRight size={14} aria-hidden="true" /></button>}
-                </div>
-              )}
-              {feedback && (
-                <div className={`notice ${feedback.errors.length ? "error" : "success"}`}
-                  role={feedback.errors.length ? "alert" : undefined}>
-                  <p className="font-medium">{feedback.message}</p>
-                  {feedback.errors.length > 0 && (
-                    <ul className="mt-1 list-disc space-y-1 whitespace-pre-line pl-4">
-                      {feedback.errors.map((error, index) => <li key={index}>{error}</li>)}
-                    </ul>
-                  )}
-                  {(accepted || proposal) && !feedback.errors.length && (
-                    <button type="button" className="text-link mt-1 inline-flex items-center gap-1"
-                      onClick={() => proposal?.source === "planning" ? focusSection("schedule-proposal") : goToTimeline()}>
-                      Xem lịch <ArrowDown size={13} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
-            {proposal?.source === "planning" && renderProposal()}
             <div className="project-view-toolbar">
               <div className="view-switcher" role="group" aria-label="Chế độ xem kế hoạch">
                 <button type="button" aria-pressed={planningView === "board"} className="view-tab"
@@ -1408,6 +1380,64 @@ export default function App() {
                 )}
               </section>
             )}
+            <section className="panel section-pad space-y-3 planning-run-panel" aria-labelledby="solve-heading">
+              <div className="section-bar">
+                <div>
+                  <SectionTitle id="solve-heading" icon={ChartGantt}>Lập lịch</SectionTitle>
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    <p className="helper">Bắt đầu: {calendar.project_start_date ? formatDate(calendar.project_start_date) : "Chưa chọn"} · Hạn: {calendar.target_deadline_date ? formatDate(calendar.target_deadline_date) : "Chưa đặt"}</p>
+                    <button className="text-link" onClick={() => goTo("setup", "calendar-heading")}>Chỉnh ngày</button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button className="button" disabled={!!phase || localErrors.length > 0}
+                    aria-describedby={localErrors.length ? "solve-requirements" : undefined} onClick={() => void validateProject(false)}>Kiểm tra</button>
+                  <button className="button primary schedule-action" disabled={!!phase || localErrors.length > 0 || planningNeedsReport}
+                    aria-describedby={planningNeedsReport ? "planning-progress-required" : localErrors.length ? "solve-requirements" : undefined}
+                    onClick={() => void validateProject(true)}>
+                    {planningPhase && planningPhase !== "validating" ? <LoaderCircle size={15} className="busy-icon" aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+                    {planningPhase && planningPhase !== "validating" ? REQUEST_STATUS[planningPhase]
+                      : accepted || hasPlanningResult ? "Lập lịch lại" : "Tính lịch ban đầu"}
+                  </button>
+                </div>
+              </div>
+              {planningPhase === "validating" && <p className="helper">{REQUEST_STATUS.validating}</p>}
+              {confirmedAsOf && <p className="helper">Báo cáo dùng để lập lại lịch: đã xác nhận đến hết <time dateTime={confirmedAsOf}>{formatDate(confirmedAsOf)}</time>.</p>}
+              {planningNeedsReport && <div id="planning-progress-required" className="notice warning">
+                <p role="status">Bạn vừa sửa tiến độ nhưng lịch chưa tính lại theo đó.</p>
+                <button className="text-link underline" onClick={() => goTo("recovery", "progress-heading")}>
+                  Đến báo cáo tiến độ
+                </button>
+              </div>}
+              {localErrors.length > 0 && (
+                <div id="solve-requirements" className="notice warning">
+                  <p className="font-semibold">Còn vài thứ trước khi máy xếp lịch được</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4" aria-label="Điều kiện lập lịch">
+                    {localErrors.map((error, index) => <li key={index}>{error}</li>)}
+                  </ul>
+                  {unassignedCount > 0 && <button type="button" className="text-link mt-2 inline-flex items-center gap-1 underline"
+                    onClick={() => goTo("planning", "kanban-heading")}>Mở bảng để phân công <ArrowRight size={14} aria-hidden="true" /></button>}
+                </div>
+              )}
+              {feedback && (
+                <div className={`notice ${feedback.errors.length ? "error" : "success"}`}
+                  role={feedback.errors.length ? "alert" : undefined}>
+                  <p className="font-medium">{feedback.message}</p>
+                  {feedback.errors.length > 0 && (
+                    <ul className="mt-1 list-disc space-y-1 whitespace-pre-line pl-4">
+                      {feedback.errors.map((error, index) => <li key={index}>{error}</li>)}
+                    </ul>
+                  )}
+                  {(accepted || proposal) && !feedback.errors.length && (
+                    <button type="button" className="text-link mt-1 inline-flex items-center gap-1"
+                      onClick={() => proposal?.source === "planning" ? focusSection("schedule-proposal") : goToTimeline()}>
+                      Xem lịch <ArrowDown size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+            {proposal?.source === "planning" && renderProposal()}
           </section>
 
           <section id="workspace-recovery" aria-labelledby="recovery-heading" hidden={workspace !== "recovery"} className="workspace-view">
