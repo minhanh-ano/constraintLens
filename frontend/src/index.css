@@ -1218,3 +1218,63 @@
     .kanban-card, .kanban-card.is-just-done, .kanban-card.is-just-done::after, .kanban-card.is-draggable:active { animation: none; transition: none; }
   }
 }
+
+/* Màn chào: nói đúng vấn đề, cho thấy kết quả trước khi bắt nhập liệu. */
+@layer components {
+  .welcome { max-width: 68rem; margin: 1.5rem auto 2rem; }
+  .welcome-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+  .welcome-title { margin: 0; font-size: clamp(2rem, 3.6vw, 3.1rem); line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
+  .welcome-lead { margin: 1rem 0 1.75rem; max-width: 34rem; font-size: 1.125rem; line-height: 1.6; color: var(--pencil); }
+  .welcome .demo-project-button { width: auto; margin: 0; padding: 1rem 1.25rem 1rem 1.4rem; background: var(--ink); color: #fff; border-radius: 4px; transform: none; box-shadow: 3px 3px 0 rgb(0 0 0 / 0.2); display: inline-flex; gap: 1.25rem; }
+  .welcome .demo-project-button small { color: rgb(255 255 255 / 0.72); }
+  .welcome .demo-project-button:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 rgb(0 0 0 / 0.22); }
+
+  .welcome-board { position: relative; min-height: 20rem; }
+  .mini-note { position: absolute; width: 11.5rem; padding: 0.9rem 1rem; border-radius: 2px; box-shadow: 0 12px 18px -12px rgb(60 40 10 / 0.55); display: grid; gap: 0.3rem; }
+  .mini-note b { font-size: 1rem; color: var(--ink); }
+  .mini-note span { font-size: 0.8125rem; color: rgb(0 0 0 / 0.6); }
+  .mini-note[data-note-tone="0"] { background: var(--note-0); top: 0.5rem; left: 0; transform: rotate(-3deg); }
+  .mini-note[data-note-tone="1"] { background: var(--note-1); top: 2rem; left: 12.5rem; transform: rotate(2deg); }
+  .mini-note[data-note-tone="2"] { background: var(--note-2); top: 8.5rem; left: 2rem; transform: rotate(1.5deg); animation: mini-move 6s ease-in-out infinite; }
+  .mini-note.has-pin::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f08a74, var(--pin) 55%); box-shadow: 0 2px 2px rgb(0 0 0 / 0.3); }
+  .mini-health { position: absolute; right: 0; bottom: 0; width: 15.5rem; padding: 1rem 1.1rem; background: var(--paper-sheet); border-radius: 2px; box-shadow: 0 14px 20px -12px rgb(60 40 10 / 0.55); transform: rotate(-1deg); display: grid; gap: 0.2rem; }
+  .mini-health small { font-size: 0.8125rem; color: var(--pencil); font-weight: 600; }
+  .mini-health strong { grid-area: 2 / 1; font-size: 1.5rem; font-weight: 800; }
+  .mini-late { color: #b4361f; animation: mini-late 6s infinite; }
+  .mini-ok { color: #2f7d4f; opacity: 0; animation: mini-ok 6s infinite; }
+  .mini-fix { margin-top: 0.4rem; padding-top: 0.5rem; border-top: 1px dashed rgb(0 0 0 / 0.18); font-size: 0.8125rem; color: var(--ink); display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+  .mini-fix i { font-style: normal; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 3px; background: var(--ink); color: #fff; animation: mini-tap 6s infinite; }
+  @keyframes mini-late { 0%, 45% { opacity: 1; } 55%, 92% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes mini-ok { 0%, 45% { opacity: 0; } 55%, 92% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes mini-tap { 0%, 38%, 50%, 100% { transform: scale(1); } 44% { transform: scale(0.88); } }
+  @keyframes mini-move { 0%, 45% { translate: 0 0; } 55%, 92% { translate: 0 -0.4rem; rotate: -2deg; } 100% { translate: 0 0; } }
+
+  .welcome-or { margin: 3rem 0 1rem; text-align: center; font-weight: 600; color: var(--pencil); }
+  .welcome .setup-method-grid { gap: 1.5rem; }
+  .welcome .setup-method-card {
+    min-height: 0; padding: 1.5rem 1.25rem 1.35rem; justify-items: center; text-align: center; gap: 0.5rem;
+    border: 0; border-radius: 2px; box-shadow: 0 12px 18px -14px rgb(60 40 10 / 0.6);
+  }
+  .welcome .setup-method-card:nth-child(1) { background: var(--note-0); transform: rotate(-0.8deg); }
+  .welcome .setup-method-card:nth-child(2) { background: var(--note-1); transform: rotate(0.6deg); }
+  .welcome .setup-method-card:nth-child(3) { background: var(--note-3); transform: rotate(-0.4deg); }
+  .welcome .setup-method-card:hover { transform: rotate(0deg) translateY(-3px); box-shadow: 0 18px 22px -14px rgb(60 40 10 / 0.6); }
+  .welcome .setup-method-icon { width: 3rem; height: 3rem; border-radius: 50%; background: rgb(255 255 255 / 0.6); display: grid; place-items: center; color: var(--ink); border: 0; }
+  .welcome .setup-method-card strong { font-size: 1.0625rem; color: var(--ink); }
+  .welcome .setup-method-card > span:not(.setup-method-icon) { max-width: 16rem; color: rgb(0 0 0 / 0.62); font-size: 0.875rem; }
+
+  @media (max-width: 900px) {
+    .welcome-hero { grid-template-columns: 1fr; gap: 2rem; }
+    .welcome-board { min-height: 17rem; max-width: 26rem; }
+    .mini-note[data-note-tone="1"] { left: 10rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mini-late, .mini-ok, .mini-fix i, .mini-note { animation: none; }
+    .mini-ok { opacity: 0; }
+  }
+}
+@layer components {
+  .welcome .demo-project-button > span:first-child { display: grid; gap: 0.2rem; font-size: 1rem; text-align: left; }
+  .welcome .demo-project-button strong { font-size: 1.125rem; }
+  .mini-fix i { white-space: nowrap; }
+}
