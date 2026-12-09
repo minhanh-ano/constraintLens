@@ -1045,3 +1045,16 @@
   .assistant-form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--line); }
   .assistant-form .control { flex: 1; }
 }
+@layer components {
+  /* Biểu đồ lịch: thanh màu theo bạn làm, ghi tên ngay trên thanh, việc gấp viền đỏ. */
+  .gantt-bar { display: flex; align-items: center; overflow: hidden; background: var(--note-none); border-color: rgb(0 0 0 / 0.18); }
+  .gantt-bar[data-note-tone="0"] { background: var(--note-0); }
+  .gantt-bar[data-note-tone="1"] { background: var(--note-1); }
+  .gantt-bar[data-note-tone="2"] { background: var(--note-2); }
+  .gantt-bar[data-note-tone="3"] { background: var(--note-3); }
+  .gantt-bar[data-note-tone="4"] { background: var(--note-4); }
+  .gantt-bar[data-note-tone="5"] { background: var(--note-5); }
+  .gantt-bar.is-critical { border: 2px solid var(--pin); }
+  .gantt-bar-label { padding-inline: 0.4rem; overflow: hidden; color: var(--ink); font-size: 0.6875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+  .gantt-critical-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 5px; background: var(--pin); color: #fff; font-size: 0.625rem; font-weight: 700; vertical-align: middle; }
+}
