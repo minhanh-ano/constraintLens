@@ -3,6 +3,8 @@ import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, C
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
+import { TeamHealthPanel } from "./TeamHealthPanel";
+import { teamHealth, type Suggestion } from "./teamHealth";
 import { DeadlineWarning } from "./DeadlineWarning";
 import { DraftEditor } from "./DraftEditor";
 import { PlanComparison } from "./PlanComparison";
@@ -342,6 +344,10 @@ export default function App() {
   const acceptedAssessment = accepted ? assessDeadline(accepted, acceptedDeadline) : null;
   const outdated = accepted !== null && (accepted.scheduleRevision !== scheduleRevision ||
     accepted.calendar.project_start_date !== calendar.project_start_date);
+  const healthPlan = accepted && !outdated ? accepted
+    : proposal?.source === "planning" && proposal.revision === plans.revision ? proposal.plan : null;
+  const health = teamHealth(ir.tasks, members, calendar.project_start_date || null, calendar.target_deadline_date ?? null,
+    healthPlan ? { finalDate: assessDeadline(healthPlan, "9999-12-31")?.finalDate ?? null, scheduled: healthPlan.scheduledTasks } : null);
   const projectSteps = [
     { label: ir.tasks.length ? "Xem lại danh sách công việc" : "Tạo danh sách công việc",
       detail: taskStepConfirmed ? `Đã xác nhận danh sách gồm ${ir.tasks.length} công việc.`
@@ -899,9 +905,26 @@ export default function App() {
   }
 
   function revisePlan() {
-    goToTaskList();
-    const firstEditable = ir.tasks.findIndex((task) => !lockedTasks.has(task.id));
-    if (firstEditable !== -1) openTaskEditor(firstEditable);
+    goTo("planning", "team-health-heading");
+    focusSection("team-health");
+  }
+
+  function openTaskById(taskId: string) {
+    const index = ir.tasks.findIndex((task) => task.id === taskId);
+    if (index !== -1 && !lockedTasks.has(taskId)) openTaskEditor(index);
+  }
+
+  function applySuggestion(suggestion: Suggestion) {
+    if (suggestion.kind === "extend" && suggestion.deadline) {
+      changeCalendar("deadline", formatDate(suggestion.deadline));
+      return;
+    }
+    changeProject((current) => ({ ...current, tasks: current.tasks.map((task) => {
+      if (lockedTasks.has(task.id) || !suggestion.memberId) return task;
+      if (suggestion.kind === "assign" && task.assignee_id == null && task.status !== "Done") return { ...task, assignee_id: suggestion.memberId };
+      if (suggestion.kind === "reassign" && task.id === suggestion.taskId) return { ...task, assignee_id: suggestion.memberId };
+      return task;
+    }) }));
   }
 
   function changeProgress(update: () => void, todoConfirmed: boolean | null = null) {
@@ -1233,7 +1256,6 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="planning-heading" tabIndex={-1}>Kế hoạch dự án</h2>
-                <p>Ai làm gì, làm tới đâu, và khi nào xong, tất cả ở đây.</p>
               </div>
               <div className="planning-page-actions">
                 <details ref={coverPicker} className="cover-picker">
@@ -1268,45 +1290,9 @@ export default function App() {
                 <button className="button" onClick={() => openTaskEditor("new")}><Plus size={16} aria-hidden="true" /> Thêm công việc</button>
               </div>
             </div>
-            <section className="planning-overview" aria-label="Tổng quan dự án">
-              <div className="planning-overview-hero">
-                <img className="planning-overview-photo" src={coverImage} alt="" />
-                <div className="planning-overview-message">
-                  <h3>{ir.tasks.length === 0 ? "Bảng còn trống." : unassigned > 0 ? `Còn ${unassigned} việc chưa ai nhận.` : doneCount === ir.tasks.length ? "Cả nhóm đã xong hết việc." : "Mọi việc đều đã có người nhận."}</h3>
-                  <p>{unassigned > 0 ? "Chọn tên một bạn ngay trên tờ giấy note bên dưới, rồi bấm Tính lịch để máy xếp ngày làm cho cả nhóm."
-                    : "Bấm Tính lịch để máy xếp ngày làm cho từng việc, sao cho kịp hạn nộp."}</p>
-                </div>
-                <button type="button" className={`planning-health ${accepted && !outdated ? "is-ready" : proposal?.source === "planning" ? "is-proposed" : ""}`}
-                  onClick={() => proposal?.source === "planning" ? focusSection("schedule-proposal") : accepted ? goToTimeline() : goTo("setup", "source-heading")}>
-                  {accepted && !outdated ? <CheckCircle2 size={15} aria-hidden="true" /> : <CircleDashed size={15} aria-hidden="true" />}
-                  {scheduleState}
-                  {accepted && !outdated && accepted.calendar.final_work_date && <span aria-hidden="true"> · {formatDate(accepted.calendar.final_work_date)}</span>}
-                </button>
-              </div>
-              <div className="project-stat-grid">
-                <div className="project-stat" data-tone="blue">
-                  <span className="project-stat-icon"><ListTodo size={17} aria-hidden="true" /></span>
-                  <span className="project-stat-label">Tổng công việc</span>
-                  <strong>{ir.tasks.length}</strong>
-                </div>
-                <div className="project-stat" data-tone="amber">
-                  <span className="project-stat-icon"><ChartGantt size={17} aria-hidden="true" /></span>
-                  <span className="project-stat-label">Đang thực hiện</span>
-                  <strong>{doingCount}</strong>
-                </div>
-                <div className="project-stat" data-tone="green">
-                  <span className="project-stat-icon"><CheckCircle2 size={17} aria-hidden="true" /></span>
-                  <span className="project-stat-label">Hoàn thành</span>
-                  <strong>{doneCount}<small> / {ir.tasks.length}</small></strong>
-                  <span className="project-progress-track" role="progressbar" aria-label="Tỷ lệ công việc hoàn thành" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent}><span style={{ width: `${completionPercent}%` }} /></span>
-                </div>
-                <div className="project-stat" data-tone={unassigned ? "rose" : "violet"}>
-                  <span className="project-stat-icon"><UsersRound size={17} aria-hidden="true" /></span>
-                  <span className="project-stat-label">Chưa phân công</span>
-                  <strong>{unassigned}</strong>
-                </div>
-              </div>
-            </section>
+            <TeamHealthPanel health={health} hasTasks={ir.tasks.length > 0} doneCount={doneCount} totalCount={ir.tasks.length}
+              onApply={applySuggestion} onCompute={() => void validateProject(true)} onOpenTask={openTaskById}
+              computeLabel={accepted && outdated ? "Tính lại lịch" : "Tính lịch ngay"} />
             <div className="project-view-toolbar">
               <div className="view-switcher" role="group" aria-label="Chế độ xem kế hoạch">
                 <button type="button" aria-pressed={planningView === "board"} className="view-tab"
@@ -1330,7 +1316,6 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng công việc</SectionTitle>
-                    <p className="helper mt-1">Mỗi tờ giấy là một việc. Bấm vào chỗ "Chưa phân công" trên tờ giấy để chọn bạn làm.</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
@@ -1342,7 +1327,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="kanban-cover">
-                  <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
+                  <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
                     searchQuery={taskSearch} onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
                     onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
                     onAdd={(status) => openTaskEditor("new", status)}
