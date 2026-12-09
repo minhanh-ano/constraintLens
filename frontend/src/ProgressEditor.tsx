@@ -66,8 +66,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
             </div>
           </div>
           <div className="helper">
-            <p id="remaining-duration-help">Ghi tổng số ngày việc này còn cần để xong (không phải số ngày bị trễ thêm).</p>
-            <p>Số ngày tính từ ngày bắt đầu lịch mới. Cột "theo kế hoạch" lấy từ lịch cả nhóm đã chấp nhận.</p>
+            <p id="remaining-duration-help">Ô “Còn lại thực tế”: việc đó còn cần bao nhiêu ngày nữa mới xong, tính từ ngày bắt đầu lịch mới.</p>
           </div>
           <div className="panel overflow-x-auto" role="region" aria-label="Tiến độ công việc" tabIndex={0}>
             <table className="data-table w-full table-fixed text-left">
