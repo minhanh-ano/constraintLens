@@ -85,7 +85,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
     def test_documented_controls_have_matching_react_labels(self):
         source = Path(__file__).resolve().parents[1] / "frontend" / "src"
         controls = {
-            "App.tsx": ("Kịch bản mẫu", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng Kanban"),
+            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng Kanban"),
             "ProjectEditor.tsx": ("Thêm công việc", "Chỉnh sửa", "Người phụ trách", "Di chuyển"),
             "Schedule.tsx": ("Hạn mục tiêu",),
             "ProgressEditor.tsx": ("Báo cáo tiến độ", "Kiểm tra tiến độ", "Đề xuất lịch mới", "Còn lại thực tế", "Ngày hoàn thành thực tế"),
