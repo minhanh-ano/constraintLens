@@ -986,38 +986,10 @@
   .project-stat strong { font-size: 1.75rem; font-weight: 700; }
   @media (max-width: 759px) { .planning-overview-photo { display: none; } .planning-overview-hero { flex-wrap: wrap; } }
 }
-/* Chất hoạt hình: viền mực đậm, bóng đổ cứng, tiêu đề chữ tròn Baloo 2. Nội dung vẫn dùng Lexend cho dễ đọc. */
-@layer base {
-  :root { --outline: 2px solid var(--ink); --pop: 3px 3px 0 var(--ink); --pop-lg: 5px 5px 0 var(--ink); }
-  h1, h2, h3, h4, .project-title, .brand-name, .page-heading h2, .section-title, .kanban-column-label,
-  .template-card-title, .planning-overview-message h3 { font-family: "Baloo 2", Lexend, system-ui, sans-serif; letter-spacing: 0; }
-}
-@layer components {
-  .page-heading h2 { font-size: 2.25rem; font-weight: 800; line-height: 1.05; }
-  .button, .project-journey-action, .bar-button.button { border: var(--outline); box-shadow: var(--pop); }
-  .button:hover:not(:disabled), .project-journey-action:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
-  .button:active:not(:disabled), .project-journey-action:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-  .button:disabled { box-shadow: none; border-color: var(--line-strong); }
-  .panel, .setup-flow-card, .project-view-toolbar, .setup-source, .setup-details, .setup-progress, .guide-start, .project-stat, .planning-overview-hero {
-    border: var(--outline); box-shadow: var(--pop-lg); border-radius: 18px;
-  }
-  .kanban-card, .kanban-card[data-status="Doing"], .template-card, .template-card.template-card-1, .template-card.template-card-2,
-  .template-card.template-card-3, .setup-method-card { border: var(--outline); border-radius: 6px; box-shadow: var(--pop); }
-  .kanban-card:hover, .kanban-card:focus-within, .template-card:hover, .setup-method-card:hover { border: var(--outline); box-shadow: var(--pop-lg); }
-  .kanban-column-label { border: var(--outline); border-radius: 8px; box-shadow: var(--pop); font-size: 1.375rem; font-weight: 800; padding: 0.05rem 0.85rem; }
-  .kanban-column-count { background: var(--ink); color: #fff; }
-  .workspace-link[aria-current] { box-shadow: var(--pop); }
-  .brand-mark { box-shadow: 2px 2px 0 var(--pin); }
-  .avatar[data-note-tone], .kanban-assignee .avatar { border: 2px solid var(--ink); }
-  .control { border: 2px solid var(--ink); }
-  .planning-overview-photo { border: var(--outline); }
-  .template-card { overflow: visible; }
-  .template-card-preview, .template-preview { border-radius: 0 0 4px 4px; overflow: hidden; }
-}
 @layer components {
   .planning-overview-hero .planning-overview-message p { color: var(--pencil); opacity: 1; }
   .planning-overview-hero .planning-overview-message h3 { color: var(--ink); font-size: 1.625rem; }
   .project-bar .bar-button, .project-bar .bar-button:hover:not(:disabled) { border-color: transparent; box-shadow: none; transform: none; background: transparent; }
-  .project-stat-grid .project-stat { min-height: 0; padding: 0.6rem 1rem; border: 2px solid var(--ink); box-shadow: none; border-radius: 14px; }
-  .project-stat-grid .project-stat strong { font-family: "Baloo 2", Lexend, sans-serif; font-size: 1.75rem; line-height: 1.1; }
+  .project-stat-grid .project-stat { min-height: 0; padding: 0.6rem 1rem; border-radius: 14px; }
+  .project-stat-grid .project-stat strong { font-size: 1.75rem; line-height: 1.1; }
 }
