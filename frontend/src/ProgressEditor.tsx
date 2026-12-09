@@ -2,6 +2,7 @@ import { ArrowRight, ClipboardList, LoaderCircle } from "lucide-react";
 import { dateAtOffset, formatDate } from "./calendar";
 import { DateField } from "./DateField";
 import type { Plan } from "./plans";
+import { STATUS_LABELS } from "./ProjectEditor";
 import { parseRemainingDuration, plannedRemainingDays, remainingDurationDifference } from "./progressReport";
 import type { todoTasksDueForReview } from "./progressReview";
 import type { CompletedTask, ProjectCalendar, Task } from "./types";
@@ -96,7 +97,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
                         {status === "Doing" && <span className="helper mt-1 block font-normal">Ước tính ban đầu: {task.duration} ngày</span>}
                       </th>
                       <td className="p-2">
-                        <span className={`badge ${status === "Done" ? "badge-success" : status === "Doing" ? "badge-accent" : ""}`}>{status}</span>
+                        <span className={`badge ${status === "Done" ? "badge-success" : status === "Doing" ? "badge-accent" : ""}`}>{STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status}</span>
                       </td>
                       {status === "Doing" && !confirmed ? (
                         <>

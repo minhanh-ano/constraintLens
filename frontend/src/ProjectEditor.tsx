@@ -7,11 +7,13 @@ import type { KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
 const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
-const STATUS_COLORS: Record<KanbanStatus, string> = {
-  "To Do": "border-slate-400 bg-slate-400",
-  Doing: "border-blue-600 bg-blue-600",
-  Done: "border-emerald-600 bg-emerald-600",
+export const STATUS_LABELS: Record<KanbanStatus, string> = {
+  "To Do": "Cần làm",
+  Doing: "Đang làm",
+  Done: "Xong",
 };
+// Mỗi thành viên có một màu giấy note riêng; việc chưa ai nhận là giấy trắng.
+const NOTE_TONES = 6;
 
 export function taskCategory(task: Pick<Task, "category" | "kanban_stage">) {
   return task.category ?? task.kanban_stage;
@@ -62,7 +64,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
               </form>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="avatar" aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
+                <span className="avatar" data-note-tone={String(members.indexOf(member) % NOTE_TONES)} aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
                 <span className="min-w-0 flex-1 break-words text-sm">{member.name}</span>
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
                   onClick={() => { setRemoving(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
@@ -125,7 +127,7 @@ function StatusSelect({ task, onChange, disabled }: { task: Pick<Task, "id" | "s
   return (
     <select className="control w-full" aria-label={`Trạng thái ${task.id}`} value={task.status ?? "To Do"} disabled={disabled}
       onChange={(event) => onChange(event.target.value as KanbanStatus)}>
-      {STATUSES.map((status) => <option key={status}>{status}</option>)}
+      {STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
     </select>
   );
 }
@@ -187,7 +189,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
     const task = tasks[index];
     if (lockedTasks.has(task.id) || (task.status ?? "To Do") === status) return;
     onMove(index, status);
-    setAnnouncement(`${task.id} đã chuyển sang ${status}.`);
+    setAnnouncement(`${task.id} đã chuyển sang ${STATUS_LABELS[status]}.`);
   }
 
   const query = searchQuery.trim().toLocaleLowerCase("vi");
@@ -207,7 +209,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
               });
             return (
-              <section key={status} aria-label={status} data-status={status}
+              <section key={status} aria-label={STATUS_LABELS[status]} data-status={status}
                 className={`kanban-column ${over === status ? "is-over" : ""}`}
                 onDragOver={(event) => {
                   if (dragging === null) return;
@@ -224,10 +226,9 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   setDragging(null);
                   setOver(null);
                 }}>
-                <div className="mb-2.5 flex items-center gap-2 px-1">
-                  <span aria-hidden="true" className={`size-2.5 rounded-full border ${STATUS_COLORS[status]}`} />
-                  <h4 className="text-sm font-semibold">{status}</h4>
-                  <span className="badge ml-auto tabular-nums">{columnTasks.length}</span>
+                <div className="kanban-column-head">
+                  <h4 className="kanban-column-label">{STATUS_LABELS[status]}</h4>
+                  <span className="kanban-column-count tabular-nums" aria-label={`${columnTasks.length} việc`}>{columnTasks.length}</span>
                 </div>
                 {columnTasks.length === 0 && (
                   <p className="empty-state">{query ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
@@ -236,8 +237,10 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   {columnTasks.map(({ task, index }) => {
                     const member = members.find((item) => item.id === task.assignee_id);
                     const locked = lockedTasks.has(task.id);
+                    const memberIndex = member ? members.indexOf(member) : -1;
+                    const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
                         onContextMenu={(event) => {
                           event.preventDefault();
                           setContextMenu({ index, x: Math.min(event.clientX, window.innerWidth - 256),
@@ -291,7 +294,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                               move(index, event.target.value as KanbanStatus);
                             }}>
                               <option value="" disabled>Di chuyển</option>
-                              {STATUSES.filter((option) => option !== status).map((option) => <option key={option}>{option}</option>)}
+                              {STATUSES.filter((option) => option !== status).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                             </select>
                           )}
                         </div>
