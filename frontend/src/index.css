@@ -1076,3 +1076,35 @@
     .kanban-card-footer .kanban-assignee-select { max-width: 9rem; }
   }
 }
+@layer components {
+  /* Nút bấm nhanh: một chạm để bắt đầu hoặc đánh dấu xong, không cần mở menu. */
+  .kanban-quick-move { flex: none; min-height: 2rem; padding: 0.3rem 0.7rem; border-radius: 8px; background: var(--ink); color: #fff; font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+  .kanban-quick-move:hover { background: var(--accent-hover); }
+  .kanban-quick-move.is-finish { background: #2f6b2f; }
+  .kanban-quick-move.is-finish:hover { background: #24552a; }
+  .kanban-card-footer .move-select { width: 5.75rem; padding-inline: 0.45rem 1.4rem; color: var(--pencil); }
+  .kanban-card-footer .kanban-assignee { flex: 1 1 0; }
+}
+@layer components {
+  /* Bốn con số gom thành một dòng gọn dưới khối tổng quan. */
+  .project-stat-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .project-stat-grid .project-stat { display: inline-flex; flex-direction: row; align-items: baseline; gap: 0.4rem; min-height: 0; padding: 0.35rem 0.8rem; border-radius: 999px; }
+  .project-stat-grid .project-stat strong { order: -1; font-size: 1.05rem; line-height: 1.2; }
+  .project-stat-grid .project-stat small { font-size: 0.75rem; }
+  .project-stat-grid .project-progress-track { width: 3.5rem; height: 6px; margin: 0 0 0 0.25rem; align-self: center; }
+}
+
+@layer components {
+  .demo-project-button {
+    display: flex; align-items: center; gap: 0.9rem; width: 100%; margin: 0 0 1.1rem;
+    padding: 0.95rem 1.15rem; text-align: left; color: var(--ink);
+    background: var(--note-0, #fbe7a1); border-radius: 4px; transform: rotate(-0.4deg);
+    box-shadow: 0 6px 14px rgba(43, 42, 51, 0.12); transition: transform 0.15s ease;
+  }
+  .demo-project-button:hover { transform: rotate(0deg) translateY(-1px); }
+  .demo-project-button > span:first-child { font-size: 1.5rem; }
+  .demo-project-button > span:nth-child(2) { flex: 1; display: grid; gap: 0.15rem; }
+  .demo-project-button strong { font-size: 1.05rem; font-weight: 700; }
+  .demo-project-button small { font-size: 0.875rem; color: var(--pencil, #5b5866); }
+  @media (prefers-reduced-motion: reduce) { .demo-project-button { transition: none; } }
+}

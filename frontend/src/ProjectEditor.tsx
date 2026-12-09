@@ -281,15 +281,18 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                               <span className="kanban-assignee-name">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
                             </span>
                           )}
-                          {task.status === "Done" || task.status === "Doing" ? <span className={`kanban-status-tag is-${task.status.toLowerCase()}`}>
-                            {task.status === "Done" ? "✓ Xong" : "Đang làm"}
-                          </span> : null}
+                          {task.status === "Done" ? <span className="kanban-status-tag is-done">✓ Xong</span>
+                            : !locked && <button type="button" className={`kanban-quick-move ${status === "Doing" ? "is-finish" : ""}`}
+                              aria-label={`${status === "Doing" ? "Đánh dấu xong" : "Bắt đầu làm"} ${task.id}: ${task.name}`}
+                              onClick={() => move(index, status === "Doing" ? "Done" : "Doing")}>
+                              {status === "Doing" ? "Xong rồi ✓" : "Bắt đầu làm"}
+                            </button>}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
                             <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`} value="" onChange={(event) => {
                               restoreFocus.current = index;
                               move(index, event.target.value as KanbanStatus);
                             }}>
-                              <option value="" disabled>Di chuyển</option>
+                              <option value="" disabled>Khác</option>
                               {STATUSES.filter((option) => option !== status).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
                             </select>
                           )}
