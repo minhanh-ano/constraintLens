@@ -1106,44 +1106,53 @@ export default function App() {
 
         <div className="workspace">
           <section id="workspace-setup" aria-labelledby="setup-heading" hidden={workspace !== "setup"} className="workspace-view setup-view">
-            <div className="page-heading">
+            <div className={`page-heading ${setupStage === "choose" ? "sr-only" : ""}`}>
               <div>
                 <h2 id="setup-heading" tabIndex={-1}>Bắt đầu một dự án</h2>
                 <p>Ba bước ngắn thôi: có những việc gì, ai làm, và khi nào bắt đầu. Sửa lại lúc nào cũng được.</p>
               </div>
               {ir.tasks.length > 0 && <button className="button" onClick={startBlankProject}><Plus size={15} aria-hidden="true" /> Tạo dự án mới</button>}
             </div>
-            {setupStage === "choose" && <section className="setup-flow-card" aria-labelledby="setup-method-heading">
-              <div className="setup-flow-heading">
-                <span className="setup-flow-step">Bước 1 trên 3</span>
-                <h3 id="setup-method-heading">Bạn muốn bắt đầu dự án theo cách nào?</h3>
-                <p className="helper">Chọn cách nào cũng được, mình sẽ dắt bạn đi tiếp.</p>
+            {setupStage === "choose" && <section className="welcome" aria-labelledby="setup-method-heading">
+              <div className="welcome-hero">
+                <div className="welcome-copy">
+                  <h3 id="setup-method-heading" className="welcome-title">Nhóm bạn có kịp hạn nộp không?</h3>
+                  <p className="welcome-lead">Ghi các việc cần làm, chọn ai làm. Máy xếp lịch cho cả nhóm và báo trước nếu sắp trễ, kèm cách sửa.</p>
+                  {Object.keys(presets).length > 0 && (
+                    <button type="button" className="demo-project-button" onClick={tryDemoProject}>
+                      <span><strong>Xem thử với dự án mẫu</strong><small>Có sẵn 4 bạn, việc đã chia, bấm là thấy bảng ngay</small></span>
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <div className="welcome-board" aria-hidden="true">
+                  <div className="mini-note" data-note-tone="0"><b>Thiết kế giao diện</b><span>3 ngày · An</span></div>
+                  <div className="mini-note has-pin" data-note-tone="1"><b>Làm phần đăng nhập</b><span>4 ngày · Bình</span></div>
+                  <div className="mini-note" data-note-tone="2"><b>Viết báo cáo</b><span>2 ngày · Chi</span></div>
+                  <div className="mini-health">
+                    <small>Có kịp hạn không?</small>
+                    <strong className="mini-late">Trễ 2 ngày</strong>
+                    <strong className="mini-ok">Kịp rồi ✓</strong>
+                    <span className="mini-fix">Chuyển 1 việc từ An sang Chi <i>Làm luôn</i></span>
+                  </div>
+                </div>
               </div>
-              {Object.keys(presets).length > 0 && (
-                <button type="button" className="demo-project-button" onClick={tryDemoProject}>
-                  <span aria-hidden="true">👀</span>
-                  <span><strong>Xem thử với dự án mẫu</strong><small>Có sẵn 4 bạn, việc đã chia, bấm là thấy bảng ngay.</small></span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              )}
+              <p className="welcome-or">Hoặc bắt đầu dự án của nhóm bạn:</p>
               <div className="setup-method-grid">
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
-                  <span className="setup-method-icon"><Sparkles size={19} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><Sparkles size={22} aria-hidden="true" /></span>
                   <strong>Nhờ AI gợi ý</strong>
-                  <span>Kể vài câu về dự án, AI sẽ gợi ý danh sách việc cho bạn duyệt.</span>
-                  <span className="setup-method-action">Bắt đầu với AI <ArrowRight size={14} aria-hidden="true" /></span>
+                  <span>Kể vài câu về dự án, AI liệt kê việc cho bạn duyệt.</span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("manual")}>
-                  <span className="setup-method-icon"><ListTodo size={19} aria-hidden="true" /></span>
-                  <strong>Tự thêm công việc</strong>
-                  <span>Tự ghi từng việc theo cách nhóm bạn hay chia.</span>
-                  <span className="setup-method-action">Tự thiết lập <ArrowRight size={14} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><ListTodo size={22} aria-hidden="true" /></span>
+                  <strong>Tự ghi từng việc</strong>
+                  <span>Ghi theo cách nhóm bạn hay chia việc.</span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("template")}>
-                  <span className="setup-method-icon"><Layers3 size={19} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><Layers3 size={22} aria-hidden="true" /></span>
                   <strong>Dùng mẫu có sẵn</strong>
-                  <span>Lấy một dự án làm sẵn rồi sửa lại cho giống nhóm mình.</span>
-                  <span className="setup-method-action">Xem các mẫu <ArrowRight size={14} aria-hidden="true" /></span>
+                  <span>Lấy dự án làm sẵn rồi sửa cho giống nhóm mình.</span>
                 </button>
               </div>
             </section>}
