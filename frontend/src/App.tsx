@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, C
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
+import { friendlyErrors } from "./friendlyErrors";
 import { TeamHealthPanel } from "./TeamHealthPanel";
 import { teamHealth, type Suggestion } from "./teamHealth";
 import { DeadlineWarning } from "./DeadlineWarning";
@@ -693,7 +694,7 @@ export default function App() {
     setFeedback(null);
     if (solve) setProgressFeedback(null);
     const report = (message: string, errors: string[] = []) =>
-      setFeedback(schedulingFeedback(message, errors, solve && hasCurrentProposal));
+      setFeedback(schedulingFeedback(message, friendlyErrors(errors, ir.tasks), solve && hasCurrentProposal));
     try {
       const validation = await post<ValidateResponse>("/api/validate?require_assignments=true", ir, signal);
       if (signal.aborted) return;
@@ -744,7 +745,7 @@ export default function App() {
     const revised = await post<RescheduleResult>("/api/reschedule", { ir, calendar, progress: snapshot }, signal);
     if (signal.aborted) return;
     if (!hasSolution(revised.status)) {
-      const message = revised.status === "INVALID_INPUT" ? (source === "planning" ? "Kế hoạch không phù hợp với tiến độ đã xác nhận" : "Sửa thông tin tiến độ")
+      const message = revised.status === "INVALID_INPUT" ? (source === "planning" ? "Kế hoạch không phù hợp với tiến độ đã xác nhận" : "Còn vài chỗ cần sửa")
         : revised.status === "INFEASIBLE" ? "Không có lịch khả thi với các ràng buộc hiện tại (INFEASIBLE)"
         : `Chưa tìm được lịch đề xuất (${revised.status})`;
       report(message, [...revised.errors, "Lịch đang áp dụng vẫn được giữ."]);
@@ -780,9 +781,9 @@ export default function App() {
     if (solve && todoReview.length > 0 && !todoConfirmed) return;
     const { taskProgress, errors } = draftProgress;
     const report = (message: string, errors: string[] = []) =>
-      setProgressFeedback(schedulingFeedback(message, errors, solve && hasCurrentProposal));
+      setProgressFeedback(schedulingFeedback(message, friendlyErrors(errors, ir.tasks), solve && hasCurrentProposal));
     if (errors.length) {
-      report("Sửa thông tin tiến độ", errors);
+      report("Còn vài chỗ cần sửa", errors);
       return;
     }
 
@@ -797,7 +798,7 @@ export default function App() {
     try {
       if (!solve) {
         const validation = await post<ValidateResponse>("/api/reschedule/validate", payload, signal);
-        if (!signal.aborted) report(validation.valid ? "Tiến độ hợp lệ." : "Sửa thông tin tiến độ", validation.errors);
+        if (!signal.aborted) report(validation.valid ? "Tiến độ hợp lệ." : "Còn vài chỗ cần sửa", validation.errors);
         return;
       }
       await solveFromProgress(payload.progress, "progress", startedAt, signal, report);
@@ -1106,7 +1107,7 @@ export default function App() {
 
         <div className="workspace">
           <section id="workspace-setup" aria-labelledby="setup-heading" hidden={workspace !== "setup"} className="workspace-view setup-view">
-            <div className={`page-heading ${setupStage === "choose" ? "sr-only" : ""}`}>
+            <div className={`page-heading setup-page-heading ${setupStage === "choose" ? "sr-only" : ""}`}>
               <div>
                 <h2 id="setup-heading" tabIndex={-1}>Bắt đầu một dự án</h2>
                 <p>Ba bước ngắn thôi: có những việc gì, ai làm, và khi nào bắt đầu. Sửa lại lúc nào cũng được.</p>
@@ -1444,8 +1445,8 @@ export default function App() {
           <section id="workspace-recovery" aria-labelledby="recovery-heading" hidden={workspace !== "recovery"} className="workspace-view">
             <div className="page-heading">
               <div>
-                <h2 id="recovery-heading" tabIndex={-1}>Tiến độ và lập lại lịch</h2>
-                <p>Kể lại nhóm đang làm tới đâu, mình xem lịch có cần đổi không.</p>
+                <h2 id="recovery-heading" tabIndex={-1}>Nhóm đang làm tới đâu rồi?</h2>
+                <p>Ghi lại việc nào xong, việc nào còn mấy ngày. Nếu chậm, máy xếp lại lịch cho phần còn lại.</p>
               </div>
               {accepted && <a className="button" href="#progress-heading">Báo cáo tiến độ <ArrowDown size={15} aria-hidden="true" /></a>}
             </div>

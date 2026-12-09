@@ -1278,3 +1278,48 @@
   .welcome .demo-project-button strong { font-size: 1.125rem; }
   .mini-fix i { white-space: nowrap; }
 }
+@layer components {
+  .kanban-waiting { flex: none; padding: 0.3rem 0.5rem; border-radius: 3px; border: 1px dashed rgb(0 0 0 / 0.25); font-size: 0.75rem; font-weight: 600; color: rgb(0 0 0 / 0.55); white-space: nowrap; }
+}
+
+/* Các bước thiết lập và trang Tiến độ: cùng ngôn ngữ với màn chào.
+   Một câu hỏi lớn ở giữa, nội dung hẹp vừa mắt, không khung trắng bao quanh. */
+@layer components {
+  .setup-page-heading > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .setup-page-heading { justify-content: flex-end; border: 0; margin-bottom: 0; padding-bottom: 0; }
+  .setup-view .setup-flow-card {
+    max-width: 46rem; margin: 0.5rem auto 2rem; padding: 0; background: transparent; border: 0; box-shadow: none; gap: 1.75rem;
+  }
+  .setup-view .setup-flow-heading { justify-items: center; text-align: center; gap: 0.6rem; }
+  .setup-view .setup-flow-step {
+    padding: 0.2rem 0.65rem; border-radius: 999px; background: rgb(0 0 0 / 0.06); color: var(--pencil); font-size: 0.8125rem; font-weight: 600;
+  }
+  .setup-view .setup-flow-heading h3, .setup-view .setup-ready h3 {
+    font-size: clamp(1.75rem, 3vw, 2.4rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance;
+  }
+  .setup-view .setup-flow-heading .helper { max-width: 32rem; font-size: 1rem; line-height: 1.55; }
+  .setup-view .setup-flow-card > :not(.setup-flow-heading) {
+    background: var(--paper-sheet); border-radius: 2px; padding: 1.25rem 1.4rem;
+    box-shadow: 0 1px 0 var(--paper-edge), 0 14px 22px -16px rgb(60 40 10 / 0.55);
+  }
+  .setup-view .setup-flow-card > :is(button, p, .template-card-grid, div:has(> .template-card)):not(.setup-flow-heading) {
+    box-shadow: none; padding: 0; background: transparent;
+  }
+  .setup-view .setup-flow-card > button.button.primary { background: var(--ink); padding: 0.8rem 1.4rem; box-shadow: 2px 2px 0 rgb(0 0 0 / 0.18); }
+  .setup-view .setup-flow-card > button.button.primary:disabled { background: rgb(43 42 51 / 0.35); color: #fff; box-shadow: none; }
+  .setup-view .setup-flow-card > .setup-next-button, .setup-view .setup-flow-card > button.primary { justify-self: center; padding: 0.8rem 1.4rem; font-size: 1rem; }
+  .setup-view .setup-flow-card > p { text-align: center; }
+  .setup-view .member-list { display: flex; flex-wrap: wrap; gap: 0.6rem; border: 0; }
+  .setup-view .member-list > li { border: 0 !important; }
+
+  .setup-view .setup-ready { text-align: center; justify-items: center; }
+
+  /* Trang Tiến độ */
+  #workspace-recovery > .page-heading { max-width: 64rem; margin-inline: auto; border: 0; }
+  #workspace-recovery > .page-heading h2 { font-size: clamp(1.75rem, 3vw, 2.4rem); font-weight: 800; letter-spacing: -0.02em; }
+  #workspace-recovery > .page-heading p { font-size: 1rem; color: var(--pencil); }
+  #workspace-recovery > :not(.page-heading) { max-width: 64rem; margin-inline: auto; }
+  .notice { border-radius: 3px; }
+  .notice.error { border-width: 0; box-shadow: inset 4px 0 0 #b4361f; background: #fbeee9; }
+  .notice.warning { border-width: 0; box-shadow: inset 4px 0 0 #c48a12; background: #fdf3d8; }
+}
