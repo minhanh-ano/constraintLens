@@ -1209,11 +1209,12 @@ export default function App() {
               </div>
             </div>
             <section className="planning-overview" aria-label="Tổng quan dự án">
-              <div className="planning-overview-hero" style={{ backgroundImage: `linear-gradient(105deg, rgb(26 34 50 / 92%), rgb(26 34 50 / 78%), rgb(26 34 50 / 55%)), url("${coverImage}")` }}>
-                <span className="planning-overview-icon"><Sparkles size={18} aria-hidden="true" /></span>
+              <div className="planning-overview-hero">
+                <img className="planning-overview-photo" src={coverImage} alt="" />
                 <div className="planning-overview-message">
-                  <h3>Giữ cả nhóm cùng nhịp.</h3>
-                  <p>Xếp việc theo thời lượng, người phụ trách và các bước tiên quyết để tìm lịch khả thi.</p>
+                  <h3>{ir.tasks.length === 0 ? "Bảng còn trống." : unassigned > 0 ? `Còn ${unassigned} việc chưa ai nhận.` : doneCount === ir.tasks.length ? "Cả nhóm đã xong hết việc." : "Mọi việc đều đã có người nhận."}</h3>
+                  <p>{unassigned > 0 ? "Chọn tên một bạn ngay trên tờ giấy note bên dưới, rồi bấm Tính lịch để máy xếp ngày làm cho cả nhóm."
+                    : "Bấm Tính lịch để máy xếp ngày làm cho từng việc, sao cho kịp hạn nộp."}</p>
                 </div>
                 <button type="button" className={`planning-health ${accepted && !outdated ? "is-ready" : proposal?.source === "planning" ? "is-proposed" : ""}`}
                   onClick={() => proposal?.source === "planning" ? focusSection("schedule-proposal") : accepted ? goToTimeline() : goTo("setup", "source-heading")}>
