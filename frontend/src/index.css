@@ -1108,3 +1108,113 @@
   .demo-project-button small { font-size: 0.875rem; color: var(--pencil, #5b5866); }
   @media (prefers-reduced-motion: reduce) { .demo-project-button { transition: none; } }
 }
+
+/* ── Đợt 3: cả app là một tấm bảng thật ─────────────────────────────────────
+   Không còn khung trắng bo tròn hay nút đen viên thuốc. Mọi thứ là giấy ghim lên bảng:
+   thanh bên là xấp thẻ chỉ mục, khối chính là giấy viết, lịch là các dải băng dính.
+   Đinh ghim đỏ giờ mang nghĩa: chỉ ghim trên những việc quyết định ngày xong của cả nhóm. */
+@layer components {
+  :root { --paper-sheet: #fbf8f1; --paper-edge: rgb(80 60 20 / 0.14); --pencil: #4f4a42; }
+  .helper, .health-detail { color: var(--pencil); }
+
+  /* Khung trắng -> tờ giấy viết: góc vuông, mép giấy, bóng mềm như giấy dán trên bảng. */
+  .panel, .project-view-toolbar {
+    border: 0; border-radius: 3px; background: var(--paper-sheet);
+    box-shadow: 0 1px 0 var(--paper-edge), 0 10px 18px -14px rgb(60 40 10 / 0.45);
+  }
+  .project-view-toolbar { background: transparent; box-shadow: none; padding: 0; }
+  .project-view-toolbar .control { background: var(--paper-sheet); border-color: var(--paper-edge); border-radius: 3px; }
+
+  /* Nút: bỏ viên thuốc đen. Nút chính là nhãn mực in vuông vức, nút phụ là mảnh giấy. */
+  .button { border-radius: 4px; }
+  .button.primary { border-radius: 4px; box-shadow: 2px 2px 0 rgb(0 0 0 / 0.18); }
+  .button.primary:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgb(0 0 0 / 0.18); }
+  .button:not(.primary) { background: var(--paper-sheet); border-color: var(--paper-edge); }
+
+  /* Thanh bên: xấp thẻ chỉ mục. Mục đang mở là tấm thẻ được kéo nhô ra. */
+  .workspace-link { border-radius: 3px 10px 10px 3px; }
+  .workspace-link[aria-current] {
+    background: var(--note-0); color: var(--ink); transform: translateX(6px);
+    box-shadow: 0 6px 12px -8px rgb(60 40 10 / 0.6);
+  }
+  .workspace-link[aria-current] .workspace-step { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* Giấy note: phẳng hơn, đinh ghim chỉ trên việc quyết định ngày xong. */
+  .kanban-card { border-radius: 2px; transform: rotate(0.25deg); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+  .kanban-card:nth-child(2n) { transform: rotate(-0.35deg); }
+  .kanban-card::before { display: none; }
+  .kanban-card.has-pin::before { display: block; }
+  .kanban-card.is-draggable { cursor: grab; }
+  .kanban-card.is-draggable:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 0 14px 18px -12px rgb(60 40 10 / 0.55); }
+  .kanban-card.is-dragging { opacity: 0.45; transform: rotate(-3deg) scale(0.98); }
+  .kanban-card.is-draggable:active { cursor: grabbing; animation: note-wiggle 0.3s ease; }
+  .kanban-grip { flex: none; margin: 0.2rem -0.15rem 0 -0.3rem; color: rgb(0 0 0 / 0.28); }
+  .kanban-quick-move { border-radius: 3px; background: rgb(255 255 255 / 0.7); color: var(--ink); border: 1px solid rgb(0 0 0 / 0.16); box-shadow: none; }
+  .kanban-quick-move:hover { background: #fff; }
+  .kanban-quick-move.is-finish { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .kanban-card.is-just-done { animation: note-stick 0.5s cubic-bezier(.2,.9,.3,1.4); }
+  .kanban-card.is-just-done::after {
+    content: "XONG"; position: absolute; right: 0.6rem; top: 0.5rem; padding: 0.05rem 0.4rem;
+    border: 2px solid #2f7d4f; border-radius: 3px; color: #2f7d4f; font-weight: 800; font-size: 0.75rem; letter-spacing: 0.06em;
+    transform: rotate(-12deg); animation: stamp 0.45s 0.15s both cubic-bezier(.2,.9,.3,1.4);
+  }
+  @keyframes note-wiggle { 0%,100% { rotate: 0deg; } 30% { rotate: -2deg; } 70% { rotate: 1.5deg; } }
+  @keyframes note-stick { 0% { transform: translateY(-10px) rotate(-4deg) scale(1.04); } 100% { transform: rotate(0.25deg); } }
+  @keyframes stamp { 0% { opacity: 0; transform: rotate(-12deg) scale(2.2); } 100% { opacity: 1; transform: rotate(-12deg) scale(1); } }
+
+  /* Lịch: mỗi việc là một dải băng dính màu, hai đầu răng cưa như vừa xé. */
+  .gantt-bar:not(.h-2\.5) {
+    border: 0; border-radius: 0; opacity: 0.92;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%);
+  }
+  .gantt-bar.is-critical:not(.h-2\.5) { border: 0; box-shadow: inset 0 -3px 0 var(--pin); }
+
+  /* Tình hình nhóm: ba thẻ chỉ mục trả lời ba câu hỏi, cộng một tờ gợi ý. */
+  .team-health { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin: 0.25rem 0 1.75rem; }
+  .health-card, .health-fix {
+    position: relative; padding: 1.1rem 1.15rem 1rem; background: var(--paper-sheet); border-radius: 2px;
+    box-shadow: 0 1px 0 var(--paper-edge), 0 12px 18px -14px rgb(60 40 10 / 0.5);
+    background-image: repeating-linear-gradient(transparent 0 1.55rem, rgb(80 120 180 / 0.12) 1.55rem calc(1.55rem + 1px));
+    background-position: 0 3.4rem;
+  }
+  .health-card::before {
+    content: ""; position: absolute; top: -9px; left: 50%; width: 70px; height: 18px; margin-left: -35px;
+    background: rgb(255 255 255 / 0.55); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); transform: rotate(-2deg);
+  }
+  .health-card:nth-child(2)::before { transform: rotate(1.5deg); }
+  .health-question { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--pencil); }
+  .health-answer { margin: 0.2rem 0 0.5rem; font-size: 1.45rem; font-weight: 800; line-height: 1.2; color: var(--ink); }
+  .health-detail { margin: 0; font-size: 0.875rem; line-height: 1.55; }
+  .health-deadline.is-ok .health-answer, .health-deadline.is-tight .health-answer { color: #2f7d4f; }
+  .health-deadline.is-late .health-answer, .health-card.is-warn .health-answer { color: #b4361f; }
+  .health-deadline.is-late { box-shadow: inset 4px 0 0 #b4361f, 0 12px 18px -14px rgb(60 40 10 / 0.5); }
+  .health-link { margin-top: 0.6rem; padding: 0; background: none; border: 0; color: var(--ink); font-weight: 700; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .load-bars { display: grid; gap: 0.45rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }
+  .load-bars li { display: grid; grid-template-columns: 4.5rem 1fr 3.4rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+  .load-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  .load-track { height: 0.7rem; background: rgb(0 0 0 / 0.06); border-radius: 2px; overflow: hidden; }
+  .load-track > span { display: block; height: 100%; background: var(--note-none); }
+  .load-bars li[data-note-tone="0"] .load-track > span { background: #e9c440; }
+  .load-bars li[data-note-tone="1"] .load-track > span { background: #6fb6e8; }
+  .load-bars li[data-note-tone="2"] .load-track > span { background: #ee8fae; }
+  .load-bars li[data-note-tone="3"] .load-track > span { background: #8ccf77; }
+  .load-bars li[data-note-tone="4"] .load-track > span { background: #c49be6; }
+  .load-bars li[data-note-tone="5"] .load-track > span { background: #f2a865; }
+  .load-days { text-align: right; color: var(--pencil); font-variant-numeric: tabular-nums; }
+  .chain-list { display: flex; flex-wrap: wrap; gap: 0.3rem 0.2rem; margin: 0.1rem 0 0.6rem; padding: 0; list-style: none; }
+  .chain-list li { display: flex; align-items: center; }
+  .chain-list li + li::before { content: "›"; margin: 0 0.25rem 0 0.05rem; color: var(--pencil); font-weight: 700; }
+  .chain-list button { padding: 0.15rem 0.45rem; border: 0; border-radius: 2px; background: rgb(212 79 54 / 0.12); color: var(--ink); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+  .chain-list button:hover { background: rgb(212 79 54 / 0.22); }
+  .chain-list small { color: var(--pencil); font-weight: 500; }
+  .health-fix { grid-column: 1 / -1; background: var(--note-0); background-image: none; transform: rotate(-0.3deg); }
+  .health-fix .health-question { color: var(--ink); font-size: 1rem; font-weight: 800; }
+  .health-fix ul { display: grid; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+  .health-fix li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.9375rem; }
+  .health-fix li + li { padding-top: 0.5rem; border-top: 1px dashed rgb(0 0 0 / 0.18); }
+
+  @media (max-width: 900px) { .team-health { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    .kanban-card, .kanban-card.is-just-done, .kanban-card.is-just-done::after, .kanban-card.is-draggable:active { animation: none; transition: none; }
+  }
+}
