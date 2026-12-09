@@ -285,6 +285,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             </span>
                           )}
                           {task.status === "Done" ? <span className="kanban-status-tag is-done">✓ Xong</span>
+                            : !locked && status !== "Doing" && task.dependencies.some((id) => tasks.find((item) => item.id === id)?.status !== "Done")
+                              ? <span className="kanban-waiting" title="Việc làm trước chưa xong">Chờ việc trước</span>
                             : !locked && <button type="button" className={`kanban-quick-move ${status === "Doing" ? "is-finish" : ""}`}
                               aria-label={`${status === "Doing" ? "Đánh dấu xong" : "Bắt đầu làm"} ${task.id}: ${task.name}`}
                               onClick={() => move(index, status === "Doing" ? "Done" : "Doing")}>
