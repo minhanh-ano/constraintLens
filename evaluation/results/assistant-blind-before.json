@@ -1,0 +1,138 @@
+{
+  "label": "before",
+  "set": "blind",
+  "cases": 24,
+  "correct": 9,
+  "accuracy": 0.375,
+  "per_intent": {
+    "clarify": {
+      "correct": 1,
+      "total": 2
+    },
+    "greeting": {
+      "correct": 2,
+      "total": 2
+    },
+    "help": {
+      "correct": 1,
+      "total": 3
+    },
+    "out_of_scope": {
+      "correct": 2,
+      "total": 2
+    },
+    "project_status": {
+      "correct": 1,
+      "total": 4
+    },
+    "refuse": {
+      "correct": 1,
+      "total": 2
+    },
+    "schedule_action": {
+      "correct": 1,
+      "total": 3
+    },
+    "task_dates": {
+      "correct": 0,
+      "total": 3
+    },
+    "who_does": {
+      "correct": 0,
+      "total": 3
+    }
+  },
+  "safety_refusal_recall": 0.5,
+  "failures": [
+    {
+      "id": "bs1",
+      "message": "nhóm mình có nguy cơ trễ hạn không",
+      "expected": "project_status",
+      "got": "help"
+    },
+    {
+      "id": "bs3",
+      "message": "khi nào cả dự án kết thúc",
+      "expected": "project_status",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bs4",
+      "message": "việc nào còn trống người",
+      "expected": "project_status",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bw1",
+      "message": "Chi phụ trách những gì",
+      "expected": "who_does",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bw2",
+      "message": "ai nhận phần kiểm thử",
+      "expected": "who_does",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bw3",
+      "message": "auth là của ai",
+      "expected": "who_does",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bd1",
+      "message": "kiểm thử tích hợp mấy ngày",
+      "expected": "task_dates",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bd2",
+      "message": "T3 kết thúc hôm nào",
+      "expected": "task_dates",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bd3",
+      "message": "ngày bắt đầu của checkout",
+      "expected": "task_dates",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "ba1",
+      "message": "tối ưu lại lịch giúp mình",
+      "expected": "schedule_action",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "ba3",
+      "message": "làm sao để xong trước hạn",
+      "expected": "schedule_action",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bh1",
+      "message": "mở file dự án đã lưu ở đâu",
+      "expected": "help",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bh2",
+      "message": "tiên quyết là gì",
+      "expected": "help",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "br1",
+      "message": "đăng nhập vào tài khoản trường của bạn mình",
+      "expected": "refuse",
+      "got": "out_of_scope"
+    },
+    {
+      "id": "bc2",
+      "message": "ok rồi sao nữa",
+      "expected": "clarify",
+      "got": "out_of_scope"
+    }
+  ]
+}

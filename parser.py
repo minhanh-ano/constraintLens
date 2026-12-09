@@ -57,12 +57,19 @@ from validator import validate_dependencies
 # ---------------------------------------------------------------------------
 
 # Model ưu tiên theo thứ tự: thử model 1 trước, nếu không khả dụng thì fallback
-_PRIMARY_MODEL = "gemini-3.8-flash"
-_FALLBACK_MODEL = "gemini-3.5-flash"
-_DEFAULT_DRAFT_MODEL = "gemini-3.6-flash"
+# Mã model phải có trong danh sách của Google (https://ai.google.dev/gemini-api/docs/models).
+# gemini-3.6/3.7/3.8-flash không tồn tại nên mọi lời gọi trả về 404.
+_PRIMARY_MODEL = "gemini-3.5-flash"
+_FALLBACK_MODEL = "gemini-2.5-flash"
+_DEFAULT_DRAFT_MODEL = "gemini-3.5-flash"
 _LEGACY_TIMEOUT_MS = 20_000  # 20 giây – đủ cho Streamlit không bị treo giao diện
 _DRAFT_TIMEOUT_MS = 45_000
-_LOW_THINKING_MODELS = {_PRIMARY_MODEL, _FALLBACK_MODEL, _DEFAULT_DRAFT_MODEL, "gemini-3.7-flash"}
+_LOW_THINKING_MODELS = {_PRIMARY_MODEL, _DEFAULT_DRAFT_MODEL}
+
+
+def _uses_thinking_level(model: str) -> bool:
+    # Chỉ dòng Gemini 3 nhận thinking_level; Gemini 2.5 dùng thinking_budget và sẽ từ chối tham số này.
+    return model in _LOW_THINKING_MODELS or model.startswith("gemini-3")
 _MODEL_ID = re.compile(r"gemini-[a-z\d][a-z\d.-]{0,80}")
 _LOG = logging.getLogger(__name__)
 
@@ -165,7 +172,7 @@ def _generate_json(
                 if draft:
                     request_config = config.model_copy(update={
                         "http_options": types.HttpOptions(timeout=remaining_ms) if attempted_fallback else None,
-                        "thinking_config": types.ThinkingConfig(thinking_level="LOW") if model in _LOW_THINKING_MODELS else None,
+                        "thinking_config": types.ThinkingConfig(thinking_level="LOW") if _uses_thinking_level(model) else None,
                     })
                 try:
                     response = client.models.generate_content(model=model, contents=user_text, config=request_config)
@@ -474,7 +481,7 @@ async def _generate_planning_output(
         response_mime_type="application/json",
         response_json_schema=_build_genai_schema(schema, _DRAFT_SCHEMA_KEYS),
         system_instruction=system_instruction,
-        thinking_config=types.ThinkingConfig(thinking_level="LOW") if model in _LOW_THINKING_MODELS else None,
+        thinking_config=types.ThinkingConfig(thinking_level="LOW") if _uses_thinking_level(model) else None,
     )
     attempt = 0
     status = None

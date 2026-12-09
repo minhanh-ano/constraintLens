@@ -93,7 +93,7 @@ print("=" * 60)
 from google import genai
 from google.genai import types
 
-test_model = "gemini-3.8-flash"
+test_model = "gemini-3.5-flash"
 request_success = False
 
 try:

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
+import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
-import { formatDate, isCalendarDate, parseDateInput } from "./calendar";
+import { dateAtOffset, formatDate, isCalendarDate, parseDateInput } from "./calendar";
 import { DateField } from "./DateField";
 import { DeadlineWarning } from "./DeadlineWarning";
 import { DraftEditor } from "./DraftEditor";
@@ -15,8 +15,12 @@ import { hasUnscheduledStatusChanges, todoTasksDueForReview } from "./progressRe
 import { RecoveryAssistant } from "./RecoveryAssistant";
 import { recoveryContext } from "./recoveryContext";
 import { prepareScheduleResult } from "./schedulingFeedback";
+import { DecisionTrace } from "./DecisionTrace";
+import { AssistantChat } from "./AssistantChat";
+import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
+import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
 import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -172,8 +176,26 @@ function SectionTitle({ id, icon: Icon, children }: {
   );
 }
 
+function isProjectCover(value: string): value is ProjectCover {
+  return value === "custom" || PROJECT_COVERS.some((option) => option.id === value);
+}
+
+function projectStateFrom(saved: SavedProject, instance: number): ProjectState {
+  return {
+    ir: saved.ir,
+    cover: isProjectCover(saved.cover) ? saved.cover : "desk",
+    customCover: saved.customCover,
+    usedTaskIds: new Set([...saved.usedTaskIds, ...saved.ir.tasks.map(({ id }) => id)]),
+    instance,
+    scheduleRevision: saved.scheduleRevision,
+    dirty: false,
+  };
+}
+
 export default function App() {
-  const [project, setProject] = useState<ProjectState>({
+  // Dự án lưu trên trình duyệt được khôi phục một lần khi mở trang.
+  const [restored] = useState(() => loadStoredProject());
+  const [project, setProject] = useState<ProjectState>(() => restored ? projectStateFrom(restored, 0) : {
     ir: EMPTY_PROJECT, cover: "desk", customCover: null, usedTaskIds: new Set(), instance: 0, scheduleRevision: 0, dirty: false,
   });
   const { ir, cover, customCover, usedTaskIds, instance, scheduleRevision, dirty } = project;
@@ -183,32 +205,35 @@ export default function App() {
   const [presets, setPresets] = useState<PresetsMap>({});
   const [presetError, setPresetError] = useState("");
   const [presetRequest, setPresetRequest] = useState(0);
-  const [selectedPreset, setSelectedPreset] = useState("");
+  const [selectedPreset, setSelectedPreset] = useState(restored?.selectedPreset ?? "");
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [newTaskStatus, setNewTaskStatus] = useState<KanbanStatus>("To Do");
   const [hasPlanningResult, setHasPlanningResult] = useState(false);
-  const [dateInputs, setDateInputs] = useState(EMPTY_DATES);
-  const [asOfInput, setAsOfInput] = useState("");
+  const [dateInputs, setDateInputs] = useState(restored?.dateInputs ?? EMPTY_DATES);
+  const [asOfInput, setAsOfInput] = useState(restored?.asOfInput ?? "");
   const calendar: ProjectCalendar = {
     project_start_date: parseDateInput(dateInputs.start) ?? "",
     target_deadline_date: parseDateInput(dateInputs.deadline),
   };
   const asOf = parseDateInput(asOfInput) ?? "";
-  const [entries, setEntries] = useState<ReadonlyMap<string, string>>(new Map());
-  const [plans, dispatchPlan] = useReducer(planReducer, initialPlans);
+  const [entries, setEntries] = useState<ReadonlyMap<string, string>>(() => new Map(restored?.entries ?? []));
+  const [plans, dispatchPlan] = useReducer(planReducer, restored?.plans ?? initialPlans);
   const [phase, setPhase] = useState<SchedulePhase | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [progressFeedback, setProgressFeedback] = useState<Feedback | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
-  const [workspace, setWorkspace] = useState<Workspace>("setup");
-  const [setupMethod, setSetupMethod] = useState<"choose" | "ai" | "manual" | "template">("choose");
-  const [taskStepConfirmed, setTaskStepConfirmed] = useState(false);
-  const [teamStepConfirmed, setTeamStepConfirmed] = useState(false);
-  const [dateStepConfirmed, setDateStepConfirmed] = useState(false);
+  const [workspace, setWorkspace] = useState<Workspace>(restored?.workspace ?? "setup");
+  const [setupMethod, setSetupMethod] = useState<"choose" | "ai" | "manual" | "template">(restored?.setupMethod ?? "choose");
+  const [taskStepConfirmed, setTaskStepConfirmed] = useState(restored?.steps.tasks ?? false);
+  const [teamStepConfirmed, setTeamStepConfirmed] = useState(restored?.steps.team ?? false);
+  const [dateStepConfirmed, setDateStepConfirmed] = useState(restored?.steps.dates ?? false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [planningView, setPlanningView] = useState<"board" | "list" | "timeline">("board");
   const [taskSearch, setTaskSearch] = useState("");
   const [coverUploadError, setCoverUploadError] = useState("");
+  const [saveOutcome, setSaveOutcome] = useState<SaveOutcome | null>(null);
+  const [fileMessage, setFileMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const coverPicker = useRef<HTMLDetailsElement>(null);
   const focusTarget = useRef<string | null>(null);
   const editVersion = useRef(0);
@@ -244,6 +269,18 @@ export default function App() {
       focusTarget.current = target;
       setWorkspace(view);
     }
+  }
+
+  function askAssistant(message: string) {
+    const start = accepted?.calendar.project_start_date;
+    return post<AssistantReply>("/api/assistant", { message, project: {
+      ir,
+      schedule: accepted && start ? accepted.scheduledTasks.map((task) => ({
+        id: task.id, start_date: dateAtOffset(start, task.start_day), end_date: dateAtOffset(start, task.end_day - 1),
+      })) : [],
+      final_work_date: accepted?.calendar.final_work_date ?? null,
+      target_deadline_date: calendar.target_deadline_date || null,
+    } });
   }
 
   function goToBoard() {
@@ -423,6 +460,68 @@ export default function App() {
   const planningPhase = progressPhase ? null : phase;
   const editedTask = editing === "new" ? newTask(ir, usedTaskIds, newTaskStatus) : editing === null ? null : ir.tasks[editing];
 
+  const snapshot = (): SavedProject => createSnapshot({
+    ir, cover, customCover, usedTaskIds: [...usedTaskIds], scheduleRevision, dateInputs, asOfInput,
+    entries: [...entries], plans, workspace, setupMethod, selectedPreset,
+    steps: { tasks: taskStepConfirmed, team: teamStepConfirmed, dates: dateStepConfirmed },
+  });
+
+  useEffect(() => {
+    // Tự lưu sau mỗi thay đổi; gom các thay đổi liên tiếp để không ghi bộ nhớ quá thường xuyên.
+    const timer = window.setTimeout(() => {
+      if (!ir.tasks.length && !members.length && !dateInputs.start && !plans.accepted) {
+        clearStoredProject();
+        setSaveOutcome(null);
+      } else setSaveOutcome(storeProject(snapshot()));
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, dateInputs, asOfInput, entries, plans, workspace, setupMethod, selectedPreset, taskStepConfirmed, teamStepConfirmed, dateStepConfirmed]);
+
+  function exportProject() {
+    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = exportFileName(ir.project_name);
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setFileMessage({ tone: "success", text: `Đã xuất ${link.download}.` });
+  }
+
+  async function importProject(file?: File) {
+    if (!file) return;
+    setFileMessage(null);
+    const parsed = parseSnapshot(await file.text());
+    if ("error" in parsed) {
+      setFileMessage({ tone: "error", text: `Không mở được file. ${parsed.error}` });
+      return;
+    }
+    if (!confirmReplace()) return;
+    const saved = parsed.project;
+    assistant.cancelRequest();
+    editVersion.current += 1;
+    cancelScheduling();
+    setProject((current) => projectStateFrom(saved, current.instance + 1));
+    setSelectedPreset(saved.selectedPreset);
+    setSetupMethod(saved.setupMethod);
+    setTaskStepConfirmed(saved.steps.tasks);
+    setTeamStepConfirmed(saved.steps.team);
+    setDateStepConfirmed(saved.steps.dates);
+    setHasPlanningResult(false);
+    dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
+    setFeedback(null);
+    setProgressFeedback(null);
+    setEditing(null);
+    setDateInputs(saved.dateInputs);
+    setAsOfInput(saved.asOfInput);
+    setEntries(new Map(saved.entries));
+    setFileMessage({ tone: "success", text: `Đã mở dự án "${saved.ir.project_name}".` });
+    goTo(saved.workspace);
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     request<PresetsMap>("/api/presets", { signal: controller.signal })
@@ -581,7 +680,7 @@ export default function App() {
         return;
       }
       const body: SolveRequest = { ir, scheduling_mode: "member", calendar };
-      const { result: solved, calendar: solvedCalendar } = await post<SolveResponse>("/api/solve", body, signal);
+      const { result: solved, calendar: solvedCalendar, trace } = await post<SolveResponse>("/api/solve", body, signal);
       if (signal.aborted) return;
       if (solved.scheduling_mode !== "member") {
         report("Không thể hiển thị lịch", ["API cần trả về lịch theo thành viên. Kiểm tra phiên bản máy chủ."]);
@@ -593,7 +692,7 @@ export default function App() {
         if (!(await prepareScheduleResult(startedAt, signal, () => setPhase("preparingSchedule")))) return;
         dispatchPlan({ type: "propose", revision: plans.revision, plan: {
           calendar: solvedCalendar, status: solved.status, scheduledTasks: solved.scheduled_tasks,
-          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members, scheduleRevision, recovery: null,
+          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members, scheduleRevision, recovery: null, trace,
         } });
         setHasPlanningResult(true);
         report("Đã tính xong lịch đề xuất.");
@@ -812,14 +911,14 @@ export default function App() {
     const explain = context ? (
       workspace === (fromProgress ? "recovery" : "planning") &&
       <RecoveryAssistant key={context.key} context={context} baseUrl={API_BASE} />
-    ) : <p className="helper">Cần có dữ liệu lịch đầy đủ để giải thích đề xuất. Hãy tính lại lịch.</p>;
+    ) : <p className="helper">Mình chưa đủ thông tin để giải thích lịch này. Bạn bấm tính lại lịch giúp mình nhé.</p>;
     return (
       <section id="schedule-proposal" tabIndex={-1} className="panel proposal grid-cols-[minmax(0,1fr)] result-enter" aria-labelledby="proposal-heading">
         <div className="section-bar">
           <div>
             <span className={`badge ${canAccept ? "badge-accent" : "badge-warning"}`}>{canAccept ? "Chờ chấp nhận" : "Chưa thể chấp nhận"}</span>
             <h4 id="proposal-heading" className="mt-2 text-base font-semibold">{accepted ? "Lịch mới đề xuất" : "Lịch ban đầu đề xuất"}</h4>
-            {accepted && <p className="helper mt-1">Lịch đang áp dụng được giữ đến khi bạn chấp nhận lịch mới.</p>}
+            {accepted && <p className="helper mt-1">Lịch cũ vẫn giữ nguyên cho tới khi bạn bấm chấp nhận lịch mới.</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="button" onClick={() => {
@@ -842,9 +941,10 @@ export default function App() {
             }}>Chấp nhận lịch</button>
           </div>
         </div>
-        {recalculating && <p className="notice notice-info" role="status">Đang tính lại. Bạn đang xem đề xuất từ lần tính trước.</p>}
+        {proposal.plan.trace && proposal.plan.trace.length > 0 && <DecisionTrace steps={proposal.plan.trace} />}
+        {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem đề xuất từ lần tính trước.</p>}
         {late && assessment && <DeadlineWarning assessment={assessment} onRevise={revisePlan} />}
-        {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Chưa xác định được lịch có đáp ứng hạn chót. Hãy lập lịch lại.</p>}
+        {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
           <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date} />
@@ -866,7 +966,7 @@ export default function App() {
   const progressNotice = statusChanges && (
     <div className="notice notice-info">
       <Info size={16} aria-hidden="true" />
-      <p role="status">Tiến độ đã thay đổi. Lịch hiện tại chưa phản ánh những cập nhật mới nhất.</p>
+      <p role="status">Tiến độ vừa thay đổi, lịch đang hiện chưa tính theo cập nhật mới.</p>
       <button type="button" className="text-link" onClick={() => goTo("recovery", "progress-heading")}>
         Đến báo cáo tiến độ <ArrowRight size={14} aria-hidden="true" />
       </button>
@@ -877,6 +977,13 @@ export default function App() {
       if (!(event.target instanceof Element && event.target.closest("[data-recovery-assistant]"))) editVersion.current += 1;
     }}>
       <a className="skip-link" href="#project-heading">Đến nội dung dự án</a>
+      <AssistantChat ask={askAssistant} onAction={(target) => {
+        if (target === "schedule") goTo("planning", "solve-heading");
+        else if (target === "board") goToBoard();
+        else if (target === "progress") goTo("recovery");
+        else if (target === "setup") goTo("setup");
+        else document.querySelector<HTMLButtonElement>(".help-button, [aria-label='Hướng dẫn']")?.click();
+      }} />
       <p role="status" className="sr-only">{announcement}</p>
       <aside className="app-rail">
         <div className="brand">
@@ -907,66 +1014,79 @@ export default function App() {
       <main className="min-w-0">
         <header className="project-bar">
           <div className="project-bar-inner">
-            <h1 id="project-heading" tabIndex={-1} className="min-w-0 break-words text-sm font-semibold">{ir.project_name}</h1>
+            <h1 id="project-heading" tabIndex={-1} className="project-title">{ir.project_name}</h1>
+            <section className="project-journey" aria-label="Bước tiếp theo">
+              <p className="project-journey-copy" title={currentProjectStep.detail}>
+                <strong>{nextStepIndex < 0 ? "Đã hoàn tất các bước chính" : `Tiếp theo: ${currentProjectStep.label.charAt(0).toLowerCase()}${currentProjectStep.label.slice(1)}`}</strong>
+                <span>{currentProjectStep.detail}</span>
+              </p>
+              <button type="button" className="project-journey-action" onClick={continueProject}>
+                {journeyActionLabel} <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </section>
             <div className="project-bar-actions">
               <div className="project-counts">
                 <span><ListTodo size={14} aria-hidden="true" /> {ir.tasks.length} công việc</span>
                 <span><UsersRound size={14} aria-hidden="true" /> {members.length} thành viên</span>
+                {saveOutcome === "failed" ? <span className="save-status is-error" role="status"><CloudOff size={14} aria-hidden="true" /> Chưa lưu được</span>
+                  : saveOutcome && <span className="save-status" title={saveOutcome === "savedWithoutCover" ? "Đã lưu dự án trên trình duyệt này. Ảnh nền tự tải lên quá lớn nên không được lưu." : "Đã lưu dự án trên trình duyệt này. Tải lại trang không làm mất dữ liệu."}>
+                    <Check size={14} aria-hidden="true" /> Đã lưu</span>}
               </div>
+              <button type="button" className="button quiet bar-button" onClick={exportProject} disabled={!ir.tasks.length}
+                title="Tải dự án xuống thành file JSON để mở lại hoặc gửi cho nhóm">
+                <FileDown size={15} aria-hidden="true" /> Xuất file
+              </button>
+              <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
+                title="Mở một dự án đã xuất trước đó">
+                <FileUp size={15} aria-hidden="true" /> Mở file
+              </button>
+              <input ref={importInput} type="file" accept="application/json,.json" hidden aria-label="Chọn file dự án"
+                onChange={(event) => { void importProject(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
               <HelpButton />
             </div>
-            <section className="project-journey" aria-label="Tiến độ dự án">
-              <div className="project-journey-topline">
-                <div className="project-journey-copy">
-                  <span className="project-journey-count">{nextStepIndex < 0 ? "Đã hoàn tất các bước chính" : `BƯỚC ${currentStepIndex + 1}/${projectSteps.length} · ĐÃ XONG ${completedProjectSteps}/${projectSteps.length}`}</span>
-                  <strong>{currentProjectStep.label}</strong>
-                  <span>{currentProjectStep.detail}</span>
-                </div>
-                <button type="button" className="project-journey-action" onClick={continueProject}>
-                  {journeyActionLabel} <ArrowRight size={14} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="project-journey-track" role="progressbar" aria-label="Tiến độ dự án" aria-valuemin={0} aria-valuemax={100}
-                aria-valuenow={projectProgressPercent} aria-valuetext={`${currentProjectStep.label}. Đã xong ${completedProjectSteps} trên ${projectSteps.length} bước.`}>
-                <span style={{ width: `${projectProgressPercent}%` }} />
-              </div>
-            </section>
+            <div className="project-journey-track" role="progressbar" aria-label="Tiến độ thiết lập dự án" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={projectProgressPercent} aria-valuetext={`Đã xong ${completedProjectSteps} trên ${projectSteps.length} bước. ${currentProjectStep.label}.`}>
+              <span style={{ width: `${projectProgressPercent}%` }} />
+            </div>
           </div>
+          {fileMessage && <p className={`file-message notice ${fileMessage.tone}`} role={fileMessage.tone === "error" ? "alert" : "status"}>
+            {fileMessage.text}
+            <button type="button" className="text-link" onClick={() => setFileMessage(null)}>Đóng</button>
+          </p>}
         </header>
 
         <div className="workspace">
           <section id="workspace-setup" aria-labelledby="setup-heading" hidden={workspace !== "setup"} className="workspace-view setup-view">
             <div className="page-heading">
               <div>
-                <p className="eyebrow">KHÔNG GIAN DỰ ÁN</p>
                 <h2 id="setup-heading" tabIndex={-1}>Bắt đầu một dự án</h2>
-                <p>Mình sẽ hướng dẫn từng bước. Bạn có thể quay lại chỉnh sửa bất cứ lúc nào.</p>
+                <p>Ba bước ngắn thôi: có những việc gì, ai làm, và khi nào bắt đầu. Sửa lại lúc nào cũng được.</p>
               </div>
               {ir.tasks.length > 0 && <button className="button" onClick={startBlankProject}><Plus size={15} aria-hidden="true" /> Tạo dự án mới</button>}
             </div>
             {setupStage === "choose" && <section className="setup-flow-card" aria-labelledby="setup-method-heading">
               <div className="setup-flow-heading">
-                <span className="setup-flow-step">BƯỚC 1</span>
+                <span className="setup-flow-step">Bước 1 trên 3</span>
                 <h3 id="setup-method-heading">Bạn muốn bắt đầu dự án theo cách nào?</h3>
-                <p className="helper">Chọn một cách. Sau đó mình sẽ hướng dẫn từng bước.</p>
+                <p className="helper">Chọn cách nào cũng được, mình sẽ dắt bạn đi tiếp.</p>
               </div>
               <div className="setup-method-grid">
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
                   <span className="setup-method-icon"><Sparkles size={19} aria-hidden="true" /></span>
                   <strong>Nhờ AI gợi ý</strong>
-                  <span>Mô tả dự án, AI sẽ đề xuất các công việc để bạn xem lại.</span>
+                  <span>Kể vài câu về dự án, AI sẽ gợi ý danh sách việc cho bạn duyệt.</span>
                   <span className="setup-method-action">Bắt đầu với AI <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("manual")}>
                   <span className="setup-method-icon"><ListTodo size={19} aria-hidden="true" /></span>
                   <strong>Tự thêm công việc</strong>
-                  <span>Nhập từng việc theo đúng cách nhóm bạn làm.</span>
+                  <span>Tự ghi từng việc theo cách nhóm bạn hay chia.</span>
                   <span className="setup-method-action">Tự thiết lập <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("template")}>
                   <span className="setup-method-icon"><Layers3 size={19} aria-hidden="true" /></span>
                   <strong>Dùng mẫu có sẵn</strong>
-                  <span>Chọn một dự án mẫu rồi thay đổi cho phù hợp.</span>
+                  <span>Lấy một dự án làm sẵn rồi sửa lại cho giống nhóm mình.</span>
                   <span className="setup-method-action">Xem các mẫu <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
               </div>
@@ -975,7 +1095,7 @@ export default function App() {
             {setupStage === "tasks" && <section className="setup-flow-card" aria-labelledby="source-heading">
               <div className="setup-flow-topline">
                 <div>
-                  <span className="setup-flow-step">BƯỚC 1 · CÔNG VIỆC</span>
+                  <span className="setup-flow-step">Bước 1 trên 3: công việc</span>
                   <h3 id="source-heading">{setupMethod === "ai" ? "Mô tả dự án để AI gợi ý" : setupMethod === "manual" ? "Thêm công việc đầu tiên" : "Chọn một mẫu để bắt đầu"}</h3>
                   <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Chọn mẫu gần với dự án của bạn nhất; có thể sửa lại sau."}</p>
                 </div>
@@ -1015,12 +1135,12 @@ export default function App() {
                 </div>
               ) : presetError ? (
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
-              ) : <p className="template-loading helper">Đang tải các mẫu dự án…</p>)}
+              ) : <p className="template-loading helper">Đang lấy các mẫu ra…</p>)}
             </section>}
 
             {setupStage === "members" && <section className="setup-flow-card" aria-labelledby="setup-team-step-heading">
               <div className="setup-flow-heading">
-                <span className="setup-flow-step">BƯỚC 2 · NHÓM DỰ ÁN</span>
+                <span className="setup-flow-step">Bước 2 trên 3: nhóm dự án</span>
                 <h3 id="setup-team-step-heading">Ai sẽ tham gia dự án?</h3>
                 <p className="helper">{members.length === 0
                   ? "Thêm ít nhất một người. Nếu làm một mình, chỉ cần nhập tên của bạn."
@@ -1042,9 +1162,9 @@ export default function App() {
 
             {setupStage === "dates" && <section className="setup-flow-card" aria-labelledby="calendar-heading">
               <div className="setup-flow-heading">
-                <span className="setup-flow-step">BƯỚC 3 · THỜI GIAN</span>
+                <span className="setup-flow-step">Bước 3 trên 3: thời gian</span>
                 <h3 id="calendar-heading">Khi nào dự án bắt đầu?</h3>
-                <p className="helper">Ngày bắt đầu là bắt buộc. Hạn chót có thể để trống.</p>
+                <p className="helper">Cần biết ngày bắt đầu. Hạn nộp chưa có thì để trống cũng được.</p>
               </div>
               <div className="setup-calendar-fields">
                 <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
@@ -1052,7 +1172,7 @@ export default function App() {
                 <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || undefined}
                   onChange={(value) => changeCalendar("deadline", value)} />
               </div>
-              <p className="helper">Lịch tính theo ngày dương lịch, kể cả cuối tuần.</p>
+              <p className="helper">Lịch đếm cả thứ Bảy và Chủ nhật.</p>
               <button type="button" className="button primary setup-next-button" disabled={!setupDatesComplete}
                 onClick={advanceToPlanning}>
                 Tiếp theo: phân công công việc <ArrowRight size={15} aria-hidden="true" />
@@ -1061,7 +1181,7 @@ export default function App() {
 
             {setupStage === "ready" && <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
               <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
-              <div><h3 id="setup-ready-heading">Thông tin cơ bản đã sẵn sàng</h3><p className="helper">Tiếp theo, phân công người phụ trách cho từng việc rồi tính lịch.</p></div>
+              <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Giờ mình qua bảng việc, chọn ai làm việc nào, rồi để máy xếp lịch.</p></div>
               <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
             </section>}
 
@@ -1076,14 +1196,14 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="planning-heading" tabIndex={-1}>Kế hoạch dự án</h2>
-                <p>Phân công, theo dõi trạng thái và xem lịch làm việc của cả nhóm.</p>
+                <p>Ai làm gì, làm tới đâu, và khi nào xong, tất cả ở đây.</p>
               </div>
               <div className="planning-page-actions">
                 <details ref={coverPicker} className="cover-picker">
                   <summary className="button"><Image size={16} aria-hidden="true" /> Hình nền</summary>
                   <div className="cover-picker-panel" role="group" aria-label="Chọn hình nền dự án">
                     <strong>Hình nền dự án</strong>
-                    <p>Chọn ảnh trang trí cho bảng việc này.</p>
+                    <p>Chọn một tấm ảnh nhỏ dán lên góc bảng cho vui.</p>
                     <div className="cover-choice-grid">
                       {PROJECT_COVERS.map((option) => (
                         <button key={option.id} type="button" className="cover-choice" aria-pressed={cover === option.id}
@@ -1112,12 +1232,12 @@ export default function App() {
               </div>
             </div>
             <section className="planning-overview" aria-label="Tổng quan dự án">
-              <div className="planning-overview-hero" style={{ backgroundImage: `linear-gradient(105deg, rgb(16 42 86 / 90%), rgb(22 78 170 / 75%), rgb(81 64 166 / 68%)), url("${coverImage}")` }}>
-                <span className="planning-overview-icon"><Sparkles size={18} aria-hidden="true" /></span>
+              <div className="planning-overview-hero">
+                <img className="planning-overview-photo" src={coverImage} alt="" />
                 <div className="planning-overview-message">
-                  <p className="planning-overview-kicker">LỊCH DỰ ÁN THÔNG MINH</p>
-                  <h3>Giữ cả nhóm cùng nhịp.</h3>
-                  <p>Xếp việc theo thời lượng, người phụ trách và các bước tiên quyết để tìm lịch khả thi.</p>
+                  <h3>{ir.tasks.length === 0 ? "Bảng còn trống." : unassigned > 0 ? `Còn ${unassigned} việc chưa ai nhận.` : doneCount === ir.tasks.length ? "Cả nhóm đã xong hết việc." : "Mọi việc đều đã có người nhận."}</h3>
+                  <p>{unassigned > 0 ? "Chọn tên một bạn ngay trên tờ giấy note bên dưới, rồi bấm Tính lịch để máy xếp ngày làm cho cả nhóm."
+                    : "Bấm Tính lịch để máy xếp ngày làm cho từng việc, sao cho kịp hạn nộp."}</p>
                 </div>
                 <button type="button" className={`planning-health ${accepted && !outdated ? "is-ready" : proposal?.source === "planning" ? "is-proposed" : ""}`}
                   onClick={() => proposal?.source === "planning" ? focusSection("schedule-proposal") : accepted ? goToTimeline() : goTo("setup", "source-heading")}>
@@ -1141,7 +1261,7 @@ export default function App() {
                   <span className="project-stat-icon"><CheckCircle2 size={17} aria-hidden="true" /></span>
                   <span className="project-stat-label">Hoàn thành</span>
                   <strong>{doneCount}<small> / {ir.tasks.length}</small></strong>
-                  <span className="project-progress-track" aria-label={`Hoàn thành ${completionPercent}%`}><span style={{ width: `${completionPercent}%` }} /></span>
+                  <span className="project-progress-track" role="progressbar" aria-label="Tỷ lệ công việc hoàn thành" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent}><span style={{ width: `${completionPercent}%` }} /></span>
                 </div>
                 <div className="project-stat" data-tone={unassigned ? "rose" : "violet"}>
                   <span className="project-stat-icon"><UsersRound size={17} aria-hidden="true" /></span>
@@ -1174,14 +1294,14 @@ export default function App() {
               {planningPhase === "validating" && <p className="helper">{REQUEST_STATUS.validating}</p>}
               {confirmedAsOf && <p className="helper">Báo cáo dùng để lập lại lịch: đã xác nhận đến hết <time dateTime={confirmedAsOf}>{formatDate(confirmedAsOf)}</time>.</p>}
               {planningNeedsReport && <div id="planning-progress-required" className="notice warning">
-                <p role="status">Báo cáo tiến độ có thay đổi chưa được áp dụng.</p>
+                <p role="status">Bạn vừa sửa tiến độ nhưng lịch chưa tính lại theo đó.</p>
                 <button className="text-link underline" onClick={() => goTo("recovery", "progress-heading")}>
                   Đến báo cáo tiến độ
                 </button>
               </div>}
               {localErrors.length > 0 && (
                 <div id="solve-requirements" className="notice warning">
-                  <p className="font-semibold">Cần hoàn tất trước khi lập lịch</p>
+                  <p className="font-semibold">Còn vài thứ trước khi máy xếp lịch được</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4" aria-label="Điều kiện lập lịch">
                     {localErrors.map((error, index) => <li key={index}>{error}</li>)}
                   </ul>
@@ -1231,7 +1351,7 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng công việc</SectionTitle>
-                    <p className="helper mt-1">Mỗi thẻ là một việc. Chọn tên người trên thẻ để phân công.</p>
+                    <p className="helper mt-1">Mỗi tờ giấy là một việc. Bấm vào chỗ "Chưa phân công" trên tờ giấy để chọn bạn làm.</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
@@ -1242,7 +1362,7 @@ export default function App() {
                     </button>}
                   </div>
                 </div>
-                <div className="kanban-cover" style={{ backgroundImage: `linear-gradient(120deg, rgb(23 43 77 / 28%), rgb(23 43 77 / 12%)), url("${coverImage}")` }}>
+                <div className="kanban-cover">
                   <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
                     searchQuery={taskSearch} onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
                     onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
@@ -1256,7 +1376,7 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="tasks-heading" icon={ListTodo}>Danh sách công việc</SectionTitle>
-                    <p className="helper mt-1">Sửa chi tiết, thời lượng, tiên quyết và người phụ trách.</p>
+                    <p className="helper mt-1">Xem hết các việc trong một bảng, sửa tên, số ngày, việc phải làm trước và người làm.</p>
                   </div>
                   {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
                 </div>
@@ -1269,21 +1389,21 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="schedule-heading" icon={ChartGantt}>Lịch dự án</SectionTitle>
-                    <p className="helper mt-1">Xem thời điểm bắt đầu, thời lượng và phụ thuộc giữa các việc.</p>
+                    <p className="helper mt-1">Mỗi thanh là một việc: bắt đầu ngày nào, kéo dài bao lâu, phải chờ việc nào.</p>
                   </div>
                   {accepted && <span className={`badge ${outdated || acceptedAssessment?.daysLate ? "badge-warning" : "badge-success"}`}>{outdated ? "Cần cập nhật" : "Đã chấp nhận"}</span>}
                 </div>
-                {plans.stale && <p className="notice warning" role="status">Đã bỏ đề xuất vì dữ liệu thay đổi. Hãy lập lịch lại.</p>}
+                {plans.stale && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm lập lịch lại nhé.</p>}
                 {accepted ? (
                   <section className="panel section-pad space-y-3" aria-labelledby="accepted-heading">
                     {!!acceptedAssessment?.daysLate && <DeadlineWarning assessment={acceptedAssessment} accepted onRevise={revisePlan} />}
-                    {outdated && <p className="notice warning">Dữ liệu dự án đã thay đổi. Chọn Lập lịch lại để xem lịch cập nhật.</p>}
+                    {outdated && <p className="notice warning">Dự án vừa thay đổi. Bấm Lập lịch lại để xem lịch mới.</p>}
                     <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null} />
                   </section>
                 ) : !proposal && (
                   <div className="empty-state" role="status">
                     <CircleHelp size={18} aria-hidden="true" />
-                    <div><p className="font-medium text-zinc-100">Chưa có lịch dự kiến</p><p>Chọn ngày bắt đầu, phân công công việc rồi tính lịch ban đầu.</p></div>
+                    <div><p className="font-medium text-zinc-100">Chưa có lịch</p><p>Chọn ngày bắt đầu, chia việc cho các bạn, rồi bấm tính lịch là có ngay.</p></div>
                   </div>
                 )}
               </section>
@@ -1294,22 +1414,11 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="recovery-heading" tabIndex={-1}>Tiến độ và lập lại lịch</h2>
-                <p>Cập nhật công việc thực tế và xem tác động đến lịch dự án.</p>
+                <p>Kể lại nhóm đang làm tới đâu, mình xem lịch có cần đổi không.</p>
               </div>
               {accepted && <a className="button" href="#progress-heading">Báo cáo tiến độ <ArrowDown size={15} aria-hidden="true" /></a>}
             </div>
-            <section aria-labelledby="kanban-heading" className="space-y-3">
-              <div className="section-bar">
-                <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng Kanban</SectionTitle>
-                <p className="helper">Kéo thẻ hoặc chọn Di chuyển để cập nhật trạng thái.</p>
-              </div>
-              {progressNotice}
-              <div className="kanban-cover" style={{ backgroundImage: `linear-gradient(120deg, rgb(23 43 77 / 28%), rgb(23 43 77 / 12%)), url("${coverImage}")` }}>
-                <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
-                  onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
-                  onMove={(index, status) => updateTask(index, { status }, false)} />
-              </div>
-            </section>
+            {progressNotice}
             <ProgressEditor key={instance} calendar={calendar} tasks={ir.tasks} asOf={asOf} asOfInput={asOfInput} entries={entries} completed={completed}
               acceptedPlan={accepted} minimumAsOf={minimumAsOf} canRequest={!phase && !localErrors.length && validReportingDate}
               projectNeedsCorrections={localErrors.length > 0} onOpenPlanning={() => goTo("planning", "solve-heading")}
@@ -1326,7 +1435,7 @@ export default function App() {
                 <SectionTitle id="recovery-comparison-heading" icon={ChartGantt}>So sánh kế hoạch</SectionTitle>
                 {accepted && <button className="text-link" onClick={() => goTo("planning", "schedule-heading")}>Xem lịch đang áp dụng</button>}
               </div>
-              {plans.stale && accepted && <p className="notice warning" role="status">Đã bỏ đề xuất vì dữ liệu thay đổi. Hãy tính lại lịch.</p>}
+              {plans.stale && accepted && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm tính lại lịch nhé.</p>}
               {proposal?.source === "progress" ? renderProposal() : <PlanComparison plans={{ ...plans, proposal: null }} />}
             </section>
           </section>

@@ -21,8 +21,10 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Manrope', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        sans: ['Lexend', 'system-ui', 'sans-serif'],
+        display: ['Lexend', 'system-ui', 'sans-serif'],
+        // Mã công việc và ngày dùng chữ số đều cột của font chính, không dùng font monospace.
+        mono: ['Lexend', 'system-ui', 'sans-serif'],
       },
     },
   },

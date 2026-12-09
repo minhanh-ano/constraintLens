@@ -2,6 +2,7 @@ import { ArrowRight, ClipboardList, LoaderCircle } from "lucide-react";
 import { dateAtOffset, formatDate } from "./calendar";
 import { DateField } from "./DateField";
 import type { Plan } from "./plans";
+import { STATUS_LABELS } from "./ProjectEditor";
 import { parseRemainingDuration, plannedRemainingDays, remainingDurationDifference } from "./progressReport";
 import type { todoTasksDueForReview } from "./progressReview";
 import type { CompletedTask, ProjectCalendar, Task } from "./types";
@@ -46,15 +47,15 @@ export function ProgressEditor(props: ProgressEditorProps) {
       </h3>
       {!acceptedPlan ? (
         <div className="empty-state items-center justify-between flex-wrap">
-          <p>Chưa có lịch tham chiếu. Tính và chấp nhận lịch ban đầu để lập lại lịch theo tiến độ.</p>
+          <p>Chưa có lịch để so. Bạn qua trang Kế hoạch, bấm tính lịch rồi chấp nhận là quay lại đây cập nhật được nhé.</p>
           <button className="button" onClick={props.onOpenPlanning}>Đến mục Lập lịch <ArrowRight size={14} aria-hidden="true" /></button>
         </div>
       ) : (
         <div className="space-y-3">
           {props.hasPendingEdits && <div className="notice warning" role="status">
-            <p className="font-medium">Báo cáo tiến độ có thay đổi chưa được áp dụng.</p>
+            <p className="font-medium">Bạn vừa sửa tiến độ nhưng lịch chưa tính lại theo đó.</p>
             {props.confirmedAsOf && <p>Báo cáo gần nhất đã xác nhận đến hết <time dateTime={props.confirmedAsOf}>{formatDate(props.confirmedAsOf)}</time>.</p>}
-            <p>Chọn Đề xuất lịch mới để xác nhận báo cáo và tính lịch. Kiểm tra tiến độ chỉ kiểm tra dữ liệu.</p>
+            <p>Bấm Đề xuất lịch mới để máy xếp lại ngày cho các việc còn lại. Nút Kiểm tra tiến độ chỉ soát lỗi, không đổi lịch.</p>
           </div>}
           <div className="progress-dates">
             <DateField label="Tiến độ xác nhận đến hết ngày" value={asOfInput} min={minimumAsOf || undefined} max="9999-12-30"
@@ -65,8 +66,8 @@ export function ProgressEditor(props: ProgressEditorProps) {
             </div>
           </div>
           <div className="helper">
-            <p id="remaining-duration-help">Nhập tổng số ngày công việc còn cần để hoàn thành, không chỉ số ngày phát sinh thêm.</p>
-            <p>Số ngày được tính từ mốc bắt đầu lịch mới. Cột kế hoạch dùng lịch đã chấp nhận để tham chiếu.</p>
+            <p id="remaining-duration-help">Ghi tổng số ngày việc này còn cần để xong (không phải số ngày bị trễ thêm).</p>
+            <p>Số ngày tính từ ngày bắt đầu lịch mới. Cột "theo kế hoạch" lấy từ lịch cả nhóm đã chấp nhận.</p>
           </div>
           <div className="panel overflow-x-auto" role="region" aria-label="Tiến độ công việc" tabIndex={0}>
             <table className="data-table w-full table-fixed text-left">
@@ -96,7 +97,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
                         {status === "Doing" && <span className="helper mt-1 block font-normal">Ước tính ban đầu: {task.duration} ngày</span>}
                       </th>
                       <td className="p-2">
-                        <span className={`badge ${status === "Done" ? "badge-success" : status === "Doing" ? "badge-accent" : ""}`}>{status}</span>
+                        <span className={`badge ${status === "Done" ? "badge-success" : status === "Doing" ? "badge-accent" : ""}`}>{STATUS_LABELS[status as keyof typeof STATUS_LABELS] ?? status}</span>
                       </td>
                       {status === "Doing" && !confirmed ? (
                         <>
@@ -110,7 +111,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
                                 aria-invalid={invalid || undefined}
                                 aria-describedby={invalid ? `remaining-duration-help ${errorId}` : "remaining-duration-help"}
                                 onChange={(event) => props.onEntryChange(task.id, event.target.value)} />
-                              {invalid && <p className="date-error" id={errorId}>Nhập số nguyên dương.</p>}
+                              {invalid && <p className="date-error" id={errorId}>Ghi một số ngày, ví dụ 2.</p>}
                               {difference !== null && (
                                 <span className={`badge ${difference > 0 ? "badge-warning" : difference < 0 ? "badge-success" : ""}`}>
                                   {difference > 0 ? `+${difference} ngày so với kế hoạch`
@@ -169,7 +170,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
             {phase === "checkingProgress" && <span className="helper">{props.pendingMessage}</span>}
           </div>
           {props.projectNeedsCorrections && <p className="notice warning">Sửa các điều kiện trong mục <button className="underline" onClick={props.onOpenPlanning}>Lập lịch</button> trước khi gửi tiến độ.</p>}
-          {!asOfInput && <p className="helper">Chọn ngày báo cáo để kiểm tra tiến độ hoặc đề xuất lịch mới.</p>}
+          {!asOfInput && <p className="helper">Chọn hôm nay là ngày mấy để mình tính tiếp từ đó.</p>}
           {feedback && (
             <div className={`notice ${feedback.errors.length ? "error" : "success"}`} role={feedback.errors.length ? "alert" : undefined}>
               <p className="font-medium">{feedback.message}</p>

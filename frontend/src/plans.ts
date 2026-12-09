@@ -1,4 +1,5 @@
 import { dateAtOffset, deadlineDaysLate, isCalendarDate } from "./calendar.ts";
+import type { TraceStep } from "./types";
 import type { CalendarFinish, CompletedTask, ProgressSnapshot, ProjectMember, RescheduleResult, ScheduledTask, Task } from "./types";
 
 export interface Plan {
@@ -11,6 +12,7 @@ export interface Plan {
   members: ProjectMember[];
   recovery: Pick<RescheduleResult, "progress_as_of_date" | "replanning_start_day" | "replanning_start_date" |
     "remaining_horizon_days" | "completed_tasks"> | null;
+  trace?: TraceStep[];
 }
 
 export interface PlanState {
@@ -64,10 +66,13 @@ export function comparisonPair(state: PlanState, reference: ComparisonReference 
 type PlanAction =
   | { type: "reset" | "cancel" | "accept" }
   | { type: "inputsChanged"; todoConfirmed?: boolean | null }
+  | { type: "restore"; state: PlanState }
   | { type: "propose"; revision: number; plan: Plan; confirmation?: ConfirmedProgress };
 
 export function planReducer(state: PlanState, action: PlanAction): PlanState {
   switch (action.type) {
+    case "restore":
+      return action.state;
     case "reset":
       return { ...initialPlans, revision: state.revision + 1 };
     case "inputsChanged":

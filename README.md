@@ -52,7 +52,7 @@ Load a preset or create a Gemini draft, add members, and choose a member for eac
 
 The React client uses relative `/api` requests by default, so local Vite development uses the configured proxy and same-origin deployments need no frontend setting. For a separate API host, set `VITE_API_BASE_URL` at frontend build time (for example, `https://api.example.com`); do not include a trailing slash.
 
-The FastAPI draft and planning endpoints read `GEMINI_API_KEY` on the server. They use `gemini-3.6-flash` when `GEMINI_DRAFT_MODEL` is unset or blank. Set it to a model ID to override the default.
+The FastAPI draft and planning endpoints read `GEMINI_API_KEY` on the server. They use `gemini-3.5-flash` when `GEMINI_DRAFT_MODEL` is unset or blank. Model IDs must exist in [the Gemini model list](https://ai.google.dev/gemini-api/docs/models); an unknown ID makes every Gemini call fail with HTTP 404. Set it to a model ID to override the default.
 
 Each planning endpoint can retry once on the same model after HTTP 503 or 504. Both attempts and a 200–400 ms delay share a 45-second deadline, with at least five seconds reserved for a retry. The optional `GEMINI_DRAFT_FALLBACK_MODEL` still applies to `/api/parse/draft` and is disabled by default.
 
