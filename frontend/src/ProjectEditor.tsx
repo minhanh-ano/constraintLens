@@ -139,7 +139,8 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "" }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned }: TaskListProps & {
+  pinned?: ReadonlySet<string>;
   onMove: (index: number, status: KanbanStatus) => void;
   onAssign?: (index: number, memberId: string | null) => void;
   searchQuery?: string;
@@ -148,6 +149,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   canRemove?: (index: number) => boolean;
 }) {
   const [dragging, setDragging] = useState<number | null>(null);
+  const [justDone, setJustDone] = useState<string | null>(null);
   const [over, setOver] = useState<KanbanStatus | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const board = useRef<HTMLDivElement>(null);
@@ -189,6 +191,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
     const task = tasks[index];
     if (lockedTasks.has(task.id) || (task.status ?? "To Do") === status) return;
     onMove(index, status);
+    setJustDone(status === "Done" ? task.id : null);
     setAnnouncement(`${task.id} đã chuyển sang ${STATUS_LABELS[status]}.`);
   }
 
@@ -240,7 +243,15 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const memberIndex = member ? members.indexOf(member) : -1;
                     const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "opacity-50" : ""}`}
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""}`}
+                        draggable={!locked} title={locked ? undefined : "Kéo tờ giấy sang cột khác"}
+                        onDragStart={(event) => {
+                          if ((event.target as HTMLElement).closest("select, input")) { event.preventDefault(); return; }
+                          event.dataTransfer.setData("text/plain", task.id);
+                          event.dataTransfer.effectAllowed = "move";
+                          setDragging(index);
+                        }}
+                        onDragEnd={() => { setDragging(null); setOver(null); }}
                         onContextMenu={(event) => {
                           event.preventDefault();
                           setContextMenu({ index, x: Math.min(event.clientX, window.innerWidth - 256),
@@ -249,15 +260,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             confirmDelete: false });
                         }}>
                         <div className="flex items-start gap-1.5">
-                          {!locked && <span draggable className="-ml-1 inline-grid h-6 w-5 shrink-0 cursor-grab place-items-center rounded text-zinc-400 hover:bg-white/5 active:cursor-grabbing" title="Kéo để chuyển trạng thái"
-                            onDragStart={(event) => {
-                              event.dataTransfer.setData("text/plain", task.id);
-                              event.dataTransfer.effectAllowed = "move";
-                              setDragging(index);
-                            }}
-                            onDragEnd={() => { setDragging(null); setOver(null); }}>
-                            <GripVertical size={15} className="pointer-events-none" aria-hidden="true" />
-                          </span>}
+                          {!locked && <GripVertical size={15} className="kanban-grip" aria-hidden="true" />}
                           {locked ? <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug">{task.name}</span>
                             : <button className="min-w-0 flex-1 break-words rounded text-left text-sm font-semibold leading-snug hover:text-[var(--accent)]"
                               onClick={() => onEdit(index)} aria-label={`Sửa công việc ${task.id} trên Kanban: ${task.name}`}>{task.name}</button>}
