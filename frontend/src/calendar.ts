@@ -29,10 +29,20 @@ export function formatDate(iso: string) {
   return `${day}/${month}/${year}`;
 }
 
+// Chấp nhận nhiều kiểu gõ: 1/1/2027, 01-01-2027, 1.1.27, 2027-01-01. Năm 2 chữ số hiểu là 20xx.
 export function parseDateInput(value: string) {
-  const parts = /^([0-9]{2})\/([0-9]{2})\/([0-9]{4})$/.exec(value.trim());
+  const text = value.trim();
+  const isoParts = /^([0-9]{4})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})$/.exec(text);
+  const parts = isoParts ? [isoParts[3], isoParts[2], isoParts[1]]
+    : /^([0-9]{1,2})\s*[/.\-\s]\s*([0-9]{1,2})\s*[/.\-\s]\s*([0-9]{4}|[0-9]{2})$/.exec(text)?.slice(1);
   if (!parts) return null;
-  const [, day, month, year] = parts;
-  const iso = `${year}-${month}-${day}`;
+  const [day, month, rawYear] = parts;
+  const year = rawYear.length === 2 ? `20${rawYear}` : rawYear;
+  const iso = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
   return isCalendarDate(iso) ? iso : null;
+}
+
+export function todayIso() {
+  const local = new Date();
+  return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
 }

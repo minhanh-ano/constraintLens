@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
-import { dateAtOffset, formatDate, isCalendarDate, parseDateInput } from "./calendar";
+import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
 import { DeadlineWarning } from "./DeadlineWarning";
 import { DraftEditor } from "./DraftEditor";
@@ -71,9 +71,12 @@ function schedulingFeedback(message: string, errors: string[], retainedProposal:
   return { message, errors: retainedProposal && errors.length ? [...errors, "Đề xuất từ lần tính trước vẫn được giữ."] : errors };
 }
 
-function calendarErrors(calendar: ProjectCalendar, deadlineInput: string) {
+function calendarErrors(calendar: ProjectCalendar, deadlineInput: string, allowPastStart = false) {
   const { project_start_date: start, target_deadline_date: deadline } = calendar;
   if (!start) return ["Nhập ngày bắt đầu dự án theo định dạng DD/MM/YYYY."];
+  if (!allowPastStart && start < todayIso()) return ["Ngày bắt đầu đã qua rồi. Chọn hôm nay hoặc một ngày sau nhé."];
+  if (start > dateAtOffset(todayIso(), 5 * 365)) return ["Ngày bắt đầu xa quá (hơn 5 năm nữa). Bạn xem lại năm nhé."];
+  if (deadline && deadline > dateAtOffset(start, 5 * 365)) return ["Hạn chót cách ngày bắt đầu hơn 5 năm. Bạn xem lại năm nhé."];
   if (deadlineInput.trim() && !deadline) return ["Nhập hạn chót theo định dạng DD/MM/YYYY hoặc để trống."];
   if (deadline && deadline < start) return ["Hạn chót mục tiêu không được trước ngày bắt đầu dự án."];
   return [];
@@ -325,7 +328,7 @@ export default function App() {
 
   const nextMemberId = useRef(1);
 
-  const dateErrors = calendarErrors(calendar, dateInputs.deadline);
+  const dateErrors = calendarErrors(calendar, dateInputs.deadline, plans.accepted !== null);
   const localErrors = [...dateErrors, ...schedulingErrors(ir)];
   const setupStage = ir.tasks.length === 0 ? setupMethod === "choose" ? "choose" : "tasks"
     : !taskStepConfirmed ? "tasks"
@@ -1198,8 +1201,12 @@ export default function App() {
               </div>
               <div className="setup-calendar-fields">
                 <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
+                  min={accepted ? undefined : todayIso()} max={dateAtOffset(todayIso(), 5 * 365)}
+                  minMessage="Ngày này đã qua rồi. Chọn hôm nay hoặc một ngày sau nhé."
                   onChange={(value) => changeCalendar("start", value)} />
-                <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || undefined}
+                <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || todayIso()}
+                  max={dateAtOffset(calendar.project_start_date || todayIso(), 5 * 365)}
+                  minMessage="Hạn chót phải từ ngày bắt đầu trở đi."
                   onChange={(value) => changeCalendar("deadline", value)} />
               </div>
               <p className="helper">Lịch đếm cả thứ Bảy và Chủ nhật.</p>

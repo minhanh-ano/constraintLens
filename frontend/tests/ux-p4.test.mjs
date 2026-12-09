@@ -30,7 +30,7 @@ test("F2: report comparison uses the reporting date, remaining days and actual f
   assert.equal(hasProgressReportEdits(" 17/11/2026 ", draft("08", " 16/11/2026 "), confirmed), false);
   assert.equal(hasProgressReportEdits("17/11/2026", draft("20", "16/11/2026"), confirmed), true);
   assert.equal(hasProgressReportEdits("18/11/2026", draft("8", "16/11/2026"), confirmed), true);
-  assert.equal(hasProgressReportEdits("2026-11-17", draft("8", "16/11/2026"), confirmed), true);
+  assert.equal(hasProgressReportEdits("2026-11-17", draft("8", "16/11/2026"), confirmed), false); // cùng một ngày, chỉ khác kiểu gõ
   assert.equal(hasProgressReportEdits("17/11/2026", draft("8", "15/11/2026"), confirmed), true);
   assert.equal(hasProgressReportEdits("17/11/2026", draft("8", ""), confirmed), true);
   assert.equal(hasProgressReportEdits("17/11/2026", draft("8", "31/11/2026"), confirmed), true);
