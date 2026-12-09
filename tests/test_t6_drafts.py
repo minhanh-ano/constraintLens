@@ -49,8 +49,8 @@ class ParserTests(unittest.TestCase):
     def test_draft_wire_configuration_fallback_and_quota_with_installed_sdk(self):
         real_client = genai.Client
         for status, expected_models in (
-            (504, ["gemini-3.6-flash", "gemini-3.5-flash"]),
-            (429, ["gemini-3.6-flash"]),
+            (504, ["gemini-3.5-flash", "gemini-2.5-flash"]),
+            (429, ["gemini-3.5-flash"]),
         ):
             with self.subTest(status=status):
                 requests = []
@@ -72,7 +72,7 @@ class ParserTests(unittest.TestCase):
                         return real_client(**options)
 
                     with (
-                        patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.5-flash",
+                        patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-2.5-flash",
                                                "GOOGLE_GENAI_USE_ENTERPRISE": "true"}),
                         patch("parser.genai.Client", side_effect=make_client),
                         patch("parser.monotonic", side_effect=lambda: clock[0]),
@@ -93,7 +93,11 @@ class ParserTests(unittest.TestCase):
                     self.assertEqual(request.url.path, f"/v1beta/models/{model}:generateContent")
                     payload = json.loads(request.content)
                     config = payload["generationConfig"]
-                    self.assertEqual(config["thinkingConfig"], {"thinking_level": "LOW"})
+                    if model.startswith("gemini-3"):
+                        self.assertEqual(config["thinkingConfig"], {"thinking_level": "LOW"})
+                    else:
+                        # Gemini 2.5 không nhận thinking_level; gửi tham số này sẽ bị từ chối.
+                        self.assertNotIn("thinkingConfig", config)
                     self.assertEqual(config["responseMimeType"], "application/json")
                     self.assertNotIn("maxOutputTokens", config)
                     self.assertNotIn('"maxItems"', json.dumps(config["responseJsonSchema"]))
@@ -251,7 +255,7 @@ class DraftApiTests(unittest.IsolatedAsyncioTestCase):
 
         self.generate.reset_mock(side_effect=True)
         self.generate.side_effect = [APIError(503, {}), SimpleNamespace(text=json.dumps(english_extraction()))]
-        with patch.dict(os.environ, {"GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.5-flash"}):
+        with patch.dict(os.environ, {"GEMINI_DRAFT_FALLBACK_MODEL": "gemini-2.5-flash"}):
             response = await self.client.post("/api/parse/draft", json={"prompt": EN_PROMPT})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.generate.call_count, 2)
@@ -266,14 +270,14 @@ class DraftApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_both_models_fail_once_and_a_later_request_can_succeed(self):
         self.generate.side_effect = [APIError(504, {}), APIError(503, {}), SimpleNamespace(text=json.dumps(english_extraction()))]
-        env = {"GEMINI_DRAFT_MODEL": "gemini-2.5-flash", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.6-flash"}
+        env = {"GEMINI_DRAFT_MODEL": "gemini-2.5-flash", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.5-flash"}
         with patch.dict(os.environ, env), self.assertLogs("parser") as logs:
             failure = await self.client.post("/api/parse/draft", json={"prompt": EN_PROMPT})
             self.assertEqual(failure.status_code, 503)
             self.assertEqual(set(failure.json()), {"detail"})
             self.assertIn("tạm thời", failure.json()["detail"])
             self.assertEqual([call.kwargs["model"] for call in self.generate.call_args_list],
-                             ["gemini-2.5-flash", "gemini-3.6-flash"])
+                             ["gemini-2.5-flash", "gemini-3.5-flash"])
             self.assertIsNone(self.generate.call_args_list[0].kwargs["config"].thinking_config)
             retry = await self.client.post("/api/parse/draft", json={"prompt": EN_PROMPT})
             self.assertEqual(retry.raise_for_status().json()["project_name"], "Login API")
@@ -281,7 +285,7 @@ class DraftApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.generate.call_count, 3)
 
     async def test_fallback_skips_same_model_and_expired_budget(self):
-        for fallback, times in (("models/gemini-3.6-flash", [0, 0, 1, 1]), ("gemini-3.5-flash", [0, 0, 45, 45])):
+        for fallback, times in (("models/gemini-3.5-flash", [0, 0, 1, 1]), ("gemini-2.5-flash", [0, 0, 45, 45])):
             with self.subTest(fallback=fallback):
                 self.generate.reset_mock()
                 self.generate.side_effect = APIError(504, {})
