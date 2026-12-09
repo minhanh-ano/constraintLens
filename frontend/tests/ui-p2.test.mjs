@@ -24,8 +24,15 @@ test("D1–D5: dates display day first and round-trip to ISO, including year bou
 
 test("D3: impossible dates, partial dates and other formats are rejected", () => {
   for (const input of ["31/02/2026", "29/02/2026", "00/01/2026", "01/13/2026", "01/01/0000",
-    "03/04", "3/4/2026", "2026-04-03", "11/17/2026", ""]) {
+    "03/04", "11/17/2026", "1/1/1", "abc", ""]) {
     assert.equal(parseDateInput(input), null, input);
+  }
+});
+
+test("D3b: common ways of typing a date are understood", () => {
+  for (const [input, iso] of [["1/1/2027", "2027-01-01"], ["3/4/2026", "2026-04-03"], ["2026-04-03", "2026-04-03"],
+    ["01-01-2027", "2027-01-01"], ["1.1.27", "2027-01-01"], [" 15 / 6 / 2027 ", "2027-06-15"]]) {
+    assert.equal(parseDateInput(input), iso, input);
   }
 });
 
