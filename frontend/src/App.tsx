@@ -1418,18 +1418,7 @@ export default function App() {
               </div>
               {accepted && <a className="button" href="#progress-heading">Báo cáo tiến độ <ArrowDown size={15} aria-hidden="true" /></a>}
             </div>
-            <section aria-labelledby="kanban-heading" className="space-y-3">
-              <div className="section-bar">
-                <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng Kanban</SectionTitle>
-                <p className="helper">Kéo tờ giấy sang cột khác, hoặc bấm Di chuyển trên tờ giấy.</p>
-              </div>
-              {progressNotice}
-              <div className="kanban-cover">
-                <Kanban key={instance} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
-                  onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
-                  onMove={(index, status) => updateTask(index, { status }, false)} />
-              </div>
-            </section>
+            {progressNotice}
             <ProgressEditor key={instance} calendar={calendar} tasks={ir.tasks} asOf={asOf} asOfInput={asOfInput} entries={entries} completed={completed}
               acceptedPlan={accepted} minimumAsOf={minimumAsOf} canRequest={!phase && !localErrors.length && validReportingDate}
               projectNeedsCorrections={localErrors.length > 0} onOpenPlanning={() => goTo("planning", "solve-heading")}

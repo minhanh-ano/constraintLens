@@ -33,10 +33,10 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
             "create-schedule": ("Lam sao tao lich du an?", "Tính lịch ban đầu", "Người phụ trách", "Chấp nhận lịch"),
             "tasks-and-assignments": ("Cách giao việc cho thành viên", "Thêm công việc", "Chỉnh sửa", "công việc tiên quyết"),
             "optimal": ("  optimal nghĩa là gì?! ", "CP-SAT đã chứng minh", "FEASIBLE", "Hạn mục tiêu"),
-            "kanban-vs-gantt": ("Kanban khac Gantt the nao?", "Tiến độ", "To Do, Doing và Done", "khoảng ngày dự kiến"),
-            "kanban": ("Bảng Kanban xài như thế nào?", "Tiến độ", "To Do, Doing và Done", "Di chuyển"),
-            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Doing", "Di chuyển", "Còn lại thực tế"),
-            "kanban-done": ("Cách đánh dấu task hoàn thành?", "cột Done", "Di chuyển", "Ngày hoàn thành thực tế"),
+            "kanban-vs-gantt": ("Kanban khac Gantt the nao?", "Kế hoạch", "Đang làm (Doing)", "khoảng ngày dự kiến"),
+            "kanban": ("Bảng Kanban xài như thế nào?", "Kế hoạch", "Cần làm, Đang làm và Xong", "Di chuyển"),
+            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Đang làm", "Di chuyển", "Còn lại thực tế"),
+            "kanban-done": ("Cách đánh dấu task hoàn thành?", "cột Xong", "Di chuyển", "Ngày hoàn thành thực tế"),
             "update-progress": ("Tôi muốn cập nhật tiến độ", "Di chuyển", "Báo cáo tiến độ", "Kiểm tra tiến độ"),
             "reschedule": ("Khi nào đề xuất lịch mới?", "Đề xuất lịch mới", "ngày sau ngày báo cáo", "So sánh kế hoạch"),
             "remaining-duration": ("Nhập số ngày còn lại ở đâu?", "Còn lại thực tế", "Doing", "số nguyên dương"),
@@ -85,7 +85,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
     def test_documented_controls_have_matching_react_labels(self):
         source = Path(__file__).resolve().parents[1] / "frontend" / "src"
         controls = {
-            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng Kanban"),
+            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng công việc"),
             "ProjectEditor.tsx": ("Thêm công việc", "Chỉnh sửa", "Người phụ trách", "Di chuyển"),
             "Schedule.tsx": ("Hạn mục tiêu",),
             "ProgressEditor.tsx": ("Báo cáo tiến độ", "Kiểm tra tiến độ", "Đề xuất lịch mới", "Còn lại thực tế", "Ngày hoàn thành thực tế"),
