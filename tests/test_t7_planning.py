@@ -59,7 +59,7 @@ def mock_generate(client):
 
 class PlanningParserTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.enterContext(patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.5-flash"}))
+        self.enterContext(patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-2.5-flash"}))
         self.client = self.enterContext(patch("parser.genai.Client"))
         self.generate = mock_generate(self.client)
 
@@ -340,7 +340,7 @@ class PlanningParserTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unset_empty_and_explicit_planning_models_use_the_shared_draft_configuration(self):
         for setting, expected in (
-            (None, "gemini-3.6-flash"), ("", "gemini-3.6-flash"), ("   ", "gemini-3.6-flash"),
+            (None, "gemini-3.5-flash"), ("", "gemini-3.5-flash"), ("   ", "gemini-3.5-flash"),
             (" models/gemini-3.7-flash ", "gemini-3.7-flash"),
         ):
             with self.subTest(setting=setting), patch.dict(os.environ):
@@ -364,7 +364,7 @@ class PlanningParserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.goal, "Take orders online")
         self.generate.assert_awaited_once()
         self.assertRegex(logs.output[0], (
-            r"stage=clarify model=gemini-3\.6-flash attempt=1 elapsed_ms=\d+ "
+            r"stage=clarify model=gemini-3\.5-flash attempt=1 elapsed_ms=\d+ "
             r"status=200 exception=none retry=none outcome=succeeded"
         ))
 
@@ -498,7 +498,7 @@ class PlanningSDKTests(unittest.IsolatedAsyncioTestCase):
 
             with (
                 patch("parser.genai.Client", side_effect=make_client),
-                patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-3.5-flash"}),
+                patch.dict(os.environ, {"GEMINI_DRAFT_MODEL": "", "GEMINI_DRAFT_FALLBACK_MODEL": "gemini-2.5-flash"}),
                 patch("parser.uniform", return_value=0),
                 self.assertLogs("parser", level="INFO") as logs,
             ):
@@ -507,14 +507,14 @@ class PlanningSDKTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(clarified.goal, plan.goal)
         self.assertEqual(len(calls), 4)
         for path, _ in calls:
-            self.assertTrue(path.endswith("/models/gemini-3.6-flash:generateContent"))
+            self.assertTrue(path.endswith("/models/gemini-3.5-flash:generateContent"))
         self.assertEqual(calls[0], calls[1])
         self.assertEqual(calls[2], calls[3])
         for line, (stage, attempt, status, outcome) in zip(logs.output, (
             ("clarify", 1, 503, "retrying"), ("clarify", 2, 200, "succeeded"),
             ("draft", 1, 504, "retrying"), ("draft", 2, 200, "succeeded"),
         ), strict=True):
-            self.assertIn(f"stage={stage} model=gemini-3.6-flash attempt={attempt}", line)
+            self.assertIn(f"stage={stage} model=gemini-3.5-flash attempt={attempt}", line)
             self.assertIn(f"status={status}", line)
             self.assertIn(f"outcome={outcome}", line)
         clear_schema, draft_schema = (
