@@ -896,14 +896,14 @@ export default function App() {
     const explain = context ? (
       workspace === (fromProgress ? "recovery" : "planning") &&
       <RecoveryAssistant key={context.key} context={context} baseUrl={API_BASE} />
-    ) : <p className="helper">Cần có dữ liệu lịch đầy đủ để giải thích đề xuất. Hãy tính lại lịch.</p>;
+    ) : <p className="helper">Mình chưa đủ thông tin để giải thích lịch này. Bạn bấm tính lại lịch giúp mình nhé.</p>;
     return (
       <section id="schedule-proposal" tabIndex={-1} className="panel proposal grid-cols-[minmax(0,1fr)] result-enter" aria-labelledby="proposal-heading">
         <div className="section-bar">
           <div>
             <span className={`badge ${canAccept ? "badge-accent" : "badge-warning"}`}>{canAccept ? "Chờ chấp nhận" : "Chưa thể chấp nhận"}</span>
             <h4 id="proposal-heading" className="mt-2 text-base font-semibold">{accepted ? "Lịch mới đề xuất" : "Lịch ban đầu đề xuất"}</h4>
-            {accepted && <p className="helper mt-1">Lịch đang áp dụng được giữ đến khi bạn chấp nhận lịch mới.</p>}
+            {accepted && <p className="helper mt-1">Lịch cũ vẫn giữ nguyên cho tới khi bạn bấm chấp nhận lịch mới.</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button className="button" onClick={() => {
@@ -926,9 +926,9 @@ export default function App() {
             }}>Chấp nhận lịch</button>
           </div>
         </div>
-        {recalculating && <p className="notice notice-info" role="status">Đang tính lại. Bạn đang xem đề xuất từ lần tính trước.</p>}
+        {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem lịch của lần tính trước.</p>}
         {late && assessment && <DeadlineWarning assessment={assessment} onRevise={revisePlan} />}
-        {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Chưa xác định được lịch có đáp ứng hạn chót. Hãy lập lịch lại.</p>}
+        {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
           <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date} />
@@ -950,7 +950,7 @@ export default function App() {
   const progressNotice = statusChanges && (
     <div className="notice notice-info">
       <Info size={16} aria-hidden="true" />
-      <p role="status">Tiến độ đã thay đổi. Lịch hiện tại chưa phản ánh những cập nhật mới nhất.</p>
+      <p role="status">Tiến độ vừa thay đổi, lịch đang hiện chưa tính theo cập nhật mới.</p>
       <button type="button" className="text-link" onClick={() => goTo("recovery", "progress-heading")}>
         Đến báo cáo tiến độ <ArrowRight size={14} aria-hidden="true" />
       </button>
@@ -1037,7 +1037,7 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="setup-heading" tabIndex={-1}>Bắt đầu một dự án</h2>
-                <p>Mình sẽ hướng dẫn từng bước. Bạn có thể quay lại chỉnh sửa bất cứ lúc nào.</p>
+                <p>Ba bước ngắn thôi: có những việc gì, ai làm, và khi nào bắt đầu. Sửa lại lúc nào cũng được.</p>
               </div>
               {ir.tasks.length > 0 && <button className="button" onClick={startBlankProject}><Plus size={15} aria-hidden="true" /> Tạo dự án mới</button>}
             </div>
@@ -1045,25 +1045,25 @@ export default function App() {
               <div className="setup-flow-heading">
                 <span className="setup-flow-step">Bước 1 trên 3</span>
                 <h3 id="setup-method-heading">Bạn muốn bắt đầu dự án theo cách nào?</h3>
-                <p className="helper">Chọn một cách. Sau đó mình sẽ hướng dẫn từng bước.</p>
+                <p className="helper">Chọn cách nào cũng được, mình sẽ dắt bạn đi tiếp.</p>
               </div>
               <div className="setup-method-grid">
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
                   <span className="setup-method-icon"><Sparkles size={19} aria-hidden="true" /></span>
                   <strong>Nhờ AI gợi ý</strong>
-                  <span>Mô tả dự án, AI sẽ đề xuất các công việc để bạn xem lại.</span>
+                  <span>Kể vài câu về dự án, AI sẽ gợi ý danh sách việc cho bạn duyệt.</span>
                   <span className="setup-method-action">Bắt đầu với AI <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("manual")}>
                   <span className="setup-method-icon"><ListTodo size={19} aria-hidden="true" /></span>
                   <strong>Tự thêm công việc</strong>
-                  <span>Nhập từng việc theo đúng cách nhóm bạn làm.</span>
+                  <span>Tự ghi từng việc theo cách nhóm bạn hay chia.</span>
                   <span className="setup-method-action">Tự thiết lập <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("template")}>
                   <span className="setup-method-icon"><Layers3 size={19} aria-hidden="true" /></span>
                   <strong>Dùng mẫu có sẵn</strong>
-                  <span>Chọn một dự án mẫu rồi thay đổi cho phù hợp.</span>
+                  <span>Lấy một dự án làm sẵn rồi sửa lại cho giống nhóm mình.</span>
                   <span className="setup-method-action">Xem các mẫu <ArrowRight size={14} aria-hidden="true" /></span>
                 </button>
               </div>
@@ -1112,7 +1112,7 @@ export default function App() {
                 </div>
               ) : presetError ? (
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
-              ) : <p className="template-loading helper">Đang tải các mẫu dự án…</p>)}
+              ) : <p className="template-loading helper">Đang lấy các mẫu ra…</p>)}
             </section>}
 
             {setupStage === "members" && <section className="setup-flow-card" aria-labelledby="setup-team-step-heading">
@@ -1141,7 +1141,7 @@ export default function App() {
               <div className="setup-flow-heading">
                 <span className="setup-flow-step">Bước 3 trên 3: thời gian</span>
                 <h3 id="calendar-heading">Khi nào dự án bắt đầu?</h3>
-                <p className="helper">Ngày bắt đầu là bắt buộc. Hạn chót có thể để trống.</p>
+                <p className="helper">Cần biết ngày bắt đầu. Hạn nộp chưa có thì để trống cũng được.</p>
               </div>
               <div className="setup-calendar-fields">
                 <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
@@ -1149,7 +1149,7 @@ export default function App() {
                 <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || undefined}
                   onChange={(value) => changeCalendar("deadline", value)} />
               </div>
-              <p className="helper">Lịch tính theo ngày dương lịch, kể cả cuối tuần.</p>
+              <p className="helper">Lịch đếm cả thứ Bảy và Chủ nhật.</p>
               <button type="button" className="button primary setup-next-button" disabled={!setupDatesComplete}
                 onClick={advanceToPlanning}>
                 Tiếp theo: phân công công việc <ArrowRight size={15} aria-hidden="true" />
@@ -1158,7 +1158,7 @@ export default function App() {
 
             {setupStage === "ready" && <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
               <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
-              <div><h3 id="setup-ready-heading">Thông tin cơ bản đã sẵn sàng</h3><p className="helper">Tiếp theo, phân công người phụ trách cho từng việc rồi tính lịch.</p></div>
+              <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Giờ mình qua bảng việc, chọn ai làm việc nào, rồi để máy xếp lịch.</p></div>
               <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
             </section>}
 
@@ -1173,14 +1173,14 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="planning-heading" tabIndex={-1}>Kế hoạch dự án</h2>
-                <p>Phân công, theo dõi trạng thái và xem lịch làm việc của cả nhóm.</p>
+                <p>Ai làm gì, làm tới đâu, và khi nào xong, tất cả ở đây.</p>
               </div>
               <div className="planning-page-actions">
                 <details ref={coverPicker} className="cover-picker">
                   <summary className="button"><Image size={16} aria-hidden="true" /> Hình nền</summary>
                   <div className="cover-picker-panel" role="group" aria-label="Chọn hình nền dự án">
                     <strong>Hình nền dự án</strong>
-                    <p>Chọn ảnh trang trí cho bảng việc này.</p>
+                    <p>Chọn một tấm ảnh nhỏ dán lên góc bảng cho vui.</p>
                     <div className="cover-choice-grid">
                       {PROJECT_COVERS.map((option) => (
                         <button key={option.id} type="button" className="cover-choice" aria-pressed={cover === option.id}
@@ -1271,14 +1271,14 @@ export default function App() {
               {planningPhase === "validating" && <p className="helper">{REQUEST_STATUS.validating}</p>}
               {confirmedAsOf && <p className="helper">Báo cáo dùng để lập lại lịch: đã xác nhận đến hết <time dateTime={confirmedAsOf}>{formatDate(confirmedAsOf)}</time>.</p>}
               {planningNeedsReport && <div id="planning-progress-required" className="notice warning">
-                <p role="status">Báo cáo tiến độ có thay đổi chưa được áp dụng.</p>
+                <p role="status">Bạn vừa sửa tiến độ nhưng lịch chưa tính lại theo đó.</p>
                 <button className="text-link underline" onClick={() => goTo("recovery", "progress-heading")}>
                   Đến báo cáo tiến độ
                 </button>
               </div>}
               {localErrors.length > 0 && (
                 <div id="solve-requirements" className="notice warning">
-                  <p className="font-semibold">Cần hoàn tất trước khi lập lịch</p>
+                  <p className="font-semibold">Còn vài thứ trước khi máy xếp lịch được</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4" aria-label="Điều kiện lập lịch">
                     {localErrors.map((error, index) => <li key={index}>{error}</li>)}
                   </ul>
@@ -1328,7 +1328,7 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng công việc</SectionTitle>
-                    <p className="helper mt-1">Mỗi thẻ là một việc. Chọn tên người trên thẻ để phân công.</p>
+                    <p className="helper mt-1">Mỗi tờ giấy là một việc. Bấm vào chỗ "Chưa phân công" trên tờ giấy để chọn bạn làm.</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
@@ -1353,7 +1353,7 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="tasks-heading" icon={ListTodo}>Danh sách công việc</SectionTitle>
-                    <p className="helper mt-1">Sửa chi tiết, thời lượng, tiên quyết và người phụ trách.</p>
+                    <p className="helper mt-1">Xem hết các việc trong một bảng, sửa tên, số ngày, việc phải làm trước và người làm.</p>
                   </div>
                   {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
                 </div>
@@ -1366,21 +1366,21 @@ export default function App() {
                 <div className="section-bar">
                   <div>
                     <SectionTitle id="schedule-heading" icon={ChartGantt}>Lịch dự án</SectionTitle>
-                    <p className="helper mt-1">Xem thời điểm bắt đầu, thời lượng và phụ thuộc giữa các việc.</p>
+                    <p className="helper mt-1">Mỗi thanh là một việc: bắt đầu ngày nào, kéo dài bao lâu, phải chờ việc nào.</p>
                   </div>
                   {accepted && <span className={`badge ${outdated || acceptedAssessment?.daysLate ? "badge-warning" : "badge-success"}`}>{outdated ? "Cần cập nhật" : "Đã chấp nhận"}</span>}
                 </div>
-                {plans.stale && <p className="notice warning" role="status">Đã bỏ đề xuất vì dữ liệu thay đổi. Hãy lập lịch lại.</p>}
+                {plans.stale && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm lập lịch lại nhé.</p>}
                 {accepted ? (
                   <section className="panel section-pad space-y-3" aria-labelledby="accepted-heading">
                     {!!acceptedAssessment?.daysLate && <DeadlineWarning assessment={acceptedAssessment} accepted onRevise={revisePlan} />}
-                    {outdated && <p className="notice warning">Dữ liệu dự án đã thay đổi. Chọn Lập lịch lại để xem lịch cập nhật.</p>}
+                    {outdated && <p className="notice warning">Dự án vừa thay đổi. Bấm Lập lịch lại để xem lịch mới.</p>}
                     <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null} />
                   </section>
                 ) : !proposal && (
                   <div className="empty-state" role="status">
                     <CircleHelp size={18} aria-hidden="true" />
-                    <div><p className="font-medium text-zinc-100">Chưa có lịch dự kiến</p><p>Chọn ngày bắt đầu, phân công công việc rồi tính lịch ban đầu.</p></div>
+                    <div><p className="font-medium text-zinc-100">Chưa có lịch</p><p>Chọn ngày bắt đầu, chia việc cho các bạn, rồi bấm tính lịch là có ngay.</p></div>
                   </div>
                 )}
               </section>
@@ -1391,14 +1391,14 @@ export default function App() {
             <div className="page-heading">
               <div>
                 <h2 id="recovery-heading" tabIndex={-1}>Tiến độ và lập lại lịch</h2>
-                <p>Cập nhật công việc thực tế và xem tác động đến lịch dự án.</p>
+                <p>Kể lại nhóm đang làm tới đâu, mình xem lịch có cần đổi không.</p>
               </div>
               {accepted && <a className="button" href="#progress-heading">Báo cáo tiến độ <ArrowDown size={15} aria-hidden="true" /></a>}
             </div>
             <section aria-labelledby="kanban-heading" className="space-y-3">
               <div className="section-bar">
                 <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng Kanban</SectionTitle>
-                <p className="helper">Kéo thẻ hoặc chọn Di chuyển để cập nhật trạng thái.</p>
+                <p className="helper">Kéo tờ giấy sang cột khác, hoặc bấm Di chuyển trên tờ giấy.</p>
               </div>
               {progressNotice}
               <div className="kanban-cover">
@@ -1423,7 +1423,7 @@ export default function App() {
                 <SectionTitle id="recovery-comparison-heading" icon={ChartGantt}>So sánh kế hoạch</SectionTitle>
                 {accepted && <button className="text-link" onClick={() => goTo("planning", "schedule-heading")}>Xem lịch đang áp dụng</button>}
               </div>
-              {plans.stale && accepted && <p className="notice warning" role="status">Đã bỏ đề xuất vì dữ liệu thay đổi. Hãy tính lại lịch.</p>}
+              {plans.stale && accepted && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm tính lại lịch nhé.</p>}
               {proposal?.source === "progress" ? renderProposal() : <PlanComparison plans={{ ...plans, proposal: null }} />}
             </section>
           </section>

@@ -46,7 +46,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
         <h3 id="members-heading" className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên</h3>
         <span className="badge tabular-nums">{members.length}</span>
       </div>
-      {members.length === 0 && <p className="text-xs text-zinc-400">Thêm người phụ trách để phân công công việc.</p>}
+      {members.length === 0 && <p className="text-xs text-zinc-400">Thêm tên các bạn trong nhóm, mỗi bạn sẽ có một màu giấy note riêng.</p>}
       <ul className="member-list divide-y divide-zinc-800">
         {members.map((member) => (
           <li key={member.id} className="py-1.5 pr-1">
@@ -197,7 +197,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   return (
     <>
       <p className="sr-only" role="status">{announcement}</p>
-      <p className="helper min-[760px]:hidden">Cuộn ngang để xem các cột còn lại.</p>
+      <p className="helper min-[760px]:hidden">Vuốt ngang để xem cột Đang làm và Xong.</p>
       <div ref={board} className="overflow-x-auto pb-1" role="region" aria-label="Các cột Kanban" tabIndex={0}>
         <div className="kanban-columns">
           {STATUSES.map((status) => {
@@ -350,7 +350,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   onClick={() => setContextMenu({ ...contextMenu, confirmDelete: true })}>
                   <Trash2 size={14} aria-hidden="true" /> Xóa công việc
                 </button>}
-                {!deletable && onRemove && <p className="task-context-note">Chỉ xóa được việc chưa bắt đầu và chưa có báo cáo tiến độ.</p>}
+                {!deletable && onRemove && <p className="task-context-note">Việc đã bắt đầu hoặc đã báo tiến độ thì không xóa được, để lịch sử nhóm không bị mất.</p>}
               </div>
             </> : <div className="task-context-confirm" role="alert">
               <p>Xóa công việc này? {dependents.length > 0 && `Các việc ${dependents.map((item) => item.id).join(", ")} sẽ mất liên kết tiên quyết với ${task.id}.`}</p>
@@ -424,7 +424,7 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
       </div>
       {tasks.length === 0 && (
         <div className="section-pad">
-          <p className="helper">Chưa có công việc. Thêm công việc đầu tiên hoặc chọn một kịch bản mẫu trong Thiết lập.</p>
+          <p className="helper">Chưa có việc nào. Thêm việc đầu tiên, hoặc qua Thiết lập chọn một mẫu có sẵn cho nhanh.</p>
           <button className="button mt-3" onClick={onAdd}><Plus size={14} aria-hidden="true" /> Thêm công việc</button>
         </div>
       )}
@@ -562,7 +562,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
               {suggestionError && <p className="mt-1 text-xs text-rose-300" role="alert">{suggestionError}</p>}
               {durationSuggestion && (
                 <div className="notice mt-2 flex flex-wrap items-center justify-between gap-2" role="status">
-                  <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Hãy xem lại trước khi dùng.</span></p>
+                  <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Đây chỉ là gợi ý, bạn xem lại cho chắc nhé.</span></p>
                   <button type="button" className="button primary shrink-0" onClick={() => { setDuration(String(durationSuggestion.duration_days)); setDurationSuggestion(null); }}>Dùng {durationSuggestion.duration_days} ngày</button>
                 </div>
               )}
