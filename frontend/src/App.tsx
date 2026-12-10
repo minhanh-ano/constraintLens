@@ -1,8 +1,10 @@
+import type { ComponentType } from "react";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { PenWordmark } from "./PenWordmark";
 import { NAV_ICONS } from "./navIcons";
-import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, ChevronsLeft, ChevronsRight, CircleDashed, CircleHelp, Cloud, CloudOff, Copy, FileDown, FileUp, Flame, FlaskConical, FolderKanban, Image, Info, Layers3, LayoutGrid, Link2, List, ListTodo, LoaderCircle, LogOut, PanelLeftClose, PanelLeftOpen, Pencil, Play, Plus, Redo2, Search, Settings2, Share2, Sparkles, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronsLeft, ChevronsRight, CircleHelp, Cloud, CloudOff, Copy, FileDown, FileUp, Flame, FolderKanban, Image, Info, Link2, ListTodo, LoaderCircle, LogOut, Pencil, Play, Plus, Redo2, Search, Share2, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
+import { InkBoard, InkCalendar, InkCompare, InkFlask, InkGantt, InkList, InkPeople, InkSchedule } from "./inkIcons";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { taskAssigneeIds } from "./assignees";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
@@ -184,12 +186,12 @@ const shortDate = (iso: string) => formatDate(iso).slice(0, 5);
 
 function SectionTitle({ id, icon: Icon, children }: {
   id: string;
-  icon: typeof LayoutGrid;
+  icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean | "true" }>;
   children: React.ReactNode;
 }) {
   return (
     <h3 id={id} tabIndex={-1} className="section-title">
-      <Icon size={15} aria-hidden="true" className="section-icon" /> {children}
+      <Icon size={18} aria-hidden="true" className="section-icon" /> {children}
     </h3>
   );
 }
@@ -2046,7 +2048,7 @@ export default function App() {
 
                 <section className="panel section-pad space-y-3" aria-labelledby="calendar-heading">
                   <div>
-                    <h3 id="calendar-heading" tabIndex={-1} className="section-title"><CalendarDays size={15} className="section-icon" aria-hidden="true" /> Thời gian &amp; lịch làm việc</h3>
+                    <h3 id="calendar-heading" tabIndex={-1} className="section-title"><InkCalendar size={18} className="section-icon" /> Thời gian &amp; lịch làm việc</h3>
                     <p className="helper mt-1">
                       {workCalendar.exclude_weekends
                         ? "Đang bật nghỉ Thứ 7, Chủ nhật (máy tự né ngày nghỉ và ngày bận riêng của từng bạn)."
@@ -2096,7 +2098,7 @@ export default function App() {
 
                 <section className="panel section-pad space-y-3" aria-labelledby="setup-team-step-heading">
                   <div>
-                    <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên, kỹ năng &amp; ngày bận</h3>
+                    <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><InkPeople size={18} className="section-icon" /> Thành viên, kỹ năng &amp; ngày bận</h3>
                     <p className="helper mt-1">Bấm icon lịch trên mỗi thành viên để gắn kỹ năng (Frontend, Backend, Design, QA…) và khai báo ngày bận riêng.</p>
                   </div>
                   <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
@@ -2164,13 +2166,13 @@ export default function App() {
             <div className="project-view-toolbar">
               <div className="view-switcher" role="group" aria-label="Chế độ xem kế hoạch">
                 <button type="button" aria-pressed={planningView === "board"} className="view-tab"
-                  onClick={() => setPlanningView("board")}><LayoutGrid size={16} aria-hidden="true" /> Bảng</button>
+                  onClick={() => setPlanningView("board")}><InkBoard size={20} /> Bảng</button>
                 <button type="button" aria-pressed={planningView === "list"} className="view-tab"
-                  onClick={() => setPlanningView("list")}><List size={16} aria-hidden="true" /> Danh sách</button>
+                  onClick={() => setPlanningView("list")}><InkList size={20} /> Danh sách</button>
                 <button type="button" aria-pressed={planningView === "timeline"} className="view-tab"
-                  onClick={() => setPlanningView("timeline")}><ChartGantt size={16} aria-hidden="true" /> Lịch</button>
+                  onClick={() => setPlanningView("timeline")}><InkGantt size={20} /> Lịch</button>
                 <button type="button" aria-pressed={planningView === "whatif"} className="view-tab"
-                  onClick={() => setPlanningView("whatif")}><FlaskConical size={16} aria-hidden="true" /> Mô phỏng Nếu–Thì</button>
+                  onClick={() => setPlanningView("whatif")}><InkFlask size={20} /> Mô phỏng Nếu–Thì</button>
               </div>
               {planningView === "board" && (
                 <label className="board-search">
@@ -2217,7 +2219,7 @@ export default function App() {
               <section aria-labelledby="kanban-heading" className="space-y-3">
                 <div className="section-bar">
                   <div>
-                    <SectionTitle id="kanban-heading" icon={LayoutGrid}>Bảng công việc</SectionTitle>
+                    <SectionTitle id="kanban-heading" icon={InkBoard}>Bảng công việc</SectionTitle>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
@@ -2265,7 +2267,7 @@ export default function App() {
               <section aria-labelledby="tasks-heading" className="space-y-2">
                 <div className="section-bar">
                   <div>
-                    <SectionTitle id="tasks-heading" icon={ListTodo}>Danh sách công việc</SectionTitle>
+                    <SectionTitle id="tasks-heading" icon={InkList}>Danh sách công việc</SectionTitle>
                     <p className="helper mt-1">Xem hết các việc trong một bảng, sửa tên, số ngày, việc phải làm trước và người làm.</p>
                   </div>
                   {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
@@ -2280,7 +2282,7 @@ export default function App() {
               <section aria-labelledby="schedule-heading" className="space-y-3">
                 <div className="section-bar">
                   <div>
-                    <SectionTitle id="schedule-heading" icon={ChartGantt}>Lịch dự án</SectionTitle>
+                    <SectionTitle id="schedule-heading" icon={InkGantt}>Lịch dự án</SectionTitle>
                     <p className="helper mt-1">Mỗi thanh là một việc: bắt đầu ngày nào, kéo dài bao lâu, phải chờ việc nào.</p>
                   </div>
                   {accepted && <span className={`badge ${outdated || acceptedAssessment?.daysLate ? "badge-warning" : "badge-success"}`}>{outdated ? "Cần cập nhật" : "Đã chấp nhận"}</span>}
@@ -2319,7 +2321,7 @@ export default function App() {
             <section className="panel section-pad space-y-3 planning-run-panel" aria-labelledby="solve-heading">
               <div className="section-bar">
                 <div>
-                  <SectionTitle id="solve-heading" icon={ChartGantt}>Lập lịch</SectionTitle>
+                  <SectionTitle id="solve-heading" icon={InkSchedule}>Lập lịch</SectionTitle>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     <p className="helper">Bắt đầu: {calendar.project_start_date ? formatDate(calendar.project_start_date) : "Chưa chọn"} · Hạn: {calendar.target_deadline_date ? formatDate(calendar.target_deadline_date) : "Chưa đặt"}</p>
                     <button type="button" className="text-link" onClick={() => goTo("setup", "calendar-heading")}>Chỉnh ngày</button>
@@ -2396,7 +2398,7 @@ export default function App() {
               onRequest={(solve) => void requestRecovery(solve)} />
             {accepted && (proposal?.source === "progress" || comparisonPair(plans)) && <section aria-labelledby="recovery-comparison-heading" className="space-y-3">
               <div className="section-bar">
-                <SectionTitle id="recovery-comparison-heading" icon={ChartGantt}>Lịch cũ và lịch mới</SectionTitle>
+                <SectionTitle id="recovery-comparison-heading" icon={InkCompare}>Lịch cũ và lịch mới</SectionTitle>
                 {accepted && <button className="text-link" onClick={() => goTo("planning", "schedule-heading")}>Xem lịch đang áp dụng</button>}
               </div>
               {plans.stale && accepted && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm tính lại lịch nhé.</p>}

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CalendarDays, CalendarPlus, ChartGantt, FileSpreadsheet, ImageDown, Printer, UsersRound } from "lucide-react";
+
+import { InkCalendar, InkCalendarAdd, InkGantt, InkImage, InkPeople, InkPrinter, InkSheet } from "./inkIcons";
 import {
   formatAssignees,
   getDayOffInfo,
@@ -184,32 +185,32 @@ export function Schedule({
           <button type="button" role="tab" aria-selected={viewMode === "daily"}
             className={`button ${viewMode === "daily" ? "primary" : ""}`}
             onClick={() => setViewMode("daily")}>
-            <CalendarDays size={15} aria-hidden="true" /> Chi tiết từng ngày
+            <InkCalendar size={17} /> Chi tiết từng ngày
           </button>
           <button type="button" role="tab" aria-selected={viewMode === "member-matrix"}
             className={`button ${viewMode === "member-matrix" ? "primary" : ""}`}
             onClick={() => setViewMode("member-matrix")}>
-            <UsersRound size={15} aria-hidden="true" /> Lịch từng ngày theo thành viên
+            <InkPeople size={17} /> Lịch từng ngày theo thành viên
           </button>
           <button type="button" role="tab" aria-selected={viewMode === "overview"}
             className={`button ${viewMode === "overview" ? "primary" : ""}`}
             onClick={() => setViewMode("overview")}>
-            <ChartGantt size={15} aria-hidden="true" /> Tổng quan
+            <InkGantt size={17} /> Tổng quan
           </button>
         </div>
 
         <div className="schedule-export-bar" role="group" aria-label="Xuất lịch và báo cáo">
           <button type="button" className="button" onClick={handleExportIcs} disabled={visibleScheduled.length === 0}>
-            <CalendarPlus size={15} aria-hidden="true" /> Xuất lịch (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
+            <InkCalendarAdd size={17} /> Xuất lịch (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
           </button>
           <button type="button" className="button" onClick={handleExportCsv} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
-            <FileSpreadsheet size={15} aria-hidden="true" /> Xuất CSV
+            <InkSheet size={17} /> Xuất CSV
           </button>
           <button type="button" className="button" onClick={handleExportPng} disabled={visibleScheduled.length === 0}>
-            <ImageDown size={15} aria-hidden="true" /> Ảnh Gantt (.png)
+            <InkImage size={17} /> Ảnh Gantt (.png)
           </button>
           <button type="button" className="button" onClick={handlePrintPdf} disabled={visibleScheduled.length === 0}>
-            <Printer size={15} aria-hidden="true" /> In / Lưu PDF
+            <InkPrinter size={17} /> In / Lưu PDF
           </button>
         </div>
       </div>
