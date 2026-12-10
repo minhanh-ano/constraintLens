@@ -2,15 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
 import { WORDMARK_STROKES, WORDMARK_VIEWBOX } from "./wordmarkStrokes";
 
-// Chữ "ConstraintLens" viết tay: một cây bút dạ chạy theo đầu nét và viết dần ra chữ.
+// Chữ "ConstraintLens" viết tay: một cây bút máy ngòi vàng chạy theo đầu nét và viết dần ra chữ,
+// nét đậm thanh như ngòi dẹt (mỗi nét vẽ vài lần, lệch nhau theo góc ngòi), cuối cùng gạch một nét ký tên mảnh màu vàng đồng.
 // Chỉ viết một lần mỗi lần tải trang; quay lại màn chào thì chữ đã có sẵn.
 // Bấm chuột hoặc phím bất kỳ để viết xong ngay. Người bật "giảm chuyển động" thấy chữ tĩnh.
 
-const WRITE_MS = 2300;
+const WRITE_MS = 2900;
 const START_DELAY_MS = 250;
 // Lúc nhấc bút sang nét sau, quãng di chuyển "tốn" ít thời gian hơn quãng viết.
 const LIFT_WEIGHT = 0.35;
 const MAX_LIFT = 60;
+
+// Ngòi dẹt nghiêng: vẽ mỗi nét NIB_STEPS lần, dịch dần theo vectơ ngòi để nét dọc đậm, nét ngang thanh.
+const NIB_STEPS = 6;
+const NIB = { x: 3.4, y: -2.9 };
+const NIB_OFFSETS = Array.from({ length: NIB_STEPS }, (_, step) => {
+  const t = step / (NIB_STEPS - 1) - 0.5;
+  return `translate(${(NIB.x * t).toFixed(2)} ${(NIB.y * t).toFixed(2)})`;
+});
 
 let playedThisVisit = false;
 
@@ -31,6 +40,7 @@ export function PenWordmark() {
   const [phase, setPhase] = useState<"writing" | "lifting" | "done">(() =>
     playedThisVisit || prefersReducedMotion() ? "done" : "writing");
   const paths = useRef<(SVGPathElement | null)[]>([]);
+  const groups = useRef<(SVGGElement | null)[]>([]);
   const pen = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -69,7 +79,7 @@ export function PenWordmark() {
         const share = Math.min(1, Math.max(0, budget / segment.weight));
         budget -= segment.weight;
         if (segment.kind === "draw") {
-          strokes[segment.index].style.strokeDashoffset = String(1 - share);
+          groups.current[segment.index]?.style.setProperty("stroke-dashoffset", String(1 - share));
           if (share > 0 && share < 1) {
             const point = strokes[segment.index].getPointAtLength(share * segment.length);
             placePen(point.x, point.y, false);
@@ -126,20 +136,40 @@ export function PenWordmark() {
       <span className="pen-wordmark-paper">
         <svg viewBox={`0 0 ${width} ${height}`} className="pen-wordmark-ink" aria-hidden="true" focusable="false">
           {WORDMARK_STROKES.map((d, index) => (
-            <path key={index} ref={(node) => { paths.current[index] = node; }} d={d} pathLength={1}
-              style={phase === "writing" ? { strokeDasharray: "1 2", strokeDashoffset: 1 } : undefined} />
+            <g key={index} ref={(node) => { groups.current[index] = node; }}
+              className={index === WORDMARK_STROKES.length - 1 ? "is-flourish" : undefined}
+              style={phase === "writing" ? { strokeDasharray: "1 2", strokeDashoffset: 1 } : undefined}>
+              {/* Bản giữa dùng để đo nét và dẫn đường cho ngòi bút */}
+              <path ref={(node) => { paths.current[index] = node; }} d={d} pathLength={1} />
+              {index < WORDMARK_STROKES.length - 1 && NIB_OFFSETS.map((offset) => <path key={offset} d={d} pathLength={1} transform={offset} />)}
+            </g>
           ))}
         </svg>
         {phase !== "done" && <span ref={pen} className="pen-wordmark-pen" aria-hidden="true">
-          <svg viewBox="0 0 120 24" width="120" height="24" focusable="false">
-            {/* Bút dạ nằm nghiêng, đầu ngòi ở gốc toạ độ (0, 12) */}
-            <path d="M1 12 L9 9.6 L9 14.4 Z" fill="#2b2a33" />
-            <path d="M9 8.2 L19 6.5 L19 17.5 L9 15.8 Z" fill="#cfc6b3" />
-            <rect x="19" y="5" width="74" height="14" rx="3" fill="#2b2a33" />
-            <rect x="22" y="7" width="68" height="2.4" rx="1.2" fill="#fff" fillOpacity="0.16" />
-            <rect x="66" y="5" width="27" height="14" rx="3" fill="#d6452f" />
-            <rect x="74" y="2.2" width="40" height="4" rx="2" fill="#b83a27" />
-            <rect x="93" y="5.6" width="24" height="12.8" rx="6.4" fill="#d6452f" />
+          <svg viewBox="0 0 132 24" width="132" height="24" focusable="false">
+            <defs>
+              <linearGradient id="pen-gold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#f3dc9b" />
+                <stop offset="0.55" stopColor="#c9a24f" />
+                <stop offset="1" stopColor="#8f6a22" />
+              </linearGradient>
+              <linearGradient id="pen-lacquer" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#4a4656" />
+                <stop offset="0.3" stopColor="#24222b" />
+                <stop offset="1" stopColor="#141318" />
+              </linearGradient>
+            </defs>
+            {/* Bút máy nằm nghiêng, đầu ngòi ở (1, 12): ngòi vàng, thân sơn mài đen, khoen vàng */}
+            <path d="M1 12 C7 10.6 13 7.4 22 6.6 L22 17.4 C13 16.6 7 13.4 1 12 Z" fill="url(#pen-gold)" />
+            <path d="M3 12 L15 12" stroke="#5c4413" strokeWidth="0.7" strokeLinecap="round" />
+            <circle cx="15.6" cy="12" r="1.1" fill="#5c4413" />
+            <path d="M22 6.2 L33 5.2 L33 18.8 L22 17.8 Z" fill="url(#pen-lacquer)" />
+            <rect x="33" y="4.6" width="3" height="14.8" rx="0.8" fill="url(#pen-gold)" />
+            <rect x="36" y="4.6" width="78" height="14.8" rx="2" fill="url(#pen-lacquer)" />
+            <rect x="38" y="6.4" width="74" height="1.6" rx="0.8" fill="#fff" fillOpacity="0.22" />
+            <rect x="106" y="4.6" width="2.6" height="14.8" fill="url(#pen-gold)" />
+            <path d="M114 4.6 H122 A7.4 7.4 0 0 1 122 19.4 H114 Z" fill="url(#pen-lacquer)" />
+            <circle cx="126" cy="12" r="1.6" fill="url(#pen-gold)" />
           </svg>
         </span>}
       </span>

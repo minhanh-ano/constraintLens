@@ -1517,28 +1517,29 @@
     .app-shell .app-rail .workspace-link-icon { width: 22px; height: 22px; }
   }
 }
-/* Logo chữ viết tay trên màn chào: cây bút dạ viết ra chữ "ConstraintLens" khi vừa vào trang. */
+/* Logo chữ viết tay trên màn chào: cây bút máy viết ra chữ "ConstraintLens" khi vừa vào trang. */
 @layer components {
   .pen-wordmark { display: flex; align-items: center; gap: 0.9rem; margin: 0 0 1.75rem; }
   .pen-wordmark-logo { flex: none; display: grid; transform: rotate(-4deg); }
-  .pen-wordmark-paper { position: relative; display: block; width: min(25rem, 100%); }
+  .pen-wordmark-paper { position: relative; display: block; width: min(27rem, 100%); }
   .pen-wordmark-ink { display: block; width: 100%; height: auto; overflow: visible; }
-  .pen-wordmark-ink path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .pen-wordmark-ink path { fill: none; stroke: #23212b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .pen-wordmark-ink .is-flourish path { stroke: #a8812f; stroke-width: 1.6; }
   .pen-wordmark-pen { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
   .pen-wordmark-pen svg {
-    position: absolute; left: -1px; top: -12px; width: 5.5rem; height: auto; overflow: visible;
-    transform-origin: 1px 12px; transform: rotate(-38deg);
+    position: absolute; left: 0; top: 0; width: 7rem; height: auto; overflow: visible;
+    transform-origin: 0.75% 50%; transform: translateY(-50%) rotate(-38deg);
     filter: drop-shadow(5px 9px 4px rgb(60 40 10 / 0.28));
     transition: transform 120ms ease-out, filter 120ms ease-out;
   }
-  .pen-wordmark-pen[data-lifted="true"] svg { transform: translate(2px, -6px) rotate(-38deg); filter: drop-shadow(9px 15px 6px rgb(60 40 10 / 0.2)); }
+  .pen-wordmark-pen[data-lifted="true"] svg { transform: translate(2px, calc(-50% - 6px)) rotate(-38deg); filter: drop-shadow(9px 15px 6px rgb(60 40 10 / 0.2)); }
   .pen-wordmark[data-phase="lifting"] .pen-wordmark-pen svg {
-    transform: translate(2.5rem, -2.5rem) rotate(-30deg); opacity: 0;
+    transform: translate(2.5rem, calc(-50% - 2.5rem)) rotate(-30deg); opacity: 0;
     transition: transform 600ms cubic-bezier(0.3, 0, 0.2, 1), opacity 450ms ease-in 150ms;
   }
   @media (max-width: 640px) {
-    .pen-wordmark { gap: 0.6rem; margin-bottom: 1.25rem; }
+    .pen-wordmark { gap: 0.6rem; margin-bottom: 1.25rem; overflow-x: clip; overflow-y: visible; padding-top: 3.5rem; margin-top: -3.5rem; }
     .pen-wordmark-logo svg { width: 42px; height: 42px; }
-    .pen-wordmark-pen svg { width: 4.25rem; }
+    .pen-wordmark-pen svg { width: 5.25rem; }
   }
 }
