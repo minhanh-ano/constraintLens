@@ -457,6 +457,7 @@
   .table-head { background: var(--inset); color: var(--muted); }
   .table-head th { font-weight: 600; }
   .data-table { font-size: 0.8125rem; line-height: 1.4; }
+  .data-table select.control { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 1.75rem; }
   .data-table tbody tr:hover, .data-table tbody tr:focus-within { background: #f1f2f4; }
   .member-list { max-height: 17rem; overflow-y: auto; }
   .member-list:empty { display: none; }

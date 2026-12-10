@@ -70,6 +70,10 @@ export function usePlanningAssistant(
   function clarify() {
     const description = prompt.trim();
     if (!description || request.current) return;
+    if (description.length < 10) {
+      setError("Mô tả hơi ngắn. Hãy viết ít nhất 10 ký tự (1–3 câu về mục tiêu và kết quả dự án).");
+      return;
+    }
     if (session?.prompt === description) {
       setError("");
       setStep("clarify");

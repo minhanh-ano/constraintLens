@@ -554,7 +554,13 @@ export default function App() {
     setDateInputs(saved.dateInputs);
     setAsOfInput(saved.asOfInput);
     setEntries(new Map(saved.entries));
-    setFileMessage({ tone: "success", text: `Đã mở dự án "${saved.ir.project_name}".` });
+    const taskIds = new Set(saved.ir.tasks.map((task) => task.id));
+    const orphanDeps = saved.ir.tasks.flatMap((task) =>
+      task.dependencies.filter((depId) => !taskIds.has(depId)).map((depId) => `${task.id} → ${depId}`),
+    );
+    setFileMessage(orphanDeps.length > 0
+      ? { tone: "error", text: `Đã mở dự án "${saved.ir.project_name}", nhưng phát hiện phụ thuộc không tồn tại (${orphanDeps.join(", ")}). Hãy kiểm tra lại trước khi lập lịch.` }
+      : { tone: "success", text: `Đã mở dự án "${saved.ir.project_name}".` });
     goTo(saved.workspace);
   }
 
@@ -861,6 +867,12 @@ export default function App() {
           return dep && (dep.status ?? "To Do") !== "Done";
         });
         if (hasUnfinishedDep) return current;
+      }
+      if ((target.status ?? "To Do") === "Done" && patch.status && patch.status !== "Done") {
+        const hasActiveDependent = current.tasks.some((item) =>
+          item.id !== target.id && item.dependencies.includes(target.id) && (item.status ?? "To Do") !== "To Do",
+        );
+        if (hasActiveDependent) return current;
       }
       return {
         ...current,
