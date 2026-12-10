@@ -13,3 +13,5 @@ Mỗi thư mục `dot-N/` chứa ảnh chụp cùng một kịch bản trước 
 | Đợt | Kết quả đo được |
 | --- | --- |
 | 1 | axe-core WCAG 2.1 AA: 1 lỗi → 0 lỗi trên 4 màn hình. Tải lại trang giữ nguyên dự án (trước đây mất hết). Thanh dự án cao khoảng 140 px → 68 px. |
+
+| logo | Logo tờ note ghim đỏ thay icon "layers" cũ: `logo/truoc-*` và `logo/sau-*` (máy tính, điện thoại, thanh bên thu gọn), `logo-cac-co.png` (16 → 128 px). |
