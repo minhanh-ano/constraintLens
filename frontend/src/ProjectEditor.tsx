@@ -35,10 +35,16 @@ interface MembersProps {
 
 export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersProps) {
   const [newName, setNewName] = useState("");
+  const [memberError, setMemberError] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const assigned = tasks.filter((task) => task.assignee_id === removing);
   const addInput = useRef<HTMLInputElement>(null);
+
+  const hasDuplicateName = (candidate: string, ignoreId?: string) => {
+    const normalized = candidate.trim().toLocaleLowerCase("vi");
+    return members.some((member) => member.id !== ignoreId && member.name.trim().toLocaleLowerCase("vi") === normalized);
+  };
 
   return (
     <section aria-labelledby="members-heading" className="space-y-2.5">
@@ -53,14 +59,20 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
             {editing?.id === member.id ? (
               <form className="flex gap-1.5" onSubmit={(event) => {
                 event.preventDefault();
-                if (!editing.name.trim()) return;
-                onRename(member.id, editing.name.trim());
+                const trimmed = editing.name.trim();
+                if (!trimmed) return;
+                if (hasDuplicateName(trimmed, member.id)) {
+                  setMemberError(`Tên "${trimmed}" đã có trong nhóm. Hãy đặt tên khác để dễ phân biệt.`);
+                  return;
+                }
+                setMemberError("");
+                onRename(member.id, trimmed);
                 setEditing(null);
               }}>
-                <input autoFocus required aria-label="Tên hiển thị" className="control min-w-0 flex-1"
-                  value={editing.name} onChange={(event) => setEditing({ id: member.id, name: event.target.value })} />
+                <input autoFocus required maxLength={80} aria-label="Tên hiển thị" className="control min-w-0 flex-1"
+                  value={editing.name} onChange={(event) => { setMemberError(""); setEditing({ id: member.id, name: event.target.value }); }} />
                 <button className="button" disabled={!editing.name.trim()}>Lưu</button>
-                <button type="button" className="button" onClick={() => setEditing(null)}>Hủy</button>
+                <button type="button" className="button" onClick={() => { setMemberError(""); setEditing(null); }}>Hủy</button>
               </form>
             ) : (
               <div className="flex items-center gap-2">
@@ -92,14 +104,21 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
       </ul>
       <form className="flex gap-2" onSubmit={(event) => {
         event.preventDefault();
-        if (!newName.trim()) return;
-        onAdd(newName.trim());
+        const trimmed = newName.trim();
+        if (!trimmed) return;
+        if (hasDuplicateName(trimmed)) {
+          setMemberError(`Tên "${trimmed}" đã có trong nhóm. Hãy đặt tên khác để dễ phân biệt.`);
+          return;
+        }
+        setMemberError("");
+        onAdd(trimmed);
         setNewName("");
       }}>
-        <input ref={addInput} aria-label="Tên thành viên mới" placeholder="Tên thành viên" value={newName}
-          onChange={(event) => setNewName(event.target.value)} className="control min-w-0 flex-1" />
+        <input ref={addInput} maxLength={80} aria-label="Tên thành viên mới" placeholder="Tên thành viên" value={newName}
+          onChange={(event) => { setMemberError(""); setNewName(event.target.value); }} className="control min-w-0 flex-1" />
         <button className="button" disabled={!newName.trim()}><Plus size={14} aria-hidden="true" /> Thêm</button>
       </form>
+      {memberError && <p className="date-error" role="alert">{memberError}</p>}
     </section>
   );
 }
@@ -156,6 +175,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   const restoreFocus = useRef<number | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ index: number; x: number; y: number; anchor: HTMLElement; confirmDelete: boolean } | null>(null);
+  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -262,12 +282,41 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                         <div className="flex items-start gap-1.5">
                           {!locked && <GripVertical size={15} className="kanban-grip" aria-hidden="true" />}
                           {locked ? <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug">{task.name}</span>
-                            : <button className="min-w-0 flex-1 break-words rounded text-left text-sm font-semibold leading-snug hover:text-[var(--accent)]"
+                            : <button type="button" className="min-w-0 flex-1 break-words rounded text-left text-sm font-semibold leading-snug hover:text-[var(--accent)]"
                               onClick={() => onEdit(index)} aria-label={`Sửa công việc ${task.id} trên Kanban: ${task.name}`}>{task.name}</button>}
+                          {!locked && onRemove && (!canRemove || canRemove(index)) && (
+                            <button type="button" className="kanban-card-delete"
+                              aria-label={`Xóa công việc ${task.id}: ${task.name}`} title="Xóa công việc"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setConfirmDeleteIndex((current) => current === index ? null : index);
+                              }}>
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          )}
                           <span className="sr-only">{task.id}</span>
                         </div>
                         <p className="kanban-card-meta">{task.duration} ngày{task.dependencies.length > 0 &&
                           `, sau ${task.dependencies.map((id) => tasks.find((item) => item.id === id)?.name ?? id).join(" và ")}`}</p>
+                        {confirmDeleteIndex === index && onRemove && (() => {
+                          const dependents = tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id));
+                          return (
+                            <div className="kanban-delete-confirm" role="alert">
+                              <p>
+                                Xóa <strong>{task.name || task.id}</strong>?
+                                {dependents.length > 0 && ` Sẽ tự gỡ phụ thuộc khỏi ${dependents.map((item) => item.name || item.id).join(", ")}.`}
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                <button type="button" className="button text-rose-300" onClick={() => {
+                                  setConfirmDeleteIndex(null);
+                                  onRemove(index);
+                                  setAnnouncement(`Đã xóa công việc ${task.id}.`);
+                                }}>Xác nhận xóa</button>
+                                <button type="button" className="button" onClick={() => setConfirmDeleteIndex(null)}>Hủy</button>
+                              </div>
+                            </div>
+                          );
+                        })()}
                         <div className="kanban-card-footer" data-status-index={index}>
                           {onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
@@ -373,10 +422,13 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   );
 }
 
-export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd }: TaskListProps & {
+export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd, onRemove, canRemove }: TaskListProps & {
   onAssign: (index: number, assignee: string | null) => void;
   onAdd: () => void;
+  onRemove?: (index: number) => void;
+  canRemove?: (index: number) => boolean;
 }) {
+  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
   return (
     <div className="panel overflow-hidden">
       <div className="relative overflow-x-auto" role="region" aria-label="Bảng công việc" tabIndex={0}>
@@ -392,16 +444,46 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
-            {tasks.map((task, index) => (
+            {tasks.map((task, index) => {
+              const locked = lockedTasks.has(task.id);
+              const removable = !locked && !!onRemove && (!canRemove || canRemove(index));
+              const dependents = confirmDeleteIndex === index
+                ? tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id))
+                : [];
+              return (
               <tr key={`${task.id}-${index}`} className="hover:bg-white/[0.025]">
                 <td className="px-3 py-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="max-w-20 truncate font-mono text-[10px] text-zinc-400" title={task.id}>{task.id}</span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
                     <span className="min-w-0 break-words font-medium">{task.name}</span>
                   </div>
-                  {lockedTasks.has(task.id) ? <span className="helper">Đã xác nhận</span> : (
-                    <button type="button" className="text-link mt-1" onClick={() => onEdit(index)}
-                      aria-label={`Chỉnh sửa ${task.id}: ${task.name}`}>Chỉnh sửa</button>
+                  {locked ? <span className="helper">Đã xác nhận</span> : (
+                    <div className="mt-1 flex flex-wrap items-center gap-3">
+                      <button type="button" className="text-link" onClick={() => onEdit(index)}
+                        aria-label={`Chỉnh sửa ${task.id}: ${task.name}`}>Chỉnh sửa</button>
+                      {removable && (
+                        <button type="button" className="text-link text-rose-300"
+                          aria-label={`Xóa công việc ${task.id}: ${task.name}`}
+                          onClick={() => setConfirmDeleteIndex((current) => current === index ? null : index)}>
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {confirmDeleteIndex === index && removable && onRemove && (
+                    <div className="notice mt-2" role="alert">
+                      <p>
+                        Xóa <strong>{task.name || task.id}</strong>?
+                        {dependents.length > 0 && ` Sẽ tự gỡ phụ thuộc khỏi ${dependents.map((item) => item.name || item.id).join(", ")}.`}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        <button type="button" className="button text-rose-300" onClick={() => {
+                          setConfirmDeleteIndex(null);
+                          onRemove(index);
+                        }}>Xác nhận xóa</button>
+                        <button type="button" className="button" onClick={() => setConfirmDeleteIndex(null)}>Hủy</button>
+                      </div>
+                    </div>
                   )}
                 </td>
                 <td className="max-w-28 break-words px-3 py-2 text-zinc-400">{taskCategory(task)}</td>
@@ -422,7 +504,8 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
                   <span className={`badge ${task.status === "Done" ? "badge-success" : task.status === "Doing" ? "badge-accent" : ""}`}>{task.status ?? "To Do"}</span>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -454,7 +537,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   const [duration, setDuration] = useState(task.duration === null ? "" : String(task.duration));
   const [durationReviewed, setDurationReviewed] = useState(false);
   const [dependenciesReviewed, setDependenciesReviewed] = useState(false);
-  const [error, setError] = useState<{ field: "name" | "id" | "category" | "duration"; message: string } | null>(null);
+  const [error, setError] = useState<{ field: "name" | "id" | "category" | "duration" | "dependencies"; message: string } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [durationSuggestion, setDurationSuggestion] = useState<TaskDurationSuggestion | null>(null);
   const [suggestionLoading, setSuggestionLoading] = useState(false);
@@ -516,6 +599,10 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
       invalid("id", `Mã ${id} đã được sử dụng. Hãy chọn mã khác.`);
       return;
     }
+    if (id.length > 40 || /\s/.test(id)) {
+      invalid("id", "Mã công việc tối đa 40 ký tự và không chứa khoảng trắng.");
+      return;
+    }
     if (draftReview && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(id)) {
       invalid("id", "Mã công việc dùng tối đa 40 ký tự gồm chữ cái, số, gạch dưới hoặc gạch ngang và bắt đầu bằng chữ hoặc số.");
       return;
@@ -523,6 +610,25 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
     if (days !== null && (!Number.isSafeInteger(days) || days < 1)) {
       invalid("duration", "Thời lượng phải là số nguyên dương tính theo ngày.");
       return;
+    }
+    if (days !== null && days > 3650) {
+      invalid("duration", "Thời lượng tối đa 3.650 ngày (10 năm).");
+      return;
+    }
+    if (fields.dependencies.length > 0) {
+      const depsById = new Map(tasks.filter((item) => item !== task).map((item) => [item.id, item.dependencies]));
+      const stack = [...fields.dependencies];
+      const visited = new Set<string>();
+      while (stack.length) {
+        const dep = stack.pop()!;
+        if (dep === task.id || dep === id) {
+          setError({ field: "dependencies", message: "Phụ thuộc này tạo vòng lặp giữa các công việc. Hãy bỏ bớt một công việc tiên quyết." });
+          return;
+        }
+        if (visited.has(dep)) continue;
+        visited.add(dep);
+        for (const nextDep of depsById.get(dep) ?? []) stack.push(nextDep);
+      }
     }
     const idError = onSave({ ...fields, id, name, category, duration: days }, { duration: durationReviewed, dependencies: dependenciesReviewed });
     if (idError) return invalid("id", idError);
