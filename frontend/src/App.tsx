@@ -17,7 +17,7 @@ import { DraftEditor } from "./DraftEditor";
 import { PlanComparison } from "./PlanComparison";
 import { PlanningInput, usePlanningAssistant } from "./PlanningAssistant";
 import { planningApplyBlock } from "./planning";
-import { assessDeadline, canAcceptProposal, hasSolution, initialPlans, planReducer } from "./plans";
+import { assessDeadline, canAcceptProposal, comparisonPair, hasSolution, initialPlans, planReducer } from "./plans";
 import { ProgressEditor } from "./ProgressEditor";
 import { collectTaskProgress, hasProgressReportEdits, matchesReportedStatuses, parseRemainingDuration, progressFromPlan } from "./progressReport";
 import { hasUnscheduledStatusChanges, todoTasksDueForReview } from "./progressReview";
@@ -2380,16 +2380,8 @@ export default function App() {
           </section>
 
           <section id="workspace-recovery" aria-labelledby="recovery-heading" hidden={workspace !== "recovery"} className="workspace-view">
-            <div className="page-heading">
-              <div>
-                <h2 id="recovery-heading" tabIndex={-1}>Nhóm đang làm tới đâu rồi?</h2>
-                <p>Ghi lại việc nào xong, việc nào còn mấy ngày. Nếu chậm, máy xếp lại lịch cho phần còn lại.</p>
-              </div>
-              {accepted && <a className="button" href="#progress-heading">Báo cáo tiến độ <ArrowDown size={15} aria-hidden="true" /></a>}
-            </div>
-            {progressNotice}
-            <ProgressEditor key={instance} calendar={calendar} tasks={ir.tasks} asOf={asOf} asOfInput={asOfInput} entries={entries} completed={completed}
-              acceptedPlan={accepted} minimumAsOf={minimumAsOf} canRequest={!phase && !localErrors.length && validReportingDate}
+            <ProgressEditor key={instance} calendar={calendar} tasks={ir.tasks} members={members} asOf={asOf} asOfInput={asOfInput} entries={entries} completed={completed}
+              acceptedPlan={accepted} proposalPlan={proposal?.source === "progress" ? proposal.plan : null} minimumAsOf={minimumAsOf} canRequest={!phase && !localErrors.length && validReportingDate}
               projectNeedsCorrections={localErrors.length > 0} onOpenPlanning={() => goTo("planning", "solve-heading")}
               phase={progressPhase} pendingMessage={progressPhase ? REQUEST_STATUS[progressPhase] : ""}
               feedback={progressFeedback} hasProposal={proposal?.source === "progress"}
@@ -2398,15 +2390,20 @@ export default function App() {
               onConfirmTodo={invalidateProposal}
               onDateChange={changeProgressDate}
               onEntryChange={changeProgressEntry}
+              onStatusChange={(id, status) => {
+                const index = ir.tasks.findIndex((task) => task.id === id);
+                if (index >= 0) updateTask(index, { status }, false);
+              }}
+              onOpenSetup={() => goTo("setup", "source-heading")}
               onRequest={(solve) => void requestRecovery(solve)} />
-            <section aria-labelledby="recovery-comparison-heading" className="space-y-3">
+            {accepted && (proposal?.source === "progress" || comparisonPair(plans)) && <section aria-labelledby="recovery-comparison-heading" className="space-y-3">
               <div className="section-bar">
-                <SectionTitle id="recovery-comparison-heading" icon={InkCompare}>So sánh kế hoạch</SectionTitle>
+                <SectionTitle id="recovery-comparison-heading" icon={InkCompare}>Lịch cũ và lịch mới</SectionTitle>
                 {accepted && <button className="text-link" onClick={() => goTo("planning", "schedule-heading")}>Xem lịch đang áp dụng</button>}
               </div>
               {plans.stale && accepted && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm tính lại lịch nhé.</p>}
               {proposal?.source === "progress" ? renderProposal() : <PlanComparison plans={{ ...plans, proposal: null }} />}
-            </section>
+            </section>}
           </section>
         </div>
       </main>
