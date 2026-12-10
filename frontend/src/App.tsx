@@ -347,7 +347,19 @@ export default function App() {
     accepted.calendar.project_start_date !== calendar.project_start_date);
   const healthPlan = accepted && !outdated ? accepted
     : proposal?.source === "planning" && proposal.revision === plans.revision ? proposal.plan : null;
-  const health = teamHealth(ir.tasks, members, calendar.project_start_date || null, calendar.target_deadline_date ?? null,
+  const remainingDurations = new Map<string, number>();
+  for (const task of ir.tasks) {
+    if ((task.status ?? "To Do") !== "Doing") continue;
+    const entry = planningProgress?.task_progress?.[task.id];
+    if (entry && "remaining_duration" in entry && entry.remaining_duration >= 1) remainingDurations.set(task.id, entry.remaining_duration);
+  }
+  const healthTasks = remainingDurations.size > 0
+    ? ir.tasks.map((task) => {
+      const remaining = remainingDurations.get(task.id);
+      return remaining !== undefined ? { ...task, duration: remaining } : task;
+    })
+    : ir.tasks;
+  const health = teamHealth(healthTasks, members, calendar.project_start_date || null, calendar.target_deadline_date ?? null,
     healthPlan ? { finalDate: assessDeadline(healthPlan, "9999-12-31")?.finalDate ?? null, scheduled: healthPlan.scheduledTasks } : null);
   const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
   const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
@@ -537,6 +549,7 @@ export default function App() {
     dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
     setFeedback(null);
     setProgressFeedback(null);
+    setFileMessage(null);
     setEditing(null);
     setDateInputs(saved.dateInputs);
     setAsOfInput(saved.asOfInput);
@@ -613,6 +626,7 @@ export default function App() {
     dispatchPlan({ type: "reset" });
     setFeedback(null);
     setProgressFeedback(null);
+    setFileMessage(null);
     setEditing(null);
     setDateInputs(EMPTY_DATES);
     setAsOfInput("");
@@ -838,10 +852,21 @@ export default function App() {
     if (patch.status && patch.status !== (task.status ?? "To Do")) {
       setEntries((current) => { const next = new Map(current); next.delete(task.id); return next; });
     }
-    changeProject((current) => ({
-      ...current,
-      tasks: current.tasks.map((task, taskIndex) => taskIndex === index ? { ...task, ...patch } : task),
-    }), affectsSchedule);
+    changeProject((current) => {
+      const target = current.tasks[index];
+      if (!target) return current;
+      if (patch.status && patch.status !== "To Do") {
+        const hasUnfinishedDep = target.dependencies.some((depId) => {
+          const dep = current.tasks.find((item) => item.id === depId);
+          return dep && (dep.status ?? "To Do") !== "Done";
+        });
+        if (hasUnfinishedDep) return current;
+      }
+      return {
+        ...current,
+        tasks: current.tasks.map((item, taskIndex) => taskIndex === index ? { ...item, ...patch } : item),
+      };
+    }, affectsSchedule);
   }
 
   function protectTaskIdentity(task: Task) {
@@ -1038,7 +1063,7 @@ export default function App() {
       if (!(event.target instanceof Element && event.target.closest("[data-recovery-assistant]"))) editVersion.current += 1;
     }}>
       <a className="skip-link" href="#project-heading">Đến nội dung dự án</a>
-      <AssistantChat ask={askAssistant} onAction={(target) => {
+      <AssistantChat key={instance} ask={askAssistant} onAction={(target) => {
         if (target === "schedule") goTo("planning", "solve-heading");
         else if (target === "board") goToBoard();
         else if (target === "progress") goTo("recovery");
@@ -1185,7 +1210,20 @@ export default function App() {
                 </button>
                 {ir.tasks.length > 0 && <div className="setup-manual-summary">
                   <strong>Đã thêm {ir.tasks.length} công việc</strong>
-                  <ul>{ir.tasks.map((task) => <li key={task.id}>{task.name || task.id}</li>)}</ul>
+                  <ul className="setup-manual-list">
+                    {ir.tasks.map((task, index) => (
+                      <li key={task.id}>
+                        <span className="min-w-0 flex-1 break-words">
+                          <span className="mr-1.5 font-mono text-xs text-zinc-400">{task.id}</span>
+                          {task.name || task.id} <small className="text-zinc-400">({task.duration} ngày)</small>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <button type="button" className="text-link" onClick={() => openTaskEditor(index)}>Sửa</button>
+                          <button type="button" className="text-link text-rose-300" onClick={() => removeTask(index)}>Xóa</button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                   <button type="button" className="button primary" onClick={advanceToMembers}>
                     Xong phần công việc · tiếp theo: thành viên <ArrowRight size={15} aria-hidden="true" />
                   </button>
@@ -1385,7 +1423,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="kanban-cover">
-                  <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
+                  <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} remainingDurations={remainingDurations} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
                     searchQuery={taskSearch} onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
                     onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
                     onAdd={(status) => openTaskEditor("new", status)}

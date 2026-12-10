@@ -256,9 +256,13 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
     else:  # project_status
         done = sum(t.status == "Done" for t in ir.tasks)
         unassigned = [t.name for t in ir.tasks if t.assignee_id is None]
+        asking_unassigned = _has(text, "chua ai nhan", "trong nguoi", "chua phan cong", "chua giao")
         parts = [f"Nhóm có {len(ir.tasks)} việc, đã xong {done}."]
         if unassigned:
             parts.append(f"Còn {len(unassigned)} việc chưa ai nhận: {', '.join(unassigned)}.")
+            actions.append(AssistantAction(label="Xem bảng việc", target="board"))
+        elif asking_unassigned:
+            parts.append("Tất cả công việc đều đã có người phụ trách." if ir.tasks else "Dự án chưa có công việc nào.")
         if project.final_work_date:
             parts.append(f"Theo lịch hiện tại, ngày làm cuối là {_fmt(project.final_work_date)}.")
             if project.target_deadline_date:

@@ -158,8 +158,9 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned, remainingDurations }: TaskListProps & {
   pinned?: ReadonlySet<string>;
+  remainingDurations?: ReadonlyMap<string, number>;
   onMove: (index: number, status: KanbanStatus) => void;
   onAssign?: (index: number, memberId: string | null) => void;
   searchQuery?: string;
@@ -171,6 +172,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   const [justDone, setJustDone] = useState<string | null>(null);
   const [over, setOver] = useState<KanbanStatus | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [moveNotice, setMoveNotice] = useState("");
   const board = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<number | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -207,9 +209,25 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
     }
   }, [tasks]);
 
-  function move(index: number, status: KanbanStatus) {
+  function unfinishedPrerequisites(task: Task) {
+    return task.dependencies
+      .map((id) => tasks.find((item) => item.id === id))
+      .filter((item): item is Task => !!item && (item.status ?? "To Do") !== "Done");
+  }
+
+  function move(index: number, status: KanbanStatus, enforceFromSnapshot = false) {
     const task = tasks[index];
     if (lockedTasks.has(task.id) || (task.status ?? "To Do") === status) return;
+    if (enforceFromSnapshot && status !== "To Do") {
+      const blocking = unfinishedPrerequisites(task);
+      if (blocking.length > 0) {
+        const message = `Chưa thể chuyển "${task.name || task.id}" sang ${STATUS_LABELS[status]} vì cần làm xong ${blocking.map((item) => item.name || item.id).join(", ")} trước.`;
+        setMoveNotice(message);
+        setAnnouncement(message);
+        return;
+      }
+    }
+    setMoveNotice("");
     onMove(index, status);
     setJustDone(status === "Done" ? task.id : null);
     setAnnouncement(`${task.id} đã chuyển sang ${STATUS_LABELS[status]}.`);
@@ -220,6 +238,12 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   return (
     <>
       <p className="sr-only" role="status">{announcement}</p>
+      {moveNotice && (
+        <div className="notice warning mb-2 flex items-center justify-between gap-2" role="alert">
+          <span>{moveNotice}</span>
+          <button type="button" className="text-link shrink-0" onClick={() => setMoveNotice("")}>Đóng</button>
+        </div>
+      )}
       <p className="helper min-[760px]:hidden">Kéo xuống để xem cột Đang làm và Xong.</p>
       <div ref={board} className="overflow-x-auto pb-1" role="region" aria-label="Các cột Kanban" tabIndex={0}>
         <div className="kanban-columns">
@@ -245,7 +269,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 }}
                 onDrop={(event) => {
                   event.preventDefault();
-                  if (dragging !== null) move(dragging, status);
+                  if (dragging !== null) move(dragging, status, true);
                   setDragging(null);
                   setOver(null);
                 }}>
@@ -262,6 +286,12 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const locked = lockedTasks.has(task.id);
                     const memberIndex = member ? members.indexOf(member) : -1;
                     const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
+                    const blockingPrerequisites = unfinishedPrerequisites(task);
+                    const waitingOnPrerequisite = blockingPrerequisites.length > 0;
+                    const remainingDays = (task.status ?? "To Do") === "Doing" ? remainingDurations?.get(task.id) : undefined;
+                    const durationText = remainingDays !== undefined && remainingDays !== task.duration
+                      ? `Còn ${remainingDays} ngày (gốc ${task.duration} ngày)`
+                      : `${task.duration} ngày`;
                     return (
                       <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""}`}
                         draggable={!locked} title={locked ? undefined : "Kéo tờ giấy sang cột khác"}
@@ -296,7 +326,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                           )}
                           <span className="sr-only">{task.id}</span>
                         </div>
-                        <p className="kanban-card-meta">{task.duration} ngày{task.dependencies.length > 0 &&
+                        <p className="kanban-card-meta">{durationText}{task.dependencies.length > 0 &&
                           `, sau ${task.dependencies.map((id) => tasks.find((item) => item.id === id)?.name ?? id).join(" và ")}`}</p>
                         {confirmDeleteIndex === index && onRemove && (() => {
                           const dependents = tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id));
@@ -334,20 +364,27 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             </span>
                           )}
                           {task.status === "Done" ? <span className="kanban-status-tag is-done">✓ Xong</span>
-                            : !locked && status !== "Doing" && task.dependencies.some((id) => tasks.find((item) => item.id === id)?.status !== "Done")
-                              ? <span className="kanban-waiting" title="Việc làm trước chưa xong">Chờ việc trước</span>
+                            : !locked && status !== "Doing" && waitingOnPrerequisite
+                              ? <span className="kanban-waiting" title={`Cần làm xong ${blockingPrerequisites.map((item) => item.name || item.id).join(", ")} trước`}>Chờ việc trước</span>
                             : !locked && <button type="button" className={`kanban-quick-move ${status === "Doing" ? "is-finish" : ""}`}
                               aria-label={`${status === "Doing" ? "Đánh dấu xong" : "Bắt đầu làm"} ${task.id}: ${task.name}`}
-                              onClick={() => move(index, status === "Doing" ? "Done" : "Doing")}>
+                              onClick={() => move(index, status === "Doing" ? "Done" : "Doing", true)}>
                               {status === "Doing" ? "Xong rồi ✓" : "Bắt đầu làm"}
                             </button>}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
-                            <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`} value="" onChange={(event) => {
-                              restoreFocus.current = index;
-                              move(index, event.target.value as KanbanStatus);
-                            }}>
+                            <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`}
+                              title={waitingOnPrerequisite ? `Cần làm xong ${blockingPrerequisites.map((item) => item.name || item.id).join(", ")} trước` : undefined}
+                              value="" onChange={(event) => {
+                                restoreFocus.current = index;
+                                move(index, event.target.value as KanbanStatus);
+                              }}>
                               <option value="" disabled>Khác</option>
-                              {STATUSES.filter((option) => option !== status).map((option) => <option key={option} value={option}>{STATUS_LABELS[option]}</option>)}
+                              {STATUSES.filter((option) => option !== status).map((option) => {
+                                const blockedOption = waitingOnPrerequisite && option !== "To Do";
+                                return <option key={option} value={option} disabled={blockedOption}>
+                                  {blockedOption ? `${STATUS_LABELS[option]} (chờ việc trước)` : STATUS_LABELS[option]}
+                                </option>;
+                              })}
                             </select>
                           )}
                         </div>
