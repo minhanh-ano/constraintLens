@@ -1308,7 +1308,7 @@
   .health-deadline.is-late { box-shadow: inset 4px 0 0 #b4361f, 0 12px 18px -14px rgb(60 40 10 / 0.5); }
   .health-link { margin-top: 0.6rem; padding: 0; background: none; border: 0; color: var(--ink); font-weight: 700; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .load-bars { display: grid; gap: 0.45rem; margin: 0.3rem 0 0; padding: 0; list-style: none; }
-  .load-bars li { display: grid; grid-template-columns: 4.5rem 1fr 3.4rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+  .load-bars li { display: grid; grid-template-columns: 5.25rem 1fr 3.4rem; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
   .load-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
   .load-track { height: 0.7rem; background: rgb(0 0 0 / 0.06); border-radius: 2px; overflow: hidden; }
   .load-track > span { display: block; height: 100%; background: var(--note-none); }
@@ -1318,6 +1318,8 @@
   .load-bars li[data-note-tone="3"] .load-track > span { background: #8ccf77; }
   .load-bars li[data-note-tone="4"] .load-track > span { background: #c49be6; }
   .load-bars li[data-note-tone="5"] .load-track > span { background: #f2a865; }
+  .load-bars li.is-unassigned { color: var(--pencil); font-style: italic; }
+  .load-bars li.is-unassigned .load-track > span { background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.28) 0 4px, transparent 4px 8px); }
   .load-days { text-align: right; color: var(--pencil); font-variant-numeric: tabular-nums; }
   .chain-list { display: flex; flex-wrap: wrap; gap: 0.3rem 0.2rem; margin: 0.1rem 0 0.6rem; padding: 0; list-style: none; }
   .chain-list li { display: flex; align-items: center; }
@@ -1328,6 +1330,8 @@
   .health-fix { grid-column: 1 / -1; background: var(--note-0); background-image: none; transform: rotate(-0.3deg); }
   .health-fix .health-question { color: var(--ink); font-size: 1rem; font-weight: 800; }
   .health-fix ul { display: grid; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0; list-style: none; }
+  .health-fix .health-reason { margin-top: 0.3rem; max-width: 62ch; color: var(--ink); }
+  .health-fix .health-subhead { margin: 0.9rem 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--pencil); }
   .health-fix li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.9375rem; }
   .health-fix li + li { padding-top: 0.5rem; border-top: 1px dashed rgb(0 0 0 / 0.18); }
 

@@ -9,7 +9,7 @@ import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } fr
 import { DateField } from "./DateField";
 import { friendlyErrors } from "./friendlyErrors";
 import { TeamHealthPanel } from "./TeamHealthPanel";
-import { teamHealth, type Suggestion } from "./teamHealth";
+import { niceName, teamHealth, type Suggestion } from "./teamHealth";
 import { DeadlineWarning } from "./DeadlineWarning";
 import { DraftEditor } from "./DraftEditor";
 import { PlanComparison } from "./PlanComparison";
@@ -408,7 +408,8 @@ export default function App() {
     })
     : ir.tasks;
   const health = teamHealth(healthTasks, members, calendar.project_start_date || null, calendar.target_deadline_date ?? null,
-    healthPlan ? { finalDate: assessDeadline(healthPlan, "9999-12-31")?.finalDate ?? null, scheduled: healthPlan.scheduledTasks } : null);
+    healthPlan ? { finalDate: assessDeadline(healthPlan, "9999-12-31")?.finalDate ?? null, scheduled: healthPlan.scheduledTasks } : null,
+    ir.work_calendar);
   const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
   const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
   const lockedTasks = new Set(completed.keys());
@@ -1250,7 +1251,9 @@ export default function App() {
     do {
       id = `member-${nextMemberId.current++}`;
     } while (members.some((member) => member.id === id));
-    changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name, skills: [], unavailable_ranges: [] }] }));
+    // Tên người Việt luôn viết hoa chữ đầu mỗi từ: "bình an" -> "Bình An" (giữ nguyên các chữ khác).
+    const tidy = niceName(name);
+    changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name: tidy, skills: [], unavailable_ranges: [] }] }));
   }
 
   function updateMember(id: string, patch: Partial<ProjectMember>) {
@@ -1504,8 +1507,9 @@ export default function App() {
     }
     changeProject((current) => ({ ...current, tasks: current.tasks.map((task) => {
       if (lockedTasks.has(task.id) || !suggestion.memberId) return task;
-      if (suggestion.kind === "assign" && task.assignee_id == null && task.status !== "Done") return { ...task, assignee_id: suggestion.memberId };
-      if (suggestion.kind === "reassign" && task.id === suggestion.taskId) return { ...task, assignee_id: suggestion.memberId };
+      if (task.id !== suggestion.taskId) return task;
+      if (suggestion.kind === "assign" && taskAssigneeIds(task).length === 0 && task.status !== "Done") return { ...task, assignee_id: suggestion.memberId, assignee_ids: [] };
+      if (suggestion.kind === "reassign") return { ...task, assignee_id: suggestion.memberId, assignee_ids: [] };
       return task;
     }) }));
   }
