@@ -2326,3 +2326,76 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll-motion [data-reveal], .scroll-motion [data-reveal] * { opacity: 1 !important; scale: none !important; animation: none !important; }
 }
+
+/* Lịch cũ và lịch mới (12/2026): tờ giấy lớn dán băng dính, ba tờ note so ngày xong,
+   biểu đồ: lịch cũ là khung bút chì đứt nét, lịch mới là dải băng dính màu. */
+@layer components {
+  .proposal.panel { position: relative; gap: 1.5rem; padding: 1.75rem 1.5rem 1.5rem; border: 0; border-radius: 2px; background: var(--paper-sheet, #fbf8f1);
+    box-shadow: 0 1px 0 rgb(80 60 20 / 0.12), 0 18px 28px -20px rgb(60 40 10 / 0.55); }
+  .proposal.panel::before { content: ""; position: absolute; top: -0.7rem; left: 50%; width: 7.5rem; height: 1.5rem; margin-left: -3.75rem; background: var(--tape);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); transform: rotate(-2deg); }
+  .proposal-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 1.5rem; }
+  .proposal-title { margin: 0; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 800; line-height: 1.2; color: var(--ink); }
+  .proposal-sub { margin: 0.35rem 0 0; font-size: 0.9375rem; color: var(--pencil); }
+  .proposal-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .proposal-actions .button { min-height: 2.75rem; padding: 0 1.1rem; font-size: 0.9375rem; font-weight: 700; }
+  .proposal-actions .button.primary { padding: 0 1.4rem; }
+
+  .compare-quality { margin: 0; font-size: 0.875rem; color: var(--pencil); }
+  .compare-summary { display: grid; gap: 0.75rem; }
+  .compare-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+  .compare-note { display: grid; gap: 0.1rem; min-width: 9.5rem; padding: 0.85rem 1.1rem 0.9rem; border-radius: 2px; box-shadow: var(--note-shadow); }
+  .compare-note small { font-size: 0.8125rem; font-weight: 600; color: rgb(0 0 0 / 0.6); }
+  .compare-note strong { font-size: 1.75rem; font-weight: 800; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .compare-note span { font-size: 0.8125rem; font-weight: 600; color: rgb(0 0 0 / 0.62); }
+  .compare-note span.is-late { color: var(--pin); }
+  .compare-note span.is-ok { color: #2f7d4f; }
+  .compare-note.is-old { background: #fff; transform: rotate(-1deg); }
+  .compare-note.is-old strong { color: rgb(43 42 51 / 0.55); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgb(43 42 51 / 0.35); }
+  .compare-note.is-new { background: var(--note-0); transform: rotate(0.8deg); }
+  .compare-note.is-verdict { margin-left: auto; transform: rotate(-0.6deg); }
+  .compare-note.is-verdict.is-ok { background: var(--note-3); }
+  .compare-note.is-verdict.is-ok strong { color: #22603c; }
+  .compare-note.is-verdict.is-late { background: var(--note-2); }
+  .compare-note.is-verdict.is-late strong { color: #a3261a; }
+  .compare-arrow { font-size: 1.75rem; font-weight: 700; color: var(--pencil); }
+  .compare-counts { margin: 0; font-size: 0.9375rem; color: var(--ink); }
+
+  .compare-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--ink); }
+  .compare-legend li { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .compare-legend .gantt-bar-previous, .compare-legend .gantt-bar-revised { display: inline-block; width: 1.4rem; height: 0.8rem; }
+  .compare-chart { border-radius: 2px; background: #fff; box-shadow: 0 1px 0 rgb(80 60 20 / 0.12), 0 10px 16px -14px rgb(60 40 10 / 0.5); }
+  .compare-chart .gantt-label { background: #fff; }
+  .compare-chart .gantt-axis, .compare-chart .gantt-axis .gantt-label { background: #f6f1e5; }
+  .compare-chart .gantt-bar-previous { background: transparent; border: 1.5px dashed rgb(43 42 51 / 0.5); border-radius: 2px; }
+  .compare-chart .gantt-bar-revised, .compare-legend .gantt-bar-revised { background: var(--note-1); border: 0; border-radius: 0; box-shadow: inset 0 -2px 0 #3f7fae;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 25%, 100% 50%, calc(100% - 3px) 75%, 100% 100%, 0 100%, 3px 75%, 0 50%, 3px 25%); }
+  .compare-legend .gantt-bar-previous { background: transparent; border: 1.5px dashed rgb(43 42 51 / 0.5); border-radius: 2px; }
+  .compare-deadline-line { border-left: 2px dashed var(--pin); }
+  .compare-today-line { border-left: 2px solid var(--ink); }
+  .compare-deadline-key { display: inline-block; height: 0.9rem; border-left: 2px dashed var(--pin); margin: 0 0.3rem; }
+  .compare-today-key { display: inline-block; height: 0.9rem; border-left: 2px solid var(--ink); margin: 0 0.3rem; }
+  .compare-done-dot { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #2f7d4f; border: 1.5px solid #2f7d4f; }
+  .compare-done-dot.is-old { background: #fff; }
+
+  .late-note { position: relative; display: grid; gap: 0.75rem; padding: 1.1rem 1.2rem 1.15rem; border-radius: 2px; background: var(--note-2); color: var(--ink);
+    box-shadow: var(--note-shadow); transform: rotate(-0.3deg); }
+  .late-note::before { content: ""; position: absolute; top: -7px; left: 1.5rem; width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f08a74, var(--pin) 55%); box-shadow: 0 2px 2px rgb(0 0 0 / 0.3); }
+  .late-note-title { margin: 0 0 0.25rem; font-size: 1.125rem; font-weight: 800; color: #8f1f14; }
+  .late-note p { margin: 0; font-size: 0.9375rem; line-height: 1.5; }
+  .late-note .button:not(.primary) { background: rgb(255 255 255 / 0.75); }
+  .late-note .rescue-options { border-top-color: rgb(143 31 20 / 0.25); }
+  .late-note .rescue-options-title { font-size: 0.875rem; }
+  .late-note .rescue-option-card { border: 0; border-radius: 2px; background: #fff; box-shadow: 0 6px 10px -8px rgb(60 40 10 / 0.5); }
+
+  @media (max-width: 640px) {
+    .proposal.panel { padding: 1.5rem 1rem 1.25rem; }
+    .proposal-actions { width: 100%; }
+    .proposal-actions .button { flex: 1; justify-content: center; }
+    .compare-arrow { display: none; }
+    .compare-notes { gap: 0.75rem; }
+    .compare-note { flex: 1 1 8rem; min-width: 0; }
+    .compare-note.is-verdict { margin-left: 0; flex-basis: 100%; }
+  }
+}

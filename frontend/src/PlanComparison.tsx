@@ -6,9 +6,9 @@ import { ComparisonTimeline, taskTiming } from "./ComparisonTimeline";
 import { comparisonPair, type ComparisonReference, type PlanState } from "./plans";
 
 const LABELS = {
-  proposal: { previous: "Lịch đang áp dụng", revised: "Lịch đề xuất" },
-  previous: { previous: "Lịch trước đó", revised: "Lịch đã chấp nhận hiện tại" },
-  baseline: { previous: "Lịch gốc", revised: "Lịch đã chấp nhận hiện tại" },
+  proposal: { previous: "Lịch đang dùng", revised: "Lịch mới" },
+  previous: { previous: "Lịch trước đó", revised: "Lịch đang dùng" },
+  baseline: { previous: "Lịch gốc", revised: "Lịch đang dùng" },
 };
 const FILTERS = { all: "Tất cả", changed: "Có thay đổi", completed: "Đã hoàn thành" };
 type Filter = keyof typeof FILTERS;
@@ -17,61 +17,49 @@ function signed(days: number) {
   return days > 0 ? `+${days}` : String(days);
 }
 
-function dayChange(days: number | null) {
-  if (days === null) return "Chưa có dữ liệu";
-  if (days === 0) return "Không đổi";
-  return `${Math.abs(days)} ngày ${days < 0 ? "sớm hơn" : "muộn hơn"}`;
-}
-
 function deadlineLabel(result: NonNullable<ScheduleComparison["deadline"]>["revised"]) {
   if (!result) return "Chưa rõ";
   return result.status === "on_time" ? "Đúng hạn" : `Trễ ${result.daysLate} ngày`;
 }
 
+const short = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Ba tờ note: lịch cũ xong ngày nào, lịch mới xong ngày nào, có kịp hạn không. */
 function ComparisonSummary({ comparison, labels }: {
   comparison: ScheduleComparison;
   labels: typeof LABELS.previous;
 }) {
-  const { previousFinish, revisedFinish, finishDelta, deadline, remainingHorizon } = comparison;
-  const dates = [[labels.previous, previousFinish], [labels.revised, revisedFinish]] as const;
-  const tone = finishDelta === null || finishDelta === 0 ? "text-[var(--ink)]" : finishDelta > 0 ? "text-amber-200" : "text-emerald-300";
+  const { previousFinish, revisedFinish, finishDelta, deadline } = comparison;
+  const revisedDeadline = deadline?.revised ?? null;
+  const late = revisedDeadline?.status === "late";
+  const shift = finishDelta === null ? "" : finishDelta === 0 ? "Không đổi ngày xong"
+    : `${finishDelta > 0 ? "Muộn" : "Sớm"} hơn ${Math.abs(finishDelta)} ngày`;
+  const counts = [
+    comparison.movedCount > 0 && `${comparison.movedCount} việc dời ngày`,
+    comparison.unchangedCount > 0 && `${comparison.unchangedCount} việc giữ nguyên`,
+    comparison.confirmedCount > 0 && `${comparison.confirmedCount} việc đã xong`,
+  ].filter(Boolean).join(", ");
   return (
-    <div className="space-y-2">
-      <dl className="metric-strip">
-        {dates.map(([label, finish]) => (
-          <div key={label}>
-            <dt className="text-xs text-[var(--pencil)]">{label}</dt>
-            <dd className="text-sm font-semibold tabular-nums">{finish.finalDate ? formatDate(finish.finalDate) : "Chưa có dữ liệu"}</dd>
-            <dd className="text-[11px] text-[var(--pencil)]">{finish.actual ? "Ngày hoàn thành thực tế" : "Ngày làm việc cuối"}</dd>
-          </div>
-        ))}
-        <div>
-          <dt className="text-xs text-[var(--pencil)]">Thay đổi ngày kết thúc</dt>
-          <dd className={`mt-0.5 text-sm font-semibold ${tone}`}>{dayChange(finishDelta)}</dd>
-          {remainingHorizon !== null && <dd className="text-[11px] text-[var(--pencil)]">Khoảng lịch còn lại · {remainingHorizon} ngày</dd>}
+    <div className="compare-summary">
+      <div className="compare-notes">
+        <div className="compare-note is-old">
+          <small>{labels.previous}</small>
+          <strong>{previousFinish.finalDate ? short(previousFinish.finalDate) : "?"}</strong>
+          <span>{previousFinish.actual ? "ngày xong thật" : "ngày xong"}</span>
         </div>
-        <div>
-          <dt>Công việc thay đổi</dt>
-          <dd className="text-sm font-semibold tabular-nums">{comparison.tasks.filter(hasTaskChange).length} / {comparison.tasks.length}</dd>
-          <dd className="text-[11px] text-[var(--pencil)]">{comparison.movedCount} đổi khoảng lịch</dd>
+        <span className="compare-arrow" aria-hidden="true">→</span>
+        <div className="compare-note is-new">
+          <small>{labels.revised}</small>
+          <strong>{revisedFinish.finalDate ? short(revisedFinish.finalDate) : "?"}</strong>
+          <span className={finishDelta && finishDelta > 0 ? "is-late" : finishDelta && finishDelta < 0 ? "is-ok" : ""}>{shift || "ngày xong"}</span>
         </div>
-      </dl>
-      {deadline ? (
-        <div className="notice flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="font-semibold">Hạn mục tiêu {formatDate(deadline.target)}</span>
-          <span className="text-[var(--pencil)]">{labels.previous} · {deadlineLabel(deadline.previous)}</span>
-          <span className={`badge ${deadline.revised?.status === "late" ? "badge-warning" : deadline.revised ? "badge-success" : ""}`}>
-            {labels.revised} · {deadlineLabel(deadline.revised)}
-          </span>
-          {deadline.latenessDelta !== null && <span className="text-[var(--pencil)]">
-            Chênh lệch số ngày trễ · {signed(deadline.latenessDelta)} ngày
-          </span>}
-        </div>
-      ) : <p className="text-xs text-[var(--pencil)]">Chưa đặt hạn mục tiêu cho lịch so sánh.</p>}
-      <p className="text-xs text-[var(--ink)]">
-        {comparison.movedCount} công việc đổi lịch · {comparison.unchangedCount} giữ nguyên lịch · {comparison.confirmedCount} đã xác nhận hoàn thành
-        {comparison.newlyConfirmedCount > 0 && ` (${comparison.newlyConfirmedCount} mới)`}
-      </p>
+        {deadline && <div className={`compare-note is-verdict ${late ? "is-late" : "is-ok"}`}>
+          <small>Hạn nộp {short(deadline.target)}</small>
+          <strong>{revisedDeadline ? (late ? `Trễ ${revisedDeadline.daysLate} ngày` : "Kịp hạn") : "Chưa rõ"}</strong>
+          <span>{deadline.previous ? `${labels.previous}: ${deadlineLabel(deadline.previous).toLocaleLowerCase("vi")}` : ""}</span>
+        </div>}
+      </div>
+      {counts && <p className="compare-counts">{counts}{comparison.newlyConfirmedCount > 0 && ` (${comparison.newlyConfirmedCount} vừa xong)`}.</p>}
     </div>
   );
 }
@@ -160,10 +148,10 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
     <section id="schedule-comparison" aria-labelledby="comparison-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Heading id="comparison-heading" className="text-sm font-semibold text-[var(--ink)]">So sánh lịch</Heading>
-          <p className="mt-0.5 text-xs text-[var(--pencil)]">
-            {labels.previous} → {labels.revised} · {pair.revised.status === "OPTIMAL" ? "Ngắn nhất có thể"
-              : pair.revised.status === "FEASIBLE" ? "Làm được, có thể ngắn hơn" : pair.revised.status}
+          <Heading id="comparison-heading" className="sr-only">So sánh lịch</Heading>
+          <p className="compare-quality">
+            {pair.revised.status === "OPTIMAL" ? "Máy đã tìm lịch ngắn nhất có thể."
+              : pair.revised.status === "FEASIBLE" ? "Lịch làm được, có thể còn ngắn hơn." : pair.revised.status}
           </p>
         </div>
         {pair.mode !== "proposal" && plans.baseline && plans.baseline !== plans.previous && (
@@ -176,9 +164,8 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
         )}
       </div>
       {pair.mode !== "proposal" && plans.acceptedRevision !== plans.revision && (
-        <p className="notice warning">Đang so sánh các lịch đã chấp nhận. Hãy tính lại lịch để đánh giá dữ liệu vừa chỉnh sửa.</p>
+        <p className="notice warning">Bạn vừa sửa dự án. Xếp lại lịch để so với dữ liệu mới.</p>
       )}
-      {pair.mode !== "proposal" && <p className="helper">Trợ lý giải thích thay đổi hỗ trợ đề xuất hiện tại. Bạn đang xem lịch sử các lịch đã chấp nhận.</p>}
       {comparison ? (
         <>
           <ComparisonSummary comparison={comparison} labels={labels} />
