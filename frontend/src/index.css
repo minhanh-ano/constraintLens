@@ -1936,7 +1936,29 @@
   @keyframes mi-twinkle { 0%, 100% { opacity: 0.25; scale: 0.6; } 40% { opacity: 1; scale: 1.15; } 60% { opacity: 1; scale: 1; } }
   @keyframes mi-draw { 0%, 12% { stroke-dashoffset: 9; } 35%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 9; opacity: 0.2; } }
   @keyframes mi-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6px; } }
+  .template-card-icon .mi { width: 22px; height: 22px; }
+  .template-card:hover .mi-stack-1 { translate: 0 -3px; }
+  /* Thanh bên: chuyển động khi rê chuột hoặc mục đang mở */
+  .mi-nav .mi-list-check { animation: none; stroke-dashoffset: 0; }
+  .workspace-link:hover .mi-nav .mi-list-check, .workspace-link[aria-current] .mi-nav .mi-list-check { animation: mi-draw 2.6s ease-in-out infinite; }
+  .workspace-link:hover .mi-note, .workspace-link[aria-current] .mi-note { animation: mi-note-pop 2.4s ease-in-out infinite; }
+  .mi-note.n2 { animation-delay: 0.2s !important; } .mi-note.n3 { animation-delay: 0.4s !important; } .mi-note.n4 { animation-delay: 0.6s !important; }
+  .mi-bar { transform-origin: left center; }
+  .workspace-link:hover .mi-bar, .workspace-link[aria-current] .mi-bar { animation: mi-grow 2.4s ease-in-out infinite; }
+  .mi-bar.b2 { animation-delay: 0.25s !important; } .mi-bar.b3 { animation-delay: 0.5s !important; }
+  .mi-done path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: mi-draw-once 0.7s 0.25s ease-out forwards; }
+  .setup-ready-icon:has(.mi-done) { animation: mi-pop-in 0.5s cubic-bezier(.3,1.6,.5,1) both; }
+  .mi-chat .mi-dot { animation: mi-typing 1.4s ease-in-out infinite; }
+  .mi-chat .d2 { animation-delay: 0.18s; } .mi-chat .d3 { animation-delay: 0.36s; }
+  @keyframes mi-note-pop { 0%, 60%, 100% { rotate: 0deg; scale: 1; } 25% { rotate: -8deg; scale: 1.1; } }
+  @keyframes mi-grow { 0%, 100% { scale: 1 1; } 45% { scale: 0.45 1; } }
+  @keyframes mi-draw-once { to { stroke-dashoffset: 0; } }
+  @keyframes mi-pop-in { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
+  @keyframes mi-typing { 0%, 60%, 100% { translate: 0 0; opacity: 0.45; } 30% { translate: 0 -2px; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
+    .setup-ready-icon { animation: none !important; }
+    .mi-done path { stroke-dashoffset: 0; animation: none !important; }
     .mi *, .welcome .setup-method-icon { animation: none !important; transition: none !important; }
     .mi-list-check { stroke-dashoffset: 0; }
   }
+  .assistant-fab .mi, .setup-ready-icon .mi { color: inherit; }
