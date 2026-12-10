@@ -1,16 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <defs>
-    <linearGradient id="bg" x1="5" y1="4" x2="43" y2="45" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#388BFF"/>
-      <stop offset="1" stop-color="#6554C0"/>
-    </linearGradient>
-    <linearGradient id="lens" x1="13" y1="12" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#DCEBFF"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#bg)"/>
-  <path d="m24 9 14 7.5-14 7.5-14-7.5L24 9Z" fill="url(#lens)"/>
-  <path d="m10 23 14 7.5L38 23M10 30l14 7.5L38 30" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="35.5" cy="12.5" r="4.5" fill="#36D6B0" stroke="#fff" stroke-width="2"/>
+  <g transform="rotate(5 24 27)">
+    <rect x="7.5" y="11" width="34" height="33" rx="4" fill="#2b2a33" fill-opacity="0.2" transform="translate(1.2 1.8)"/>
+    <rect x="7.5" y="11" width="34" height="33" rx="4" fill="#fde07a"/>
+    <rect x="11" y="20.5" width="13" height="4.6" rx="2.3" fill="#2b2a33"/>
+    <rect x="15.5" y="27" width="21.5" height="4.6" rx="2.3" fill="#2b2a33"/>
+    <rect x="26" y="33.5" width="11" height="4.6" rx="2.3" fill="#2b2a33"/>
+  </g>
+  <ellipse cx="26.6" cy="15.6" rx="3.4" ry="2.1" fill="#2b2a33" fill-opacity="0.18"/>
+  <path d="M25.6 15.4 26.9 11.4" stroke="#9e1c1c" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="27.4" cy="10.9" r="3" fill="#c92a2a"/>
+  <circle cx="28.4" cy="7.6" r="4" fill="#ea4444"/>
 </svg>
