@@ -1468,9 +1468,12 @@
 
     .app-shell .app-rail .sidebar-toggle {
       display: inline-flex; align-items: center; gap: 0.35rem; width: auto; height: auto; margin: 0.9rem 0 0; align-self: flex-start;
-      padding: 0.35rem 0.6rem; border: 0; border-radius: 3px; background: transparent; color: var(--ink); font-size: 0.8125rem; font-weight: 600;
+      padding: 0.45rem 0.75rem; border: 0; border-radius: 2px; background: var(--paper-sheet); color: var(--ink); font-size: 0.8125rem; font-weight: 700;
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 6px 10px -6px rgb(50 28 5 / 0.6); transform: rotate(-1deg);
+      transition: transform var(--motion-quick) ease, box-shadow var(--motion-quick) ease;
     }
-    .app-shell .app-rail .sidebar-toggle:hover { background: rgb(255 248 232 / 0.45); color: var(--ink); }
+    /* Nút thu gọn là một mẩu giấy nhỏ ghim trên bần, cùng chất liệu với các thẻ, để không chìm vào nền. */
+    .app-shell .app-rail .sidebar-toggle:hover { background: var(--note-0); color: var(--ink); transform: rotate(0deg) translateY(-1px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 10px 12px -8px rgb(50 28 5 / 0.6); }
 
     /* Thu gọn: thẻ thành tờ note vuông nhỏ, vẫn giữ chữ để người mới không phải đoán icon. */
     .app-shell.sidebar-collapsed .app-rail { padding-inline: 0.55rem; }
@@ -1488,7 +1491,7 @@
     .app-shell.sidebar-collapsed .rail-face { margin: -0.45rem 0 0; }
     .app-shell.sidebar-collapsed .rail-face:first-child { margin: 0; }
     .app-shell.sidebar-collapsed .rail-team-copy { display: none; }
-    .app-shell.sidebar-collapsed .app-rail .sidebar-toggle { align-self: center; padding: 0.45rem; }
+    .app-shell.sidebar-collapsed .app-rail .sidebar-toggle { align-self: center; padding: 0.5rem 0.6rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .app-shell .app-rail .workspace-link { transition: none; }
