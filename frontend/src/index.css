@@ -2257,3 +2257,72 @@
     .ink-icon * { animation: none !important; }
   }
 }
+
+/* Hiệu ứng khi cuộn (scrollMotion.ts): mỗi phần chỉ chạy một lần, lúc cuộn tới.
+   Dùng thuộc tính translate/rotate/scale riêng để cộng dồn với độ nghiêng sẵn có của tờ note. */
+.scroll-motion [data-reveal-effect="stick"][data-reveal="wait"],
+.scroll-motion [data-reveal-effect="tape"][data-reveal="wait"] { opacity: 0; }
+.scroll-motion [data-reveal-effect="stick"][data-reveal="in"],
+.scroll-motion [data-reveal-effect="tape"][data-reveal="in"] .kanban-column-label {
+  animation: reveal-stick 640ms var(--reveal-delay, 0ms) cubic-bezier(.2, .8, .25, 1.1) both;
+}
+/* Đinh ghim cắm xuống sau khi tờ giấy chạm bảng. */
+.scroll-motion .kanban-card.has-pin[data-reveal="in"]::before,
+.scroll-motion .template-card[data-reveal="in"]::before {
+  animation: reveal-pin 340ms calc(var(--reveal-delay, 0ms) + 420ms) cubic-bezier(.3, 1.4, .5, 1) both;
+}
+/* Băng dính được kéo ra từ trái sang phải. */
+.scroll-motion [data-reveal-effect="tape"][data-reveal="in"] .kanban-column-label::before,
+.scroll-motion .health-card[data-reveal="in"]::before {
+  animation: reveal-tape 420ms calc(var(--reveal-delay, 0ms) + 300ms) ease-out both;
+}
+/* Thanh khối lượng việc dài dần ra, từng bạn cách nhau một nhịp. */
+.scroll-motion .load-bars[data-reveal] .load-track > span { transform-origin: left center; }
+.scroll-motion .load-bars[data-reveal="wait"] .load-track > span { scale: 0 1; }
+.scroll-motion .load-bars[data-reveal="in"] .load-track > span {
+  animation: reveal-grow 720ms calc(var(--reveal-delay, 0ms) + 200ms + var(--line-i, 0) * 90ms) cubic-bezier(.25, .8, .3, 1) both;
+}
+/* Chuỗi việc hiện ra lần lượt như đang được viết. */
+.scroll-motion .chain-list[data-reveal="wait"] > li { opacity: 0; }
+.scroll-motion .chain-list[data-reveal="in"] > li {
+  animation: reveal-line 380ms calc(var(--reveal-delay, 0ms) + var(--line-i, 0) * 60ms) ease-out both;
+}
+/* Lịch: dải băng màu trượt dài ra theo từng ngày làm việc. */
+.scroll-motion .daily-gantt-row[data-reveal] :is(.daily-work-seg, .daily-skip-seg, .daily-wait-bar) { transform-origin: left center; }
+.scroll-motion .daily-gantt-row[data-reveal="wait"] :is(.daily-work-seg, .daily-skip-seg, .daily-wait-bar) { scale: 0 1; }
+.scroll-motion .daily-gantt-row[data-reveal="wait"] .daily-gantt-label { opacity: 0; }
+.scroll-motion .daily-gantt-row[data-reveal="in"] .daily-gantt-label {
+  animation: reveal-line 360ms var(--reveal-delay, 0ms) ease-out both;
+}
+.scroll-motion .daily-gantt-row[data-reveal="in"] :is(.daily-work-seg, .daily-skip-seg, .daily-wait-bar) {
+  animation: reveal-grow 240ms calc(var(--reveal-delay, 0ms) + 120ms + var(--seg-i, 0) * 45ms) linear both;
+}
+
+@keyframes reveal-stick {
+  0% { opacity: 0; translate: 0 -18px; rotate: -3.5deg; scale: 1.04; }
+  55% { opacity: 1; translate: 0 2px; rotate: 0.5deg; scale: 0.995; }
+  100% { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}
+@keyframes reveal-pin {
+  0% { opacity: 0; translate: 0 -10px; scale: 1.7; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes reveal-tape {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes reveal-grow {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+@keyframes reveal-line {
+  from { opacity: 0; translate: -6px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media print {
+  .scroll-motion [data-reveal] { opacity: 1 !important; animation: none !important; }
+  .scroll-motion [data-reveal] * { opacity: 1 !important; scale: none !important; animation: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-motion [data-reveal], .scroll-motion [data-reveal] * { opacity: 1 !important; scale: none !important; animation: none !important; }
+}
