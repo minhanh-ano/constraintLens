@@ -20,6 +20,7 @@ export interface RecoverySnapshot {
     estimated_duration: number;
     dependencies: string[];
     assignee_id: string | null;
+    assignee_ids?: string[];
     status?: KanbanStatus;
   }[];
   scheduled_tasks: {
@@ -28,6 +29,7 @@ export interface RecoverySnapshot {
     end_day: number;
     earliest_ready_day: number;
     queue_wait_days: number;
+    working_days?: number[];
   }[];
   progress: {
     progress_as_of_date: string;

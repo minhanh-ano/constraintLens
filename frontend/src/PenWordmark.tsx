@@ -145,8 +145,9 @@ export function PenWordmark() {
             <g key={index} ref={(node) => { groups.current[index] = node; }}
               className={index === WORDMARK_STROKES.length - 1 ? "is-flourish" : undefined}
               style={phase === "writing" ? { strokeDasharray: "1 2", strokeDashoffset: 1 } : undefined}>
-              {/* Bản giữa dùng để đo nét và dẫn đường cho ngòi bút */}
-              <path ref={(node) => { paths.current[index] = node; }} d={d} pathLength={1} />
+              {/* Bản giữa dùng để đo nét và dẫn đường cho ngòi bút. Nó dày hơn một chút để những nét
+                  chạy đúng theo hướng ngòi (như nét hất lên của chữ L) không mỏng tới mức biến mất. */}
+              <path ref={(node) => { paths.current[index] = node; }} className="pen-wordmark-spine" d={d} pathLength={1} />
               {index < WORDMARK_STROKES.length - 1 && NIB_OFFSETS.map((offset) => <path key={offset} d={d} pathLength={1} transform={offset} />)}
             </g>
           ))}

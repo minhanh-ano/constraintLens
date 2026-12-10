@@ -32,7 +32,19 @@ from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, c
 from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
 from solver import RescheduleResult, ScheduleResult, SchedulingMode, reschedule_project, solve_schedule
+from phase2_cpsat import (
+    AutoAssignRequest,
+    AutoAssignResponse,
+    RescueRequest,
+    RescueResponse,
+    WhatIfRequest,
+    WhatIfResponse,
+    auto_assign_schedule,
+    propose_deadline_rescue,
+    simulate_what_if,
+)
 from validator import validate_ir, validate_progress
+from presets import DEMO_SCENARIOS
 from cloud_store import create_cloud_router_from_env
 from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
 from decision_trace import TraceStep, build_solve_trace, log_trace
@@ -83,77 +95,7 @@ def _get_gemini_api_key(provided_key: Optional[str] = None) -> str:
     return key
 
 
-# =============================================================================
-# KHO KỊCH BẢN MẪU (DEMO_SCENARIOS)
-# =============================================================================
-DEMO_SCENARIOS: dict[str, SchedulingIR] = {
-    "Kịch bản 1: Đồ án Web E-Commerce (Luồng chuẩn - 6 Tasks)": SchedulingIR(
-        project_name="Đồ án Web E-Commerce",
-        team_capacity=5,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Coding", "Testing"],
-            wip_limits={"Design": 2, "Coding": 3, "Testing": 2},
-        ),
-        tasks=[
-            Task(id="T1", name="Thiết kế UI/UX", duration=3, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Thiết kế DB Schema", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T3", name="API Backend Auth", duration=4, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T4", name="API Backend Cart", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T5", name="Frontend Checkout", duration=3, dependencies=["T3", "T4"], kanban_stage="Coding"),
-            Task(id="T6", name="Kiểm thử tích hợp", duration=2, dependencies=["T5"], kanban_stage="Testing"),
-        ],
-    ),
-    "Kịch bản 2: Dự án Nghẽn cổ chai ở khâu Testing (Bottleneck Demo)": SchedulingIR(
-        project_name="Bottleneck Demo – WIP Squeeze",
-        team_capacity=5,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Coding", "Testing"],
-            wip_limits={"Design": 1, "Coding": 2, "Testing": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Phân tích & Thiết kế", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Lập trình Module A", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T3", name="Lập trình Module B", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T4", name="Lập trình Module C", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T5", name="Lập trình Module D", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T6", name="Kiểm thử Module A+B", duration=2, dependencies=["T2", "T3"], kanban_stage="Testing"),
-            Task(id="T7", name="Kiểm thử Module C+D", duration=2, dependencies=["T4", "T5"], kanban_stage="Testing"),
-        ],
-    ),
-    "Kịch bản 3: Dữ liệu lỗi phụ thuộc vòng tròn (DAG Cycle Safeguard)": SchedulingIR(
-        project_name="DAG Cycle Safeguard Test",
-        team_capacity=3,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Dev", "Review"],
-            wip_limits={"Design": 2, "Dev": 2, "Review": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Phân tích yêu cầu", duration=2, dependencies=["T3"], kanban_stage="Design"),
-            Task(id="T2", name="Lập trình core", duration=3, dependencies=["T1"], kanban_stage="Dev"),
-            Task(id="T3", name="Code Review vòng", duration=1, dependencies=["T2"], kanban_stage="Review"),
-        ],
-    ),
-    "Kịch bản 4: Hệ thống Microservices Phức tạp (10 Tasks - Đa luồng)": SchedulingIR(
-        project_name="Hệ thống Microservices Đa luồng",
-        team_capacity=4,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Backend", "Frontend", "Testing", "Review"],
-            wip_limits={"Design": 2, "Backend": 2, "Frontend": 2, "Testing": 1, "Review": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Kiến trúc hệ thống", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Thiết kế DB & Event Schema", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T3", name="Auth & User Service", duration=3, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T4", name="Payment Gateway Service", duration=4, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T5", name="Product Catalog Service", duration=3, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T6", name="Admin Portal FE", duration=3, dependencies=["T3"], kanban_stage="Frontend"),
-            Task(id="T7", name="Customer Web App FE", duration=4, dependencies=["T3", "T5"], kanban_stage="Frontend"),
-            Task(id="T8", name="End-to-End Testing", duration=3, dependencies=["T4", "T7"], kanban_stage="Testing"),
-            Task(id="T9", name="Security & Load Audit", duration=2, dependencies=["T8"], kanban_stage="Testing"),
-            Task(id="T10", name="Release & Deployment", duration=1, dependencies=["T6", "T9"], kanban_stage="Review"),
-        ],
-    ),
-}
+# Kho dự án mẫu nằm trong presets.py (đồ án môn học, thuyết trình, sự kiện CLB, NCKH, app nhỏ).
 
 
 # =============================================================================
@@ -352,16 +294,24 @@ def solve_project_schedule(payload: SolveRequest):
     Giải bài toán lập lịch dự án RCPSP bằng CP-SAT và thực hiện phân tích
     What-If Counterfactual (Cố vấn giải cứu Deadline) nếu makespan > target_deadline.
     """
+    project_start_date = payload.calendar.project_start_date if payload.calendar is not None else None
     if payload.calendar is not None:
-        errors = calendar_range_errors(payload.calendar, sum(task.duration for task in payload.ir.tasks))
+        total_days = sum(task.duration for task in payload.ir.tasks)
+        upper_estimate = total_days * 2 + len(payload.ir.work_calendar.holidays) + 30 if payload.ir.work_calendar.exclude_weekends else total_days
+        errors = calendar_range_errors(payload.calendar, upper_estimate)
         if errors:
             raise HTTPException(status_code=422, detail=errors[0])
     time_limit = payload.time_limit_sec if payload.time_limit_sec and payload.time_limit_sec > 0 else 10.0
     started = time.perf_counter()
     validate_ir(payload.ir, require_assignments=payload.scheduling_mode == "member")
     validate_ms = (time.perf_counter() - started) * 1000
-    result = solve_schedule(payload.ir, time_limit_sec=time_limit, scheduling_mode=payload.scheduling_mode)
-    trace = build_solve_trace(payload.ir, result, validate_ms)
+    result = solve_schedule(
+        payload.ir,
+        time_limit_sec=time_limit,
+        scheduling_mode=payload.scheduling_mode,
+        project_start_date=project_start_date,
+    )
+    trace = build_solve_trace(payload.ir, result, validate_ms, project_start_date=project_start_date)
     log_trace("/api/solve", payload.ir, result, trace)
 
     rescue_suggestions: list[str] = []
@@ -491,4 +441,22 @@ def validate_reschedule(payload: RescheduleRequest):
 @app.post("/api/reschedule", response_model=RescheduleResult)
 def reschedule(payload: RescheduleRequest):
     return reschedule_project(payload.ir, payload.calendar, payload.progress, payload.time_limit_sec)
+
+
+@app.post("/api/auto-assign", response_model=AutoAssignResponse)
+def auto_assign(payload: AutoAssignRequest):
+    """Tự động phân công & cân bằng tải công việc bằng CP-SAT theo kỹ năng và lịch bận."""
+    return auto_assign_schedule(payload)
+
+
+@app.post("/api/what-if", response_model=WhatIfResponse)
+def what_if(payload: WhatIfRequest):
+    """Mô phỏng kịch bản Nếu–Thì (What-If Sandbox) mà không làm đổi dự án hiện tại."""
+    return simulate_what_if(payload)
+
+
+@app.post("/api/rescue", response_model=RescueResponse)
+def deadline_rescue(payload: RescueRequest):
+    """Tự động tìm Top 3 phương án cứu trễ hạn bằng CP-SAT kèm patch áp dụng 1 chạm."""
+    return propose_deadline_rescue(payload)
 

@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UsersRound, X } from "lucide-react";
+import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UsersRound, X } from "lucide-react";
+import { InkPeople } from "./inkIcons";
 import { HelpButton } from "./ApplicationGuide";
-import type { EditableTask } from "./draft";
+import { formatAssignees, matchesMemberFilter, normalizeAssigneePatch, taskAssigneeIds } from "./assignees";
 import { AvatarPicker } from "./AvatarPicker";
+import { formatDate, parseDateInput } from "./calendar";
+import type { EditableTask } from "./draft";
 import { MemberFace, memberTone } from "./memberLook";
-import type { KanbanStatus, MemberAvatar, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+import type { DateRange, KanbanStatus, MemberAvatar, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+
+const SKILL_PRESETS = ["Design", "Frontend", "Backend", "Testing", "QA", "DevOps"] as const;
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
 const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
@@ -32,16 +37,23 @@ interface MembersProps {
   onAdd: (name: string) => void;
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
+  onUpdateMember?: (id: string, patch: Partial<ProjectMember>) => void;
   onAvatar?: (id: string, avatar: MemberAvatar) => void;
 }
 
-export function Members({ members, tasks, onAdd, onRename, onRemove, onAvatar }: MembersProps) {
+export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMember, onAvatar }: MembersProps) {
   const [newName, setNewName] = useState("");
   const [memberError, setMemberError] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [styling, setStyling] = useState<string | null>(null);
-  const assigned = tasks.filter((task) => task.assignee_id === removing);
+  const [configuring, setConfiguring] = useState<string | null>(null);
+  const [customSkill, setCustomSkill] = useState("");
+  const [ptoStart, setPtoStart] = useState("");
+  const [ptoEnd, setPtoEnd] = useState("");
+  const [ptoNote, setPtoNote] = useState("");
+  const [ptoError, setPtoError] = useState("");
+  const assigned = tasks.filter((task) => removing !== null && taskAssigneeIds(task).includes(removing));
   const addInput = useRef<HTMLInputElement>(null);
 
   const hasDuplicateName = (candidate: string, ignoreId?: string) => {
@@ -49,13 +61,65 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onAvatar }:
     return members.some((member) => member.id !== ignoreId && member.name.trim().toLocaleLowerCase("vi") === normalized);
   };
 
+  function toggleMemberSkill(member: ProjectMember, skill: string) {
+    if (!onUpdateMember) return;
+    const current = member.skills ?? [];
+    const exists = current.some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+    const next = exists
+      ? current.filter((s) => s.toLocaleLowerCase("vi") !== skill.toLocaleLowerCase("vi"))
+      : [...current, skill];
+    onUpdateMember(member.id, { skills: next });
+  }
+
+  function addCustomSkill(member: ProjectMember) {
+    const trimmed = customSkill.trim();
+    if (!trimmed || !onUpdateMember) return;
+    const current = member.skills ?? [];
+    if (!current.some((s) => s.toLocaleLowerCase("vi") === trimmed.toLocaleLowerCase("vi"))) {
+      onUpdateMember(member.id, { skills: [...current, trimmed] });
+    }
+    setCustomSkill("");
+  }
+
+  function addPtoRange(member: ProjectMember) {
+    if (!onUpdateMember) return;
+    const startIso = parseDateInput(ptoStart);
+    const endIso = parseDateInput(ptoEnd || ptoStart);
+    if (!startIso) {
+      setPtoError("Nhập ngày bắt đầu bận theo DD/MM/YYYY.");
+      return;
+    }
+    if (!endIso) {
+      setPtoError("Nhập ngày kết thúc bận theo DD/MM/YYYY.");
+      return;
+    }
+    if (endIso < startIso) {
+      setPtoError("Ngày kết thúc bận không được trước ngày bắt đầu.");
+      return;
+    }
+    setPtoError("");
+    const nextRange: DateRange = { start_date: startIso, end_date: endIso, note: ptoNote.trim() };
+    onUpdateMember(member.id, { unavailable_ranges: [...(member.unavailable_ranges ?? []), nextRange] });
+    setPtoStart("");
+    setPtoEnd("");
+    setPtoNote("");
+  }
+
+  function removePtoRange(member: ProjectMember, index: number) {
+    if (!onUpdateMember) return;
+    onUpdateMember(member.id, {
+      unavailable_ranges: (member.unavailable_ranges ?? []).filter((_, idx) => idx !== index),
+    });
+  }
+
   return (
     <section aria-labelledby="members-heading" className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h3 id="members-heading" className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên</h3>
+        <h3 id="members-heading" className="section-title"><InkPeople size={18} className="section-icon" /> Thành viên</h3>
         <span className="badge tabular-nums">{members.length}</span>
       </div>
       {members.length === 0 && <p className="text-xs text-zinc-400">Thêm tên các bạn trong nhóm, mỗi bạn sẽ có một màu giấy note riêng.</p>}
+      {members.length > 0 && onAvatar && <p className="text-xs text-zinc-400">Bấm vào hình tròn cạnh tên để chọn màu note, emoji hoặc ảnh của bạn ấy.</p>}
       <ul className="member-list divide-y divide-zinc-800">
         {members.map((member) => (
           <li key={member.id} className="py-1.5 pr-1">
@@ -81,15 +145,96 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onAvatar }:
               <div className="flex items-center gap-2">
                 {onAvatar ? (
                   <button type="button" className="avatar-button" aria-label={`Đổi màu và hình đại diện của ${member.name}`} title="Đổi màu, hình đại diện"
-                    aria-expanded={styling === member.id} onClick={() => { setRemoving(null); setStyling(styling === member.id ? null : member.id); }}>
+                    aria-expanded={styling === member.id} onClick={() => { setRemoving(null); setConfiguring(null); setStyling(styling === member.id ? null : member.id); }}>
                     <MemberFace member={member} members={members} />
                   </button>
                 ) : <MemberFace member={member} members={members} />}
-                <span className="min-w-0 flex-1 break-words text-sm">{member.name}</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-medium">{member.name}</span>
+                  {((member.skills?.length ?? 0) > 0 || (member.unavailable_ranges?.length ?? 0) > 0) && (
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      {(member.skills ?? []).map((skill) => <span key={skill} className="badge badge-accent">{skill}</span>)}
+                      {(member.unavailable_ranges?.length ?? 0) > 0 && (
+                        <span className="badge badge-warning">{member.unavailable_ranges!.length} lịch bận</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {onUpdateMember && (
+                  <button type="button" className="button quiet icon-button"
+                    aria-label={`Kỹ năng và ngày bận của ${member.name}`}
+                    aria-expanded={configuring === member.id}
+                    title="Kỹ năng & ngày bận riêng"
+                    onClick={() => {
+                      setRemoving(null);
+                      setStyling(null);
+                      setPtoError("");
+                      setConfiguring((current) => current === member.id ? null : member.id);
+                    }}>
+                    <CalendarOff size={14} aria-hidden="true" />
+                  </button>
+                )}
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
-                  onClick={() => { setRemoving(null); setStyling(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
+                  onClick={() => { setRemoving(null); setStyling(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
                 <button className="button quiet icon-button" aria-label={`Xóa thành viên ${member.name}`} title="Xóa thành viên"
-                  onClick={() => { setStyling(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+                  onClick={() => { setStyling(null); setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+              </div>
+            )}
+            {configuring === member.id && onUpdateMember && (
+              <div className="member-config-panel" role="region" aria-label={`Cấu hình kỹ năng và ngày bận cho ${member.name}`}>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[var(--ink)]"><Tag size={12} className="mr-1 inline" aria-hidden="true" />Kỹ năng / Vai trò</p>
+                  <div className="flex flex-wrap gap-1">
+                    {SKILL_PRESETS.map((skill) => {
+                      const active = (member.skills ?? []).some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+                      return (
+                        <button key={skill} type="button" className="filter-chip" aria-pressed={active}
+                          onClick={() => toggleMemberSkill(member, skill)}>{skill}</button>
+                      );
+                    })}
+                    {(member.skills ?? []).filter((s) => !SKILL_PRESETS.some((p) => p.toLocaleLowerCase("vi") === s.toLocaleLowerCase("vi"))).map((skill) => (
+                      <button key={skill} type="button" className="filter-chip" aria-pressed={true}
+                        onClick={() => toggleMemberSkill(member, skill)}>{skill} ×</button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input className="control min-w-0 flex-1" maxLength={40} placeholder="Thêm kỹ năng khác (VD: Mobile)"
+                      aria-label={`Thêm kỹ năng cho ${member.name}`} value={customSkill}
+                      onChange={(event) => setCustomSkill(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustomSkill(member); } }} />
+                    <button type="button" className="button" disabled={!customSkill.trim()} onClick={() => addCustomSkill(member)}>Thêm</button>
+                  </div>
+                </div>
+                <div className="space-y-1.5 border-t border-[var(--line)] pt-2">
+                  <p className="text-xs font-semibold text-[var(--ink)]"><CalendarOff size={12} className="mr-1 inline" aria-hidden="true" />Ngày bận riêng (máy tự né)</p>
+                  {(member.unavailable_ranges ?? []).length > 0 && (
+                    <ul className="space-y-1">
+                      {(member.unavailable_ranges ?? []).map((rng, idx) => (
+                        <li key={`${rng.start_date}-${rng.end_date}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[var(--inset)] px-2 py-1 text-xs">
+                          <span>
+                            {formatDate(rng.start_date)}{rng.end_date !== rng.start_date ? ` – ${formatDate(rng.end_date)}` : ""}
+                            {rng.note ? ` · ${rng.note}` : ""}
+                          </span>
+                          <button type="button" className="text-link text-rose-300" aria-label={`Xóa lịch bận ${idx + 1}`}
+                            onClick={() => removePtoRange(member, idx)}>Xóa</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input className="control" placeholder="Từ DD/MM/YYYY" aria-label={`Ngày bắt đầu bận của ${member.name}`}
+                      value={ptoStart} onChange={(event) => { setPtoError(""); setPtoStart(event.target.value); }} />
+                    <input className="control" placeholder="Đến DD/MM/YYYY" aria-label={`Ngày kết thúc bận của ${member.name}`}
+                      value={ptoEnd} onChange={(event) => { setPtoError(""); setPtoEnd(event.target.value); }} />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input className="control min-w-0 flex-1" maxLength={60} placeholder="Lý do (VD: Bận thi)"
+                      aria-label={`Lý do bận của ${member.name}`} value={ptoNote}
+                      onChange={(event) => setPtoNote(event.target.value)} />
+                    <button type="button" className="button" disabled={!ptoStart.trim()} onClick={() => addPtoRange(member)}>Thêm ngày bận</button>
+                  </div>
+                  {ptoError && <p className="date-error" role="alert">{ptoError}</p>}
+                </div>
               </div>
             )}
             {styling === member.id && onAvatar && (
@@ -169,9 +314,11 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned, remainingDurations }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned, remainingDurations, memberFilter = "", criticalOnly = false }: TaskListProps & {
   pinned?: ReadonlySet<string>;
   remainingDurations?: ReadonlyMap<string, number>;
+  memberFilter?: string;
+  criticalOnly?: boolean;
   onMove: (index: number, status: KanbanStatus) => void;
   onAssign?: (index: number, memberId: string | null) => void;
   searchQuery?: string;
@@ -275,9 +422,11 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
             const columnTasks = tasks.map((task, index) => ({ task, index }))
               .filter(({ task }) => {
                 if ((task.status ?? "To Do") !== status) return false;
+                if (!matchesMemberFilter(task, memberFilter)) return false;
                 if (!query) return true;
-                const member = members.find((item) => item.id === task.assignee_id);
-                return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
+                const memberMap = new Map(members.map((m) => [m.id, m.name]));
+                const names = formatAssignees(taskAssigneeIds(task), memberMap, "");
+                return `${task.id} ${task.name} ${taskCategory(task)} ${names}`.toLocaleLowerCase("vi").includes(query);
               });
             return (
               <section key={status} aria-label={STATUS_LABELS[status]} data-status={status}
@@ -302,11 +451,15 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   <span className="kanban-column-count tabular-nums" aria-label={`${columnTasks.length} việc`}>{columnTasks.length}</span>
                 </div>
                 {columnTasks.length === 0 && (
-                  <p className="empty-state">{query ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
+                  <p className="empty-state">{query || memberFilter ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
                 )}
                 <ul className="space-y-2">
                   {columnTasks.map(({ task, index }) => {
-                    const member = members.find((item) => item.id === task.assignee_id);
+                    const assignedIds = taskAssigneeIds(task);
+                    const memberMap = new Map(members.map((m) => [m.id, m.name]));
+                    const member = members.find((item) => item.id === assignedIds[0]);
+                    const isMultiAssignee = assignedIds.length > 1;
+                    const assigneeSummary = formatAssignees(assignedIds, memberMap);
                     const locked = lockedTasks.has(task.id);
                     const tone = memberTone(member, members);
                     const blockingPrerequisites = unfinishedPrerequisites(task);
@@ -317,8 +470,9 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const durationText = remainingDays !== undefined && remainingDays !== task.duration
                       ? `Còn ${remainingDays} ngày (gốc ${task.duration} ngày)`
                       : `${task.duration} ngày`;
+                    const isDimmed = criticalOnly && !pinned?.has(task.id);
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""}`}
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""} ${isDimmed ? "is-dimmed" : ""}`}
                         draggable={!locked} title={locked ? undefined : "Kéo tờ giấy sang cột khác"}
                         onDragStart={(event) => {
                           if ((event.target as HTMLElement).closest("select, input")) { event.preventDefault(); return; }
@@ -373,7 +527,21 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                           );
                         })()}
                         <div className="kanban-card-footer" data-status-index={index}>
-                          {onAssign && !locked ? (
+                          {isMultiAssignee ? (
+                            !locked ? (
+                              <button type="button" className="kanban-assignee has-assignee is-multi"
+                                onClick={() => onEdit(index)}
+                                title={`Cùng thực hiện (${assignedIds.length} người): ${assigneeSummary}. Bấm để sửa người làm.`}>
+                                <span className="avatar" aria-hidden="true"><UsersRound size={12} /></span>
+                                <span className="kanban-assignee-name">{assigneeSummary}</span>
+                              </button>
+                            ) : (
+                              <span className="kanban-assignee has-assignee is-multi" title={assigneeSummary}>
+                                <span className="avatar" aria-hidden="true"><UsersRound size={12} /></span>
+                                <span className="kanban-assignee-name">{assigneeSummary}</span>
+                              </span>
+                            )
+                          ) : onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
                               <MemberFace member={member} members={members} />
                               <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
@@ -407,7 +575,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                                 restoreFocus.current = index;
                                 move(index, event.target.value as KanbanStatus);
                               }}>
-                              <option value="" disabled>Khác</option>
+                              <option value="" disabled>Dời cột</option>
                               {STATUSES.filter((option) => option !== status).map((option) => {
                                 const blockedForward = waitingOnPrerequisite && option !== "To Do";
                                 const blockedReverse = lockedByDependents && option !== "Done";
@@ -438,7 +606,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
       {contextMenu && (() => {
         const task = tasks[contextMenu.index];
         if (!task) return null;
-        const member = members.find((item) => item.id === task.assignee_id);
+        const memberMap = new Map(members.map((m) => [m.id, m.name]));
+        const assigneeText = formatAssignees(taskAssigneeIds(task), memberMap);
         const prerequisiteNames = task.dependencies.map((id) => {
           const prerequisite = tasks.find((item) => item.id === id);
           return prerequisite ? `${id}: ${prerequisite.name}` : id;
@@ -464,7 +633,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 <div><dt>Trạng thái</dt><dd>{task.status ?? "To Do"}</dd></div>
                 <div><dt>Nhóm</dt><dd>{taskCategory(task)}</dd></div>
                 <div><dt>Thời lượng</dt><dd>{task.duration} ngày</dd></div>
-                <div><dt>Phụ trách</dt><dd>{member?.name ?? "Chưa phân công"}</dd></div>
+                <div><dt>Phụ trách</dt><dd>{assigneeText}</dd></div>
                 <div><dt>Tiên quyết</dt><dd>{prerequisiteNames.length ? prerequisiteNames.join(", ") : "Không có"}</dd></div>
               </dl>
               <div className="task-context-actions">
@@ -492,13 +661,18 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   );
 }
 
-export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd, onRemove, canRemove }: TaskListProps & {
+export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd, onRemove, canRemove, memberFilter = "", criticalOnly = false, pinned }: TaskListProps & {
   onAssign: (index: number, assignee: string | null) => void;
   onAdd: () => void;
   onRemove?: (index: number) => void;
   canRemove?: (index: number) => boolean;
+  memberFilter?: string;
+  criticalOnly?: boolean;
+  pinned?: ReadonlySet<string>;
 }) {
   const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
+  const visibleTasks = tasks.map((task, index) => ({ task, index })).filter(({ task }) => matchesMemberFilter(task, memberFilter));
+  const memberById = new Map(members.map((m) => [m.id, m.name]));
   return (
     <div className="panel overflow-hidden">
       <div className="relative overflow-x-auto" role="region" aria-label="Bảng công việc" tabIndex={0}>
@@ -514,14 +688,15 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
-            {tasks.map((task, index) => {
+            {visibleTasks.map(({ task, index }) => {
               const locked = lockedTasks.has(task.id);
               const removable = !locked && !!onRemove && (!canRemove || canRemove(index));
               const dependents = confirmDeleteIndex === index
                 ? tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id))
                 : [];
+              const isDimmed = criticalOnly && !pinned?.has(task.id);
               return (
-              <tr key={`${task.id}-${index}`} className="hover:bg-white/[0.025]">
+              <tr key={`${task.id}-${index}`} className={`hover:bg-white/[0.025] ${isDimmed ? "is-dimmed" : ""}`}>
                 <td className="px-3 py-2">
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
@@ -568,7 +743,20 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
                   )}
                 </td>
                 <td className="w-40 px-3 py-2">
-                  <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                  {taskAssigneeIds(task).length > 1 ? (
+                    <div className="space-y-1">
+                      <span className="badge badge-accent inline-flex items-center gap-1" title={formatAssignees(taskAssigneeIds(task), memberById)}>
+                        <UsersRound size={12} aria-hidden="true" /> {formatAssignees(taskAssigneeIds(task), memberById)}
+                      </span>
+                      {!locked && (
+                        <div>
+                          <button type="button" className="text-link text-[11px]" onClick={() => onEdit(index)}>Đổi người làm</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   <span className={`badge ${task.status === "Done" ? "badge-success" : task.status === "Doing" ? "badge-accent" : ""}`}>{task.status ?? "To Do"}</span>
@@ -579,10 +767,14 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
           </tbody>
         </table>
       </div>
-      {tasks.length === 0 && (
+      {tasks.length === 0 ? (
         <div className="section-pad">
           <p className="helper">Chưa có việc nào. Thêm việc đầu tiên, hoặc qua Thiết lập chọn một mẫu có sẵn cho nhanh.</p>
           <button className="button mt-3" onClick={onAdd}><Plus size={14} aria-hidden="true" /> Thêm công việc</button>
+        </div>
+      ) : visibleTasks.length === 0 && (
+        <div className="section-pad">
+          <p className="helper">Không có công việc nào khớp bộ lọc đang chọn.</p>
         </div>
       )}
     </div>
@@ -752,20 +944,81 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
             <input {...validationProps("category")} required maxLength={draftReview ? 180 : undefined} className="control w-full" value={taskCategory(fields)}
               onChange={(event) => setFields({ ...fields, category: event.target.value })} />
           </label>
+          {!draftReview && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-semibold text-[var(--ink)]">Kỹ năng cần có (tùy chọn, dùng cho tự động phân công)</legend>
+              <div className="flex flex-wrap gap-1">
+                {SKILL_PRESETS.map((skill) => {
+                  const req = ("required_skills" in fields && Array.isArray(fields.required_skills) ? fields.required_skills : []) as string[];
+                  const active = req.some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+                  return (
+                    <button key={skill} type="button" className="filter-chip" aria-pressed={active}
+                      onClick={() => {
+                        const next = active
+                          ? req.filter((s) => s.toLocaleLowerCase("vi") !== skill.toLocaleLowerCase("vi"))
+                          : [...req, skill];
+                        setFields({ ...fields, required_skills: next });
+                      }}>{skill}</button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           {draftReview?.duration && (
             <label className="flex items-center gap-2 text-xs text-amber-200">
               <input type="checkbox" checked={durationReviewed} onChange={(event) => setDurationReviewed(event.target.checked)} />
               Xác nhận thời lượng này
             </label>
           )}
-          {!draftReview && <fieldset className="section-rule grid gap-3 min-[440px]:grid-cols-2">
+          {!draftReview && <fieldset className="section-rule space-y-3">
             <legend className="eyebrow pr-2">{planningOnly ? "Phân công" : "Phân công và tiến độ"}</legend>
-            <label className="field">Người phụ trách
-              <AssigneeSelect members={members} task={fields} onChange={(id) => setFields({ ...fields, assignee_id: id })} />
-            </label>
-            {!planningOnly && <label className="field">Trạng thái
-              <StatusSelect task={fields} onChange={(status) => setFields({ ...fields, status })} />
-            </label>}
+            <div className="grid gap-3 min-[440px]:grid-cols-2">
+              <label className="field">Người phụ trách chính
+                <AssigneeSelect members={members} task={fields} onChange={(id) => {
+                  const currentIds = taskAssigneeIds(fields);
+                  if (!id) {
+                    setFields({ ...fields, assignee_id: null, assignee_ids: [] });
+                    return;
+                  }
+                  const others = currentIds.filter((mid) => mid !== fields.assignee_id && mid !== id);
+                  const patch = normalizeAssigneePatch([id, ...others]);
+                  setFields({ ...fields, ...patch });
+                }} />
+              </label>
+              {!planningOnly && <label className="field">Trạng thái
+                <StatusSelect task={fields} onChange={(status) => setFields({ ...fields, status })} />
+              </label>}
+            </div>
+            {members.length > 1 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--ink)]">
+                  Cùng thực hiện <span className="font-normal text-[var(--ink-soft)]">(chọn thêm nhiều người nếu đây là công việc khó)</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhiều thành viên cùng thực hiện">
+                  {members.map((member) => {
+                    const currentIds = taskAssigneeIds(fields);
+                    const isPrimary = fields.assignee_id === member.id;
+                    const selected = currentIds.includes(member.id);
+                    return (
+                      <button key={member.id} type="button" className="filter-chip" aria-pressed={selected}
+                        onClick={() => {
+                          const nextIds = selected
+                            ? currentIds.filter((mid) => mid !== member.id)
+                            : [...currentIds, member.id];
+                          setFields({ ...fields, ...normalizeAssigneePatch(nextIds) });
+                        }}>
+                        {member.name}{isPrimary ? " (Chính)" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+                {taskAssigneeIds(fields).length > 1 && (
+                  <p className="helper">
+                    Máy sẽ xếp thời gian sao cho cả {taskAssigneeIds(fields).length} bạn cùng rảnh và không ai bị trùng việc khác trong thời gian làm việc này.
+                  </p>
+                )}
+              </div>
+            )}
           </fieldset>}
           <fieldset className="section-rule">
             <legend className="eyebrow pr-2">Công việc tiên quyết</legend>
