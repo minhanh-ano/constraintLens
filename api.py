@@ -32,6 +32,17 @@ from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, c
 from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
 from solver import RescheduleResult, ScheduleResult, SchedulingMode, reschedule_project, solve_schedule
+from phase2_cpsat import (
+    AutoAssignRequest,
+    AutoAssignResponse,
+    RescueRequest,
+    RescueResponse,
+    WhatIfRequest,
+    WhatIfResponse,
+    auto_assign_schedule,
+    propose_deadline_rescue,
+    simulate_what_if,
+)
 from validator import validate_ir, validate_progress
 from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
 from decision_trace import TraceStep, build_solve_trace, log_trace
@@ -350,16 +361,24 @@ def solve_project_schedule(payload: SolveRequest):
     Giải bài toán lập lịch dự án RCPSP bằng CP-SAT và thực hiện phân tích
     What-If Counterfactual (Cố vấn giải cứu Deadline) nếu makespan > target_deadline.
     """
+    project_start_date = payload.calendar.project_start_date if payload.calendar is not None else None
     if payload.calendar is not None:
-        errors = calendar_range_errors(payload.calendar, sum(task.duration for task in payload.ir.tasks))
+        total_days = sum(task.duration for task in payload.ir.tasks)
+        upper_estimate = total_days * 2 + len(payload.ir.work_calendar.holidays) + 30 if payload.ir.work_calendar.exclude_weekends else total_days
+        errors = calendar_range_errors(payload.calendar, upper_estimate)
         if errors:
             raise HTTPException(status_code=422, detail=errors[0])
     time_limit = payload.time_limit_sec if payload.time_limit_sec and payload.time_limit_sec > 0 else 10.0
     started = time.perf_counter()
     validate_ir(payload.ir, require_assignments=payload.scheduling_mode == "member")
     validate_ms = (time.perf_counter() - started) * 1000
-    result = solve_schedule(payload.ir, time_limit_sec=time_limit, scheduling_mode=payload.scheduling_mode)
-    trace = build_solve_trace(payload.ir, result, validate_ms)
+    result = solve_schedule(
+        payload.ir,
+        time_limit_sec=time_limit,
+        scheduling_mode=payload.scheduling_mode,
+        project_start_date=project_start_date,
+    )
+    trace = build_solve_trace(payload.ir, result, validate_ms, project_start_date=project_start_date)
     log_trace("/api/solve", payload.ir, result, trace)
 
     rescue_suggestions: list[str] = []
@@ -489,4 +508,22 @@ def validate_reschedule(payload: RescheduleRequest):
 @app.post("/api/reschedule", response_model=RescheduleResult)
 def reschedule(payload: RescheduleRequest):
     return reschedule_project(payload.ir, payload.calendar, payload.progress, payload.time_limit_sec)
+
+
+@app.post("/api/auto-assign", response_model=AutoAssignResponse)
+def auto_assign(payload: AutoAssignRequest):
+    """Tự động phân công & cân bằng tải công việc bằng CP-SAT theo kỹ năng và lịch bận."""
+    return auto_assign_schedule(payload)
+
+
+@app.post("/api/what-if", response_model=WhatIfResponse)
+def what_if(payload: WhatIfRequest):
+    """Mô phỏng kịch bản Nếu–Thì (What-If Sandbox) mà không làm đổi dự án hiện tại."""
+    return simulate_what_if(payload)
+
+
+@app.post("/api/rescue", response_model=RescueResponse)
+def deadline_rescue(payload: RescueRequest):
+    """Tự động tìm Top 3 phương án cứu trễ hạn bằng CP-SAT kèm patch áp dụng 1 chạm."""
+    return propose_deadline_rescue(payload)
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import List, Dict, Literal
 
 from project_calendar import CalendarDate
@@ -12,9 +12,42 @@ def canonical_dependency_ids(dependencies: list[str]) -> list[str]:
     return list(dict.fromkeys(dependencies))
 
 
+def canonical_tags(tags: list[str]) -> list[str]:
+    """Chuẩn hóa danh sách kỹ năng/vai trò: loại khoảng trắng thừa và trùng lặp."""
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for raw in tags:
+        tag = raw.strip()
+        key = tag.casefold()
+        if tag and key not in seen:
+            seen.add(key)
+            cleaned.append(tag)
+    return cleaned
+
+
+class DateRange(BaseModel):
+    start_date: CalendarDate = Field(description="Ngày bắt đầu nghỉ/bận (tính cả ngày này)")
+    end_date: CalendarDate = Field(description="Ngày kết thúc nghỉ/bận (tính cả ngày này)")
+    note: str = Field(default="", description="Ghi chú ngắn (VD: Bận thi cuối kỳ)")
+
+    @model_validator(mode="after")
+    def validate_order(self) -> "DateRange":
+        if self.end_date < self.start_date:
+            raise ValueError("Ngày kết thúc khoảng bận không được trước ngày bắt đầu.")
+        return self
+
+
+class WorkCalendarConfig(BaseModel):
+    exclude_weekends: bool = Field(default=False, description="Bỏ qua Thứ 7 và Chủ nhật khi xếp lịch")
+    holidays: List[CalendarDate] = Field(default_factory=list, description="Danh sách ngày nghỉ lễ chung của nhóm")
+
+
 class ProjectMember(BaseModel):
     id: str = Field(min_length=1, pattern=r"^\S+$", description="Mã thành viên ổn định, không chứa khoảng trắng")
     name: str = Field(min_length=1, description="Tên hiển thị của thành viên")
+    skills: List[str] = Field(default_factory=list, description="Vai trò / kỹ năng của thành viên (VD: Frontend, Backend, Design, QA)")
+    unavailable_ranges: List[DateRange] = Field(default_factory=list, description="Các khoảng ngày bận riêng của thành viên")
+    _canonicalize_skills = field_validator("skills")(canonical_tags)
 
 
 class Task(BaseModel):
@@ -33,7 +66,9 @@ class Task(BaseModel):
     assignee_id: str | None = Field(
         default=None, description="ID thành viên do người dùng phân công; null nếu chưa phân công"
     )
+    required_skills: List[str] = Field(default_factory=list, description="Kỹ năng cần có để nhận công việc này")
     _canonicalize_dependencies = field_validator("dependencies")(canonical_dependency_ids)
+    _canonicalize_skills = field_validator("required_skills")(canonical_tags)
 
 
 # team_capacity, kanban_config và kanban_stage duy trì hợp đồng WIP hiện tại.
@@ -49,6 +84,7 @@ class SchedulingIR(BaseModel):
     kanban_config: KanbanConfig = Field(description="Cấu hình quy trình Kanban")
     tasks: List[Task] = Field(description="Danh sách toàn bộ các công việc cần làm")
     members: List[ProjectMember] = Field(default_factory=list, description="Danh sách thành viên dự án")
+    work_calendar: WorkCalendarConfig = Field(default_factory=WorkCalendarConfig, description="Cấu hình lịch làm việc thực tế (cuối tuần, ngày lễ)")
 
 
 class TaskProgress(BaseModel):
