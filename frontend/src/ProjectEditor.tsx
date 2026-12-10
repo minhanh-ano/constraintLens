@@ -118,6 +118,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
         <span className="badge tabular-nums">{members.length}</span>
       </div>
       {members.length === 0 && <p className="text-xs text-zinc-400">Thêm tên các bạn trong nhóm, mỗi bạn sẽ có một màu giấy note riêng.</p>}
+      {members.length > 0 && onAvatar && <p className="text-xs text-zinc-400">Bấm vào hình tròn cạnh tên để chọn màu note, emoji hoặc ảnh của bạn ấy.</p>}
       <ul className="member-list divide-y divide-zinc-800">
         {members.map((member) => (
           <li key={member.id} className="py-1.5 pr-1">
