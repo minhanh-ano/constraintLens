@@ -118,6 +118,22 @@ class ParserDraftTests(unittest.TestCase):
             parse_kanban_prompt("Build and verify", "test-key")
 
 
+class PresetLibraryTests(unittest.TestCase):
+    def test_presets_are_student_projects_that_follow_a_lifecycle(self):
+        from validator import validate_ir
+
+        self.assertGreaterEqual(len(DEMO_SCENARIOS), 4)
+        self.assertEqual(next(iter(DEMO_SCENARIOS)), "Đồ án môn học")
+        for name, preset in DEMO_SCENARIOS.items():
+            with self.subTest(preset=name):
+                self.assertEqual(validate_ir(preset), [])
+                self.assertNotIn("commerce", preset.project_name.casefold())
+                # Mỗi giai đoạn của vòng đời đều có việc, và việc đầu tiên không chờ ai.
+                used = {task.kanban_stage for task in preset.tasks}
+                self.assertEqual(used, set(preset.kanban_config.stages))
+                self.assertEqual(preset.tasks[0].dependencies, [])
+
+
 class ApiCompatibilityTests(unittest.IsolatedAsyncioTestCase):
     async def test_presets_and_validation_modes(self):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:

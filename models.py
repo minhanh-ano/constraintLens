@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import List, Dict, Literal
 
 from project_calendar import CalendarDate
@@ -12,9 +12,42 @@ def canonical_dependency_ids(dependencies: list[str]) -> list[str]:
     return list(dict.fromkeys(dependencies))
 
 
+def canonical_tags(tags: list[str]) -> list[str]:
+    """Chuẩn hóa danh sách kỹ năng/vai trò: loại khoảng trắng thừa và trùng lặp."""
+    seen: set[str] = set()
+    cleaned: list[str] = []
+    for raw in tags:
+        tag = raw.strip()
+        key = tag.casefold()
+        if tag and key not in seen:
+            seen.add(key)
+            cleaned.append(tag)
+    return cleaned
+
+
+class DateRange(BaseModel):
+    start_date: CalendarDate = Field(description="Ngày bắt đầu nghỉ/bận (tính cả ngày này)")
+    end_date: CalendarDate = Field(description="Ngày kết thúc nghỉ/bận (tính cả ngày này)")
+    note: str = Field(default="", description="Ghi chú ngắn (VD: Bận thi cuối kỳ)")
+
+    @model_validator(mode="after")
+    def validate_order(self) -> "DateRange":
+        if self.end_date < self.start_date:
+            raise ValueError("Ngày kết thúc khoảng bận không được trước ngày bắt đầu.")
+        return self
+
+
+class WorkCalendarConfig(BaseModel):
+    exclude_weekends: bool = Field(default=False, description="Bỏ qua Thứ 7 và Chủ nhật khi xếp lịch")
+    holidays: List[CalendarDate] = Field(default_factory=list, description="Danh sách ngày nghỉ lễ chung của nhóm")
+
+
 class ProjectMember(BaseModel):
     id: str = Field(min_length=1, pattern=r"^\S+$", description="Mã thành viên ổn định, không chứa khoảng trắng")
     name: str = Field(min_length=1, description="Tên hiển thị của thành viên")
+    skills: List[str] = Field(default_factory=list, description="Vai trò / kỹ năng của thành viên (VD: Frontend, Backend, Design, QA)")
+    unavailable_ranges: List[DateRange] = Field(default_factory=list, description="Các khoảng ngày bận riêng của thành viên")
+    _canonicalize_skills = field_validator("skills")(canonical_tags)
 
 
 class Task(BaseModel):
@@ -31,9 +64,37 @@ class Task(BaseModel):
     )
     status: KanbanStatus = Field(default="To Do", description="Trạng thái Kanban hiện tại")
     assignee_id: str | None = Field(
-        default=None, description="ID thành viên do người dùng phân công; null nếu chưa phân công"
+        default=None, description="ID thành viên chính do người dùng phân công; null nếu chưa phân công"
     )
+    assignee_ids: List[str] = Field(
+        default_factory=list,
+        description="Danh sách tất cả thành viên cùng thực hiện công việc (khi gán từ 2 người trở lên cho việc khó)",
+    )
+    required_skills: List[str] = Field(default_factory=list, description="Kỹ năng cần có để nhận công việc này")
     _canonicalize_dependencies = field_validator("dependencies")(canonical_dependency_ids)
+    _canonicalize_skills = field_validator("required_skills")(canonical_tags)
+
+    @model_validator(mode="after")
+    def sync_assignees(self) -> "Task":
+        cleaned = list(dict.fromkeys(mid.strip() for mid in self.assignee_ids if mid and mid.strip()))
+        if self.assignee_id is not None:
+            lead = self.assignee_id.strip()
+            self.assignee_id = lead or None
+        if self.assignee_id and cleaned:
+            if self.assignee_id not in cleaned:
+                cleaned = [self.assignee_id, *cleaned]
+        elif not self.assignee_id and cleaned:
+            self.assignee_id = cleaned[0]
+        # Chỉ giữ danh sách assignee_ids khi có từ 2 người trở lên để tương thích tuyệt đối với code/test chỉ sửa assignee_id.
+        self.assignee_ids = cleaned if len(cleaned) > 1 else []
+        return self
+
+    def effective_assignee_ids(self) -> list[str]:
+        """Trả về toàn bộ ID thành viên phụ trách công việc này (không trùng, giữ người chính đầu tiên)."""
+        if self.assignee_ids:
+            ordered = [self.assignee_id, *self.assignee_ids] if self.assignee_id else list(self.assignee_ids)
+            return list(dict.fromkeys(mid for mid in ordered if mid))
+        return [self.assignee_id] if self.assignee_id else []
 
 
 # team_capacity, kanban_config và kanban_stage duy trì hợp đồng WIP hiện tại.
@@ -49,6 +110,7 @@ class SchedulingIR(BaseModel):
     kanban_config: KanbanConfig = Field(description="Cấu hình quy trình Kanban")
     tasks: List[Task] = Field(description="Danh sách toàn bộ các công việc cần làm")
     members: List[ProjectMember] = Field(default_factory=list, description="Danh sách thành viên dự án")
+    work_calendar: WorkCalendarConfig = Field(default_factory=WorkCalendarConfig, description="Cấu hình lịch làm việc thực tế (cuối tuần, ngày lễ)")
 
 
 class TaskProgress(BaseModel):

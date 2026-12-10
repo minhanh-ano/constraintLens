@@ -925,6 +925,7 @@ def parse_kanban_prompt(user_text: str, api_key: str) -> SchedulingIR:
     genai_schema["properties"].pop("members")
     task_properties = genai_schema["properties"]["tasks"]["items"]["properties"]
     task_properties.pop("assignee_id")
+    task_properties.pop("assignee_ids", None)
     task_properties.pop("status")
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
@@ -939,6 +940,7 @@ def parse_kanban_prompt(user_text: str, api_key: str) -> SchedulingIR:
     ir.members = []
     for task in ir.tasks:
         task.assignee_id = None
+        task.assignee_ids = []
         task.status = "To Do"
 
     # 4. Hậu xử lý: bổ sung wip_limits nếu schema constraint khiến dict trả về rỗng

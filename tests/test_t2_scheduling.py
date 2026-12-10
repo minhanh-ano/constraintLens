@@ -272,12 +272,12 @@ class SchedulingApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_preset_can_be_assigned_validated_and_rescheduled_in_member_mode(self):
         presets = (await self.client.get("/api/presets")).raise_for_status().json()
-        ir = next(draft for draft in presets.values() if draft["project_name"] == "Đồ án Web E-Commerce")
+        ir = next(draft for draft in presets.values() if draft["project_name"] == "Đồ án: App đặt phòng tự học")
         self.assertEqual(ir["members"], [])
         self.assertTrue(all(task["assignee_id"] is None for task in ir["tasks"]))
         ir["members"] = [{"id": name.lower(), "name": name} for name in "ABC"]
-        for task, assignee in zip(ir["tasks"], "abcabc", strict=True):
-            task["assignee_id"] = assignee
+        for index, task in enumerate(ir["tasks"]):
+            task["assignee_id"] = "abc"[index % 3]
 
         async def validate_and_solve():
             validation = await self.client.post("/api/validate?require_assignments=true", json=ir)

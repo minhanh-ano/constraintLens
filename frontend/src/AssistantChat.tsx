@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ChatBubbleIcon } from "./MethodIcons";
 import type { FormEvent } from "react";
 import { LoaderCircle, MessageCircle, Send, X } from "lucide-react";
 
@@ -22,7 +23,7 @@ export function AssistantChat({ ask, onAction }: {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { from: "bot", text: "Chào bạn! Hỏi mình bằng câu thường nhé, ví dụ \"Ai làm API Backend Auth?\"." },
+    { from: "bot", text: "Chào bạn! Hỏi mình bằng câu thường nhé, ví dụ \"Ai đang ôm nhiều việc?\" hay \"Nhóm có kịp hạn không?\"." },
   ]);
   const list = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -49,7 +50,7 @@ export function AssistantChat({ ask, onAction }: {
   if (!open) {
     return (
       <button type="button" className="assistant-fab" onClick={() => setOpen(true)} aria-label="Hỏi trợ lý">
-        <MessageCircle size={20} aria-hidden="true" /> <span>Hỏi trợ lý</span>
+        <ChatBubbleIcon /> <span>Hỏi trợ lý</span>
       </button>
     );
   }

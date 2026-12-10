@@ -37,6 +37,15 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(reply.intent, "project_status")
         self.assertIn("Tất cả công việc đều đã có người phụ trách", reply.answer)
 
+    def test_workload_question_names_busiest_member(self):
+        for message in ("Ai đang quá tải?", "ai ôm nhiều việc nhất", "chia việc có đều không"):
+            reply = answer(AssistantRequest(message=message, project=project()))
+            self.assertEqual(reply.intent, "workload", message)
+        reply = answer(AssistantRequest(message="Ai đang quá tải?", project=project()))
+        # Việc chưa xong: Bình 4 ngày (T3), Chi 3, An 3, Dũng 0.
+        self.assertIn("Bình 4 ngày", reply.answer)
+        self.assertIn("Dũng 0 ngày", reply.answer)
+
     def test_labeled_sets_stay_above_90_percent(self):
         fixture = project()
         for name in ("dev", "holdout", "blind"):
