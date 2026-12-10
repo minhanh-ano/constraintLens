@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import logging
 import time
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from models import SchedulingIR
-from solver import ScheduleResult
+from solver import ScheduleResult, _member_blocked_offsets, has_calendar_constraints
 
 logger = logging.getLogger("constraintlens.trace")
 if not logger.handlers:
@@ -34,18 +35,26 @@ class TraceStep(BaseModel):
     duration_ms: float = 0.0
 
 
-def verify_schedule(ir: SchedulingIR, result: ScheduleResult) -> list[str]:
+def verify_schedule(ir: SchedulingIR, result: ScheduleResult, project_start_date: date | None = None) -> list[str]:
     """Soát lại lịch solver trả về; trả về danh sách vi phạm (rỗng là đạt)."""
     problems: list[str] = []
     tasks = {task.id: task for task in ir.tasks}
     planned = {item.id: item for item in result.scheduled_tasks}
+    use_calendar = has_calendar_constraints(ir, project_start_date)
+    member_map = {member.id: member for member in ir.members}
     for task_id, task in tasks.items():
         item = planned.get(task_id)
         if item is None:
             if task.status != "Done":
                 problems.append(f"Việc {task_id} không có trong lịch.")
             continue
-        if item.end_day - item.start_day != item.duration:
+        if use_calendar and project_start_date is not None:
+            member = member_map.get(item.assignee_id or "")
+            blocked = _member_blocked_offsets(ir, member, project_start_date, item.start_day, item.end_day)
+            work_days = sum(1 for d in range(item.start_day, item.end_day) if d not in blocked)
+            if work_days != item.duration or item.start_day in blocked or (item.end_day - 1) in blocked:
+                problems.append(f"Việc {task_id} có {work_days} ngày làm việc thực tế, không khớp thời lượng {item.duration} hoặc rơi vào ngày nghỉ.")
+        elif item.end_day - item.start_day != item.duration:
             problems.append(f"Việc {task_id} kéo dài {item.end_day - item.start_day} ngày, khác thời lượng {item.duration}.")
         for dep in task.dependencies:
             before = planned.get(dep)
@@ -63,7 +72,12 @@ def verify_schedule(ir: SchedulingIR, result: ScheduleResult) -> list[str]:
     return problems
 
 
-def build_solve_trace(ir: SchedulingIR, result: ScheduleResult, validate_ms: float) -> list[TraceStep]:
+def build_solve_trace(
+    ir: SchedulingIR,
+    result: ScheduleResult,
+    validate_ms: float,
+    project_start_date: date | None = None,
+) -> list[TraceStep]:
     solved = result.status in ("OPTIMAL", "FEASIBLE")
     input_errors = result.status == "INVALID_INPUT"
     steps = [TraceStep(
@@ -88,11 +102,11 @@ def build_solve_trace(ir: SchedulingIR, result: ScheduleResult, validate_ms: flo
         steps.append(TraceStep(stage="verify", label="Kiểm chứng lại", status="skipped", detail="Chưa có lịch để kiểm chứng."))
         return steps
     started = time.perf_counter()
-    problems = verify_schedule(ir, result)
+    problems = verify_schedule(ir, result, project_start_date=project_start_date)
     steps.append(TraceStep(
         stage="verify", label="Kiểm chứng lại",
         status="ok" if not problems else "error",
-        detail=("Đã soát lại: mọi việc đúng thứ tự tiên quyết, không ai bị xếp hai việc cùng lúc."
+        detail=("Đã soát lại: mọi việc đúng thứ tự tiên quyết, đúng lịch làm việc và không ai bị xếp hai việc cùng lúc."
                 if not problems else " ".join(problems[:3])),
         duration_ms=round((time.perf_counter() - started) * 1000, 2),
     ))

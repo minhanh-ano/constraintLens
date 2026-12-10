@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Trash2, UserRound, UsersRound, X } from "lucide-react";
+import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
+import { formatDate, parseDateInput } from "./calendar";
 import type { EditableTask } from "./draft";
-import type { KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+import type { DateRange, KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+
+const SKILL_PRESETS = ["Design", "Frontend", "Backend", "Testing", "QA", "DevOps"] as const;
 
 const STATUSES: KanbanStatus[] = ["To Do", "Doing", "Done"];
 const CATEGORY_TONES = ["blue", "violet", "teal", "amber", "pink", "indigo"] as const;
@@ -31,13 +34,20 @@ interface MembersProps {
   onAdd: (name: string) => void;
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
+  onUpdateMember?: (id: string, patch: Partial<ProjectMember>) => void;
 }
 
-export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersProps) {
+export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMember }: MembersProps) {
   const [newName, setNewName] = useState("");
   const [memberError, setMemberError] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [configuring, setConfiguring] = useState<string | null>(null);
+  const [customSkill, setCustomSkill] = useState("");
+  const [ptoStart, setPtoStart] = useState("");
+  const [ptoEnd, setPtoEnd] = useState("");
+  const [ptoNote, setPtoNote] = useState("");
+  const [ptoError, setPtoError] = useState("");
   const assigned = tasks.filter((task) => task.assignee_id === removing);
   const addInput = useRef<HTMLInputElement>(null);
 
@@ -45,6 +55,57 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
     const normalized = candidate.trim().toLocaleLowerCase("vi");
     return members.some((member) => member.id !== ignoreId && member.name.trim().toLocaleLowerCase("vi") === normalized);
   };
+
+  function toggleMemberSkill(member: ProjectMember, skill: string) {
+    if (!onUpdateMember) return;
+    const current = member.skills ?? [];
+    const exists = current.some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+    const next = exists
+      ? current.filter((s) => s.toLocaleLowerCase("vi") !== skill.toLocaleLowerCase("vi"))
+      : [...current, skill];
+    onUpdateMember(member.id, { skills: next });
+  }
+
+  function addCustomSkill(member: ProjectMember) {
+    const trimmed = customSkill.trim();
+    if (!trimmed || !onUpdateMember) return;
+    const current = member.skills ?? [];
+    if (!current.some((s) => s.toLocaleLowerCase("vi") === trimmed.toLocaleLowerCase("vi"))) {
+      onUpdateMember(member.id, { skills: [...current, trimmed] });
+    }
+    setCustomSkill("");
+  }
+
+  function addPtoRange(member: ProjectMember) {
+    if (!onUpdateMember) return;
+    const startIso = parseDateInput(ptoStart);
+    const endIso = parseDateInput(ptoEnd || ptoStart);
+    if (!startIso) {
+      setPtoError("Nhập ngày bắt đầu bận theo DD/MM/YYYY.");
+      return;
+    }
+    if (!endIso) {
+      setPtoError("Nhập ngày kết thúc bận theo DD/MM/YYYY.");
+      return;
+    }
+    if (endIso < startIso) {
+      setPtoError("Ngày kết thúc bận không được trước ngày bắt đầu.");
+      return;
+    }
+    setPtoError("");
+    const nextRange: DateRange = { start_date: startIso, end_date: endIso, note: ptoNote.trim() };
+    onUpdateMember(member.id, { unavailable_ranges: [...(member.unavailable_ranges ?? []), nextRange] });
+    setPtoStart("");
+    setPtoEnd("");
+    setPtoNote("");
+  }
+
+  function removePtoRange(member: ProjectMember, index: number) {
+    if (!onUpdateMember) return;
+    onUpdateMember(member.id, {
+      unavailable_ranges: (member.unavailable_ranges ?? []).filter((_, idx) => idx !== index),
+    });
+  }
 
   return (
     <section aria-labelledby="members-heading" className="space-y-2.5">
@@ -77,11 +138,91 @@ export function Members({ members, tasks, onAdd, onRename, onRemove }: MembersPr
             ) : (
               <div className="flex items-center gap-2">
                 <span className="avatar" data-note-tone={String(members.indexOf(member) % NOTE_TONES)} aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
-                <span className="min-w-0 flex-1 break-words text-sm">{member.name}</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-medium">{member.name}</span>
+                  {((member.skills?.length ?? 0) > 0 || (member.unavailable_ranges?.length ?? 0) > 0) && (
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      {(member.skills ?? []).map((skill) => <span key={skill} className="badge badge-accent">{skill}</span>)}
+                      {(member.unavailable_ranges?.length ?? 0) > 0 && (
+                        <span className="badge badge-warning">{member.unavailable_ranges!.length} lịch bận</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {onUpdateMember && (
+                  <button type="button" className="button quiet icon-button"
+                    aria-label={`Kỹ năng và ngày bận của ${member.name}`}
+                    aria-expanded={configuring === member.id}
+                    title="Kỹ năng & ngày bận riêng"
+                    onClick={() => {
+                      setRemoving(null);
+                      setPtoError("");
+                      setConfiguring((current) => current === member.id ? null : member.id);
+                    }}>
+                    <CalendarOff size={14} aria-hidden="true" />
+                  </button>
+                )}
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
-                  onClick={() => { setRemoving(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
+                  onClick={() => { setRemoving(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
                 <button className="button quiet icon-button" aria-label={`Xóa thành viên ${member.name}`} title="Xóa thành viên"
-                  onClick={() => setRemoving(member.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                  onClick={() => { setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+              </div>
+            )}
+            {configuring === member.id && onUpdateMember && (
+              <div className="member-config-panel" role="region" aria-label={`Cấu hình kỹ năng và ngày bận cho ${member.name}`}>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[var(--ink)]"><Tag size={12} className="mr-1 inline" aria-hidden="true" />Kỹ năng / Vai trò</p>
+                  <div className="flex flex-wrap gap-1">
+                    {SKILL_PRESETS.map((skill) => {
+                      const active = (member.skills ?? []).some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+                      return (
+                        <button key={skill} type="button" className="filter-chip" aria-pressed={active}
+                          onClick={() => toggleMemberSkill(member, skill)}>{skill}</button>
+                      );
+                    })}
+                    {(member.skills ?? []).filter((s) => !SKILL_PRESETS.some((p) => p.toLocaleLowerCase("vi") === s.toLocaleLowerCase("vi"))).map((skill) => (
+                      <button key={skill} type="button" className="filter-chip" aria-pressed={true}
+                        onClick={() => toggleMemberSkill(member, skill)}>{skill} ×</button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input className="control min-w-0 flex-1" maxLength={40} placeholder="Thêm kỹ năng khác (VD: Mobile)"
+                      aria-label={`Thêm kỹ năng cho ${member.name}`} value={customSkill}
+                      onChange={(event) => setCustomSkill(event.target.value)}
+                      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addCustomSkill(member); } }} />
+                    <button type="button" className="button" disabled={!customSkill.trim()} onClick={() => addCustomSkill(member)}>Thêm</button>
+                  </div>
+                </div>
+                <div className="space-y-1.5 border-t border-[var(--line)] pt-2">
+                  <p className="text-xs font-semibold text-[var(--ink)]"><CalendarOff size={12} className="mr-1 inline" aria-hidden="true" />Ngày bận riêng (CP-SAT tự né)</p>
+                  {(member.unavailable_ranges ?? []).length > 0 && (
+                    <ul className="space-y-1">
+                      {(member.unavailable_ranges ?? []).map((rng, idx) => (
+                        <li key={`${rng.start_date}-${rng.end_date}-${idx}`} className="flex items-center justify-between gap-2 rounded bg-[var(--inset)] px-2 py-1 text-xs">
+                          <span>
+                            {formatDate(rng.start_date)}{rng.end_date !== rng.start_date ? ` – ${formatDate(rng.end_date)}` : ""}
+                            {rng.note ? ` · ${rng.note}` : ""}
+                          </span>
+                          <button type="button" className="text-link text-rose-300" aria-label={`Xóa lịch bận ${idx + 1}`}
+                            onClick={() => removePtoRange(member, idx)}>Xóa</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <input className="control" placeholder="Từ DD/MM/YYYY" aria-label={`Ngày bắt đầu bận của ${member.name}`}
+                      value={ptoStart} onChange={(event) => { setPtoError(""); setPtoStart(event.target.value); }} />
+                    <input className="control" placeholder="Đến DD/MM/YYYY" aria-label={`Ngày kết thúc bận của ${member.name}`}
+                      value={ptoEnd} onChange={(event) => { setPtoError(""); setPtoEnd(event.target.value); }} />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input className="control min-w-0 flex-1" maxLength={60} placeholder="Lý do (VD: Bận thi)"
+                      aria-label={`Lý do bận của ${member.name}`} value={ptoNote}
+                      onChange={(event) => setPtoNote(event.target.value)} />
+                    <button type="button" className="button" disabled={!ptoStart.trim()} onClick={() => addPtoRange(member)}>Thêm ngày bận</button>
+                  </div>
+                  {ptoError && <p className="date-error" role="alert">{ptoError}</p>}
+                </div>
               </div>
             )}
             {removing === member.id && (
@@ -760,6 +901,26 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
             <input {...validationProps("category")} required maxLength={draftReview ? 180 : undefined} className="control w-full" value={taskCategory(fields)}
               onChange={(event) => setFields({ ...fields, category: event.target.value })} />
           </label>
+          {!draftReview && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-semibold text-[var(--ink)]">Kỹ năng cần có (tùy chọn, dùng cho tự động phân công)</legend>
+              <div className="flex flex-wrap gap-1">
+                {SKILL_PRESETS.map((skill) => {
+                  const req = ("required_skills" in fields && Array.isArray(fields.required_skills) ? fields.required_skills : []) as string[];
+                  const active = req.some((s) => s.toLocaleLowerCase("vi") === skill.toLocaleLowerCase("vi"));
+                  return (
+                    <button key={skill} type="button" className="filter-chip" aria-pressed={active}
+                      onClick={() => {
+                        const next = active
+                          ? req.filter((s) => s.toLocaleLowerCase("vi") !== skill.toLocaleLowerCase("vi"))
+                          : [...req, skill];
+                        setFields({ ...fields, required_skills: next });
+                      }}>{skill}</button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           {draftReview?.duration && (
             <label className="flex items-center gap-2 text-xs text-amber-200">
               <input type="checkbox" checked={durationReviewed} onChange={(event) => setDurationReviewed(event.target.checked)} />

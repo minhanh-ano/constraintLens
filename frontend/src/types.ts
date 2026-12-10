@@ -11,9 +11,22 @@
 
 export type KanbanStatus = 'To Do' | 'Doing' | 'Done';
 
+export interface DateRange {
+  start_date: string;
+  end_date: string;
+  note?: string;
+}
+
+export interface WorkCalendarConfig {
+  exclude_weekends: boolean;
+  holidays: string[];
+}
+
 export interface ProjectMember {
   id: string;
   name: string;
+  skills?: string[];
+  unavailable_ranges?: DateRange[];
 }
 
 /**
@@ -35,6 +48,7 @@ export interface Task {
   category?: string;
   status?: KanbanStatus;
   assignee_id?: string | null;
+  required_skills?: string[];
 }
 
 export interface TaskDurationSuggestion {
@@ -68,6 +82,8 @@ export interface SchedulingIR {
   tasks: Task[];
   /** Có thể bỏ qua trong payload cũ hoặc bản nháp chưa có thành viên */
   members?: ProjectMember[];
+  /** Cấu hình lịch làm việc thực tế (nghỉ cuối tuần, ngày lễ) */
+  work_calendar?: WorkCalendarConfig;
 }
 
 
@@ -305,5 +321,104 @@ export interface HelpAnswer {
   topic: string | null;
   answer: string;
   suggestions: HelpSuggestion[];
+}
+
+// ============================================================================
+// 4. PHASE 2: AUTO-ASSIGN, WHAT-IF SANDBOX & AUTOMATED DEADLINE RESCUE
+// ============================================================================
+
+export interface AutoAssignRequest {
+  ir: SchedulingIR;
+  calendar?: ProjectCalendar | null;
+  reassign_existing?: boolean;
+  locked_task_ids?: string[];
+  time_limit_sec?: number;
+}
+
+export interface AssignmentChange {
+  task_id: string;
+  task_name: string;
+  previous_assignee_id: string | null;
+  new_assignee_id: string;
+  new_assignee_name: string;
+  matched_skills: string[];
+}
+
+export interface MemberLoadSummary {
+  member_id: string;
+  member_name: string;
+  total_days: number;
+  task_count: number;
+}
+
+export interface AutoAssignResponse {
+  status: string;
+  assignments: Record<string, string>;
+  changes: AssignmentChange[];
+  member_loads: MemberLoadSummary[];
+  workload_spread: number;
+  makespan: number;
+  warnings: string[];
+  errors: string[];
+  result: ScheduleResult | null;
+  calendar: CalendarFinish | null;
+}
+
+export interface WhatIfRequest {
+  ir: SchedulingIR;
+  calendar: ProjectCalendar;
+  extra_members?: ProjectMember[];
+  duration_deltas?: Record<string, number>;
+  dropped_task_ids?: string[];
+  reassignments?: Record<string, string>;
+  exclude_weekends?: boolean | null;
+  auto_assign_extra?: boolean;
+  time_limit_sec?: number;
+}
+
+export interface WhatIfResponse {
+  status: string;
+  baseline_makespan: number;
+  simulated_makespan: number;
+  makespan_delta: number;
+  baseline_calendar: CalendarFinish;
+  simulated_calendar: CalendarFinish;
+  baseline_result: ScheduleResult;
+  simulated_result: ScheduleResult;
+  simulated_ir: SchedulingIR;
+  summary: string;
+  errors: string[];
+}
+
+export interface RescuePatch {
+  assignments?: Record<string, string> | null;
+  duration_updates?: Record<string, number> | null;
+  add_member?: ProjectMember | null;
+  new_deadline?: string | null;
+}
+
+export interface RescueOption {
+  id: string;
+  kind: "auto_reassign" | "add_member" | "reduce_duration" | "extend_deadline";
+  title: string;
+  description: string;
+  days_saved: number;
+  new_makespan: number;
+  new_final_work_date: string | null;
+  meets_deadline: boolean;
+  patch: RescuePatch;
+}
+
+export interface RescueRequest {
+  ir: SchedulingIR;
+  calendar: ProjectCalendar;
+  locked_task_ids?: string[];
+  time_limit_sec?: number;
+}
+
+export interface RescueResponse {
+  base_makespan: number;
+  days_late: number;
+  options: RescueOption[];
 }
 

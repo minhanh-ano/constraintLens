@@ -1,0 +1,177 @@
+import unittest
+from datetime import date
+
+from fastapi.testclient import TestClient
+
+import api
+from decision_trace import verify_schedule
+from models import DateRange, KanbanConfig, ProjectMember, SchedulingIR, Task, WorkCalendarConfig
+from phase2_cpsat import (
+    AutoAssignRequest,
+    RescueRequest,
+    WhatIfRequest,
+    auto_assign_schedule,
+    propose_deadline_rescue,
+    simulate_what_if,
+)
+from project_calendar import ProjectCalendar, date_at_offset
+from solver import solve_schedule
+
+
+def _sample_ir(
+    *,
+    members: list[ProjectMember] | None = None,
+    tasks: list[Task] | None = None,
+    exclude_weekends: bool = False,
+    holidays: list[date] | None = None,
+) -> SchedulingIR:
+    return SchedulingIR(
+        project_name="Phase 2 CP-SAT Test",
+        team_capacity=max(1, len(members or [])),
+        kanban_config=KanbanConfig(stages=["Design", "Coding", "Testing"], wip_limits={}),
+        members=members or [
+            ProjectMember(id="M1", name="An", skills=["Design", "Frontend"]),
+            ProjectMember(id="M2", name="Bình", skills=["Backend"]),
+            ProjectMember(id="M3", name="Chi", skills=["Testing", "Frontend"]),
+        ],
+        tasks=tasks or [
+            Task(id="T1", name="UI Design", duration=2, dependencies=[], kanban_stage="Design", assignee_id="M1", required_skills=["Design"]),
+            Task(id="T2", name="API Auth", duration=3, dependencies=[], kanban_stage="Coding", assignee_id="M2", required_skills=["Backend"]),
+            Task(id="T3", name="Web Checkout", duration=2, dependencies=["T1", "T2"], kanban_stage="Coding", assignee_id="M1", required_skills=["Frontend"]),
+            Task(id="T4", name="QA Test", duration=2, dependencies=["T3"], kanban_stage="Testing", assignee_id="M3", required_skills=["Testing"]),
+        ],
+        work_calendar=WorkCalendarConfig(exclude_weekends=exclude_weekends, holidays=holidays or []),
+    )
+
+
+class Phase2WorkingCalendarTests(unittest.TestCase):
+    def test_exclude_weekends_skips_saturday_sunday_and_handles_long_task(self):
+        # 2026-12-11 là Thứ Sáu; việc dài 7 ngày làm việc phải đi qua 2 kỳ cuối tuần:
+        # T6(11), [T7,CN], T2-T6(14-18 = 5 ngày), [T7,CN], T2(21 = ngày thứ 7) -> end_day_exclusive = 11 (22/12)
+        start = date(2026, 12, 11)
+        ir = _sample_ir(
+            members=[ProjectMember(id="M1", name="An")],
+            tasks=[Task(id="T1", name="Long Work", duration=7, dependencies=[], kanban_stage="Coding", assignee_id="M1")],
+            exclude_weekends=True,
+        )
+        res = solve_schedule(ir, scheduling_mode="member", project_start_date=start)
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(res.scheduled_tasks[0].start_day, 0)
+        self.assertEqual(res.scheduled_tasks[0].end_day, 11)
+        self.assertEqual(date_at_offset(start, res.scheduled_tasks[0].end_day - 1), date(2026, 12, 21))
+        self.assertEqual(verify_schedule(ir, res, project_start_date=start), [])
+
+    def test_member_pto_and_holidays_are_avoided(self):
+        # Start Mon 2026-12-14; holiday 15/12; An PTO 16-17/12; task 2 ngày -> làm 14/12 và 18/12 (end_day=5)
+        start = date(2026, 12, 14)
+        ir = _sample_ir(
+            members=[ProjectMember(
+                id="M1", name="An",
+                unavailable_ranges=[DateRange(start_date=date(2026, 12, 16), end_date=date(2026, 12, 17), note="Bận thi")],
+            )],
+            tasks=[Task(id="T1", name="Design", duration=2, dependencies=[], kanban_stage="Design", assignee_id="M1")],
+            holidays=[date(2026, 12, 15)],
+        )
+        res = solve_schedule(ir, scheduling_mode="member", project_start_date=start)
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(res.scheduled_tasks[0].start_day, 0)
+        self.assertEqual(res.scheduled_tasks[0].end_day, 5)
+        self.assertEqual(verify_schedule(ir, res, project_start_date=start), [])
+
+
+class Phase2AutoAssignTests(unittest.TestCase):
+    def test_auto_assign_matches_skills_and_balances_workload(self):
+        members = [
+            ProjectMember(id="M1", name="An", skills=["Design"]),
+            ProjectMember(id="M2", name="Bình", skills=["Backend"]),
+            ProjectMember(id="M3", name="Chi", skills=["Backend"]),
+        ]
+        tasks = [
+            Task(id="T1", name="UI", duration=2, dependencies=[], kanban_stage="Design", required_skills=["Design"]),
+            Task(id="T2", name="API A", duration=3, dependencies=[], kanban_stage="Coding", required_skills=["Backend"]),
+            Task(id="T3", name="API B", duration=3, dependencies=[], kanban_stage="Coding", required_skills=["Backend"]),
+        ]
+        ir = _sample_ir(members=members, tasks=tasks)
+        res = auto_assign_schedule(AutoAssignRequest(ir=ir, reassign_existing=True))
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(res.assignments["T1"], "M1")
+        # T2 và T3 phải chia đều cho M2 và M3 (mỗi người 1 việc -> makespan=3, spread=1)
+        self.assertNotEqual(res.assignments["T2"], res.assignments["T3"])
+        self.assertEqual({res.assignments["T2"], res.assignments["T3"]}, {"M2", "M3"})
+        self.assertEqual(res.makespan, 3)
+        self.assertEqual(res.workload_spread, 1)
+
+    def test_auto_assign_preserves_locked_and_warns_on_missing_skill(self):
+        members = [ProjectMember(id="M1", name="An", skills=["Design"]), ProjectMember(id="M2", name="Bình", skills=["Backend"])]
+        tasks = [
+            Task(id="T1", name="Locked", duration=2, dependencies=[], kanban_stage="Design", assignee_id="M1", status="Doing"),
+            Task(id="T2", name="Quantum ML", duration=2, dependencies=[], kanban_stage="Coding", required_skills=["Quantum"]),
+        ]
+        ir = _sample_ir(members=members, tasks=tasks)
+        res = auto_assign_schedule(AutoAssignRequest(ir=ir, reassign_existing=True, locked_task_ids=["T1"]))
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(res.assignments["T1"], "M1")
+        self.assertTrue(any("Quantum" in w for w in res.warnings))
+
+
+class Phase2WhatIfAndRescueTests(unittest.TestCase):
+    def test_what_if_adding_member_reduces_makespan(self):
+        # 1 người làm 2 việc song song 4 + 4 = 8 ngày; thêm 1 người giả định -> còn 4 ngày
+        ir = _sample_ir(
+            members=[ProjectMember(id="M1", name="An")],
+            tasks=[
+                Task(id="T1", name="Module A", duration=4, dependencies=[], kanban_stage="Coding", assignee_id="M1"),
+                Task(id="T2", name="Module B", duration=4, dependencies=[], kanban_stage="Coding", assignee_id="M1"),
+            ],
+        )
+        cal = ProjectCalendar(project_start_date=date(2026, 12, 14), target_deadline_date=date(2026, 12, 18))
+        res = simulate_what_if(WhatIfRequest(
+            ir=ir, calendar=cal,
+            extra_members=[ProjectMember(id="M2", name="Bình")],
+            auto_assign_extra=True,
+        ))
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(res.baseline_makespan, 8)
+        self.assertEqual(res.simulated_makespan, 4)
+        self.assertEqual(res.makespan_delta, -4)
+
+    def test_deadline_rescue_returns_actionable_top3_options(self):
+        # Cả 2 việc độc lập (4 ngày, 4 ngày) giao hết cho M1 dù M2 rảnh -> makespan=8, deadline=5 ngày (trễ 3 ngày)
+        ir = _sample_ir(
+            members=[ProjectMember(id="M1", name="An"), ProjectMember(id="M2", name="Bình")],
+            tasks=[
+                Task(id="T1", name="Module A", duration=4, dependencies=[], kanban_stage="Coding", assignee_id="M1"),
+                Task(id="T2", name="Module B", duration=4, dependencies=[], kanban_stage="Coding", assignee_id="M1"),
+            ],
+        )
+        cal = ProjectCalendar(project_start_date=date(2026, 12, 14), target_deadline_date=date(2026, 12, 18))
+        res = propose_deadline_rescue(RescueRequest(ir=ir, calendar=cal))
+        self.assertEqual(res.base_makespan, 8)
+        self.assertEqual(res.days_late, 3)
+        self.assertGreaterEqual(len(res.options), 2)
+        self.assertLessEqual(len(res.options), 3)
+        # Phương án đầu tiên phải là tái phân công đạt deadline (giảm 4 ngày)
+        self.assertEqual(res.options[0].kind, "auto_reassign")
+        self.assertTrue(res.options[0].meets_deadline)
+        self.assertEqual(res.options[0].days_saved, 4)
+
+    def test_phase2_api_endpoints_work_end_to_end(self):
+        client = TestClient(api.app)
+        ir = _sample_ir().model_dump(mode="json")
+        cal = {"project_start_date": "2026-12-14", "target_deadline_date": "2026-12-16"}
+
+        r_auto = client.post("/api/auto-assign", json={"ir": ir, "calendar": cal, "reassign_existing": True})
+        self.assertEqual(r_auto.status_code, 200)
+        self.assertEqual(r_auto.json()["status"], "OPTIMAL")
+
+        r_whatif = client.post("/api/what-if", json={"ir": ir, "calendar": cal, "duration_deltas": {"T2": -1}})
+        self.assertEqual(r_whatif.status_code, 200)
+        self.assertEqual(r_whatif.json()["status"], "OPTIMAL")
+
+        r_rescue = client.post("/api/rescue", json={"ir": ir, "calendar": cal})
+        self.assertEqual(r_rescue.status_code, 200)
+        self.assertGreater(len(r_rescue.json()["options"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,9 +18,89 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from ortools.sat.python import cp_model
 
-from models import SchedulingIR, KanbanConfig, ProgressSnapshot, Task
-from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, calendar_range_errors, date_at_offset, end_of_day_boundary
+from models import ProjectMember, SchedulingIR, KanbanConfig, ProgressSnapshot, Task
+from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, calendar_range_errors, date_at_offset, day_offset, end_of_day_boundary
 from validator import validate_ir, validate_progress
+
+
+def has_calendar_constraints(ir: SchedulingIR, project_start_date: date | None) -> bool:
+    """True nếu dự án có bật nghỉ cuối tuần, ngày lễ hoặc ngày bận riêng của thành viên."""
+    if project_start_date is None:
+        return False
+    wc = ir.work_calendar
+    return wc.exclude_weekends or bool(wc.holidays) or any(m.unavailable_ranges for m in ir.members)
+
+
+def _member_blocked_offsets(
+    ir: SchedulingIR,
+    member: ProjectMember | None,
+    project_start_date: date,
+    boundary: int,
+    scan_end: int,
+) -> set[int]:
+    """Tập các offset ngày (tính từ project_start_date) mà thành viên không làm việc."""
+    blocked: set[int] = set()
+    wc = ir.work_calendar
+    if wc.exclude_weekends:
+        start_wd = project_start_date.weekday()
+        for d in range(boundary, scan_end):
+            if (start_wd + d) % 7 >= 5:  # 5=Thứ 7, 6=Chủ nhật
+                blocked.add(d)
+    for holiday in wc.holidays:
+        off = day_offset(project_start_date, holiday)
+        if boundary <= off < scan_end:
+            blocked.add(off)
+    if member is not None:
+        for rng in member.unavailable_ranges:
+            s_off = max(boundary, day_offset(project_start_date, rng.start_date))
+            e_off = min(scan_end - 1, day_offset(project_start_date, rng.end_date))
+            for d in range(s_off, e_off + 1):
+                blocked.add(d)
+    return blocked
+
+
+def compute_working_triples(
+    ir: SchedulingIR,
+    member: ProjectMember | None,
+    project_start_date: date,
+    boundary: int,
+    duration: int,
+    total_work_days: int,
+) -> tuple[list[tuple[int, int, int]], int]:
+    """
+    Tính toàn bộ bộ ba (start_day, end_day_exclusive, calendar_span) hợp lệ cho một việc
+    cần `duration` ngày làm việc thực tế, tự động né cuối tuần / ngày lễ / ngày bận cá nhân.
+    """
+    # Ước lượng khoảng quét an toàn đủ chứa toàn bộ ngày làm việc + ngày nghỉ/bận
+    pto_days = sum(
+        max(0, (r.end_date - r.start_date).days + 1)
+        for r in (member.unavailable_ranges if member else [])
+    )
+    weekend_pad = (total_work_days // 5 + 2) * 2 if ir.work_calendar.exclude_weekends else 0
+    scan_span = total_work_days + weekend_pad + len(ir.work_calendar.holidays) + pto_days + 14
+    scan_end = boundary + scan_span
+
+    while True:
+        blocked = _member_blocked_offsets(ir, member, project_start_date, boundary, scan_end)
+        work_days = [d for d in range(boundary, scan_end) if d not in blocked]
+        if len(work_days) >= total_work_days:
+            break
+        scan_end += max(30, total_work_days)
+
+    # Dùng tổng số ngày làm việc của toàn dự án làm giới hạn trên cho ngày bắt đầu
+    limit_count = min(len(work_days), total_work_days)
+    triples: list[tuple[int, int, int]] = []
+    max_end = boundary + duration
+    for idx in range(limit_count):
+        end_idx = idx + duration - 1
+        if end_idx >= len(work_days):
+            break
+        s = work_days[idx]
+        e = work_days[end_idx] + 1  # exclusive
+        triples.append((s, e, e - s))
+        if e > max_end:
+            max_end = e
+    return triples, max_end
 
 
 SchedulingMode = Literal["legacy", "member"]
@@ -149,6 +229,7 @@ def solve_schedule(
     time_limit_sec: float = 10.0,
     *,
     scheduling_mode: SchedulingMode | None = None,
+    project_start_date: date | None = None,
     deterministic_search: bool = False,
     random_seed: int = 1,
 ) -> ScheduleResult:
@@ -180,8 +261,8 @@ def solve_schedule(
         return _unscheduled(scheduling_mode, "INVALID_INPUT", t_start, errors)
 
     return _solve_intervals(ir, ir.tasks, {task.id: task.duration for task in ir.tasks}, scheduling_mode,
-                            time_limit_sec, t_start, deterministic_search=deterministic_search,
-                            random_seed=random_seed)
+                            time_limit_sec, t_start, project_start_date=project_start_date,
+                            deterministic_search=deterministic_search, random_seed=random_seed)
 
 
 def _unscheduled(mode: SchedulingMode, status: str, t_start: float, errors: list[str]) -> ScheduleResult:
@@ -200,18 +281,36 @@ def _solve_intervals(
     *,
     boundary: int = 0,
     completed_ends: dict[str, int] | None = None,
+    project_start_date: date | None = None,
     deterministic_search: bool = False,
     random_seed: int = 1,
 ) -> ScheduleResult:
     """Solve validated work intervals; historical ends are constants, never intervals."""
     use_members = scheduling_mode == "member"
     completed_ends = completed_ends or {}
+    use_calendar = use_members and has_calendar_constraints(ir, project_start_date)
+    total_work_days = sum(durations.values())
 
     # =========================================================================
     # BƯỚC 2: KHỞI TẠO MODEL CP-SAT VÀ BIẾN THỜI GIAN
     # =========================================================================
-    # horizon = tổng tất cả duration → giới hạn trên an toàn cho mọi biến thời gian
-    horizon = boundary + sum(durations.values())
+    task_triples: dict[str, list[tuple[int, int, int]]] = {}
+    if use_calendar:
+        assert project_start_date is not None
+        member_map = {m.id: m for m in ir.members}
+        horizon = boundary
+        for task in tasks:
+            member = member_map.get(task.assignee_id or "")
+            triples, max_e = compute_working_triples(
+                ir, member, project_start_date, boundary, durations[task.id], total_work_days,
+            )
+            task_triples[task.id] = triples
+            if max_e > horizon:
+                horizon = max_e
+    else:
+        # horizon = tổng tất cả duration → giới hạn trên an toàn cho mọi biến thời gian
+        horizon = boundary + total_work_days
+
     weight, objective_lower_bound, objective_upper_bound = _objective_domain_bounds(
         horizon, boundary, len(tasks),
     )
@@ -235,9 +334,18 @@ def _solve_intervals(
     interval_vars: dict[str, cp_model.IntervalVar] = {}
 
     for task in tasks:
-        s = model.NewIntVar(boundary, horizon, f"start_{task.id}")
-        e = model.NewIntVar(boundary, horizon, f"end_{task.id}")
-        iv = model.NewIntervalVar(s, durations[task.id], e, f"interval_{task.id}")
+        if use_calendar:
+            triples = task_triples[task.id]
+            s = model.NewIntVar(boundary, horizon, f"start_{task.id}")
+            e = model.NewIntVar(boundary, horizon, f"end_{task.id}")
+            max_span = max(span for _, _, span in triples)
+            span_var = model.NewIntVar(durations[task.id], max_span, f"span_{task.id}")
+            model.AddAllowedAssignments([s, e, span_var], triples)
+            iv = model.NewIntervalVar(s, span_var, e, f"interval_{task.id}")
+        else:
+            s = model.NewIntVar(boundary, horizon, f"start_{task.id}")
+            e = model.NewIntVar(boundary, horizon, f"end_{task.id}")
+            iv = model.NewIntervalVar(s, durations[task.id], e, f"interval_{task.id}")
         start_vars[task.id] = s
         end_vars[task.id] = e
         interval_vars[task.id] = iv
@@ -394,6 +502,7 @@ def reschedule_project(
 
     result = _solve_intervals(ir, remaining, durations, "member", time_limit_sec, t_start,
                               boundary=boundary, completed_ends=completed_ends,
+                              project_start_date=start,
                               deterministic_search=deterministic_search, random_seed=random_seed)
     finish_day = result.makespan if result.status in ("OPTIMAL", "FEASIBLE") else None
     return RescheduleResult(

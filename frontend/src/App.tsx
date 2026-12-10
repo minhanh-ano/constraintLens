@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
-import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleHelp, CloudOff, Copy, FileDown, FileUp, Flame, FolderKanban, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Pencil, Play, Plus, Redo2, Search, Settings2, Sparkles, Trash2, Undo2, Upload, UsersRound, X } from "lucide-react";
+import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleHelp, CloudOff, Copy, FileDown, FileUp, Flame, FlaskConical, FolderKanban, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Pencil, Play, Plus, Redo2, Search, Settings2, Sparkles, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
@@ -24,9 +24,10 @@ import { AssistantChat } from "./AssistantChat";
 import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
+import { WhatIfPanel } from "./WhatIfPanel";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
 import { clearProjectLibrary, createSnapshot, deleteLibraryProject, duplicateLibraryProject, exportFileName, loadProjectLibrary, makeProjectId, parseSnapshot, storeProjectLibrary, upsertLibraryProject, type ProjectLibrary, type SaveOutcome, type SavedProject } from "./persistence";
-import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
+import type { AutoAssignResponse, KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, ProjectMember, RescueOption, RescueResponse, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, WhatIfRequest, WhatIfResponse, WorkCalendarConfig, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -250,8 +251,15 @@ export default function App() {
   const [teamStepConfirmed, setTeamStepConfirmed] = useState(restored?.steps.team ?? false);
   const [dateStepConfirmed, setDateStepConfirmed] = useState(restored?.steps.dates ?? false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [planningView, setPlanningView] = useState<"board" | "list" | "timeline">("board");
+  const [planningView, setPlanningView] = useState<"board" | "list" | "timeline" | "whatif">("board");
   const [taskSearch, setTaskSearch] = useState("");
+  const [autoAssignBusy, setAutoAssignBusy] = useState(false);
+  const [autoAssignSummary, setAutoAssignSummary] = useState<{ message: string; warnings: string[] } | null>(null);
+  const [rescueLoading, setRescueLoading] = useState(false);
+  const [rescueError, setRescueError] = useState("");
+  const [rescueOptions, setRescueOptions] = useState<RescueOption[] | null>(null);
+  const [holidayInput, setHolidayInput] = useState("");
+  const [holidayError, setHolidayError] = useState("");
   const [coverUploadError, setCoverUploadError] = useState("");
   const [saveOutcome, setSaveOutcome] = useState<SaveOutcome | null>(null);
   const [fileMessage, setFileMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
@@ -621,6 +629,9 @@ export default function App() {
     dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
     setFeedback(null);
     setProgressFeedback(null);
+    setAutoAssignSummary(null);
+    setRescueOptions(null);
+    setRescueError("");
     setEditing(null);
     setRenamingProject(null);
     setHistory(emptyHistory());
@@ -750,6 +761,8 @@ export default function App() {
     dispatchPlan({ type: "inputsChanged", todoConfirmed });
     setFeedback(null);
     setProgressFeedback(null);
+    setRescueOptions(null);
+    setRescueError("");
   }
 
   function changeProject(update: (current: SchedulingIR) => SchedulingIR, affectsSchedule = true) {
@@ -797,6 +810,9 @@ export default function App() {
     setFeedback(null);
     setProgressFeedback(null);
     setFileMessage(null);
+    setAutoAssignSummary(null);
+    setRescueOptions(null);
+    setRescueError("");
     setEditing(null);
     setRenamingProject(null);
     setHistory(emptyHistory());
@@ -818,12 +834,30 @@ export default function App() {
     const name = Object.keys(presets)[0];
     if (!name || !confirmReplace()) return;
     assistant.cancelRequest();
-    const members = ["An", "Bình", "Chi", "Dũng"].map((member, index) => ({ id: `M${index + 1}`, name: member }));
+    const demoProfiles = [
+      { name: "An", skills: ["Design", "Frontend"] },
+      { name: "Bình", skills: ["Backend", "Design"] },
+      { name: "Chi", skills: ["Backend", "Frontend"] },
+      { name: "Dũng", skills: ["Testing", "QA"] },
+    ];
+    const members = demoProfiles.map((member, index) => ({
+      id: `M${index + 1}`,
+      name: member.name,
+      skills: member.skills,
+      unavailable_ranges: [],
+    }));
     const base = presets[name];
     const demo: SchedulingIR = {
       ...base,
       members,
-      tasks: base.tasks.map((task, index) => ({ ...task, assignee_id: members[index % members.length].id })),
+      work_calendar: { exclude_weekends: false, holidays: [] },
+      tasks: base.tasks.map((task, index) => ({
+        ...task,
+        assignee_id: members[index % members.length].id,
+        required_skills: task.kanban_stage === "Design" ? ["Design"]
+          : task.kanban_stage === "Testing" ? ["Testing"]
+            : task.name.includes("Frontend") ? ["Frontend"] : ["Backend"],
+      })),
     };
     const iso = (day: Date) => `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}/${day.getFullYear()}`;
     const today = new Date();
@@ -1017,7 +1051,136 @@ export default function App() {
     do {
       id = `member-${nextMemberId.current++}`;
     } while (members.some((member) => member.id === id));
-    changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name }] }));
+    changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name, skills: [], unavailable_ranges: [] }] }));
+  }
+
+  function updateMember(id: string, patch: Partial<ProjectMember>) {
+    changeProject((current) => ({
+      ...current,
+      members: current.members?.map((member) => member.id === id ? { ...member, ...patch } : member),
+    }));
+  }
+
+  const workCalendar: WorkCalendarConfig = ir.work_calendar ?? { exclude_weekends: false, holidays: [] };
+
+  function updateWorkCalendar(patch: Partial<WorkCalendarConfig>) {
+    changeProject((current) => ({
+      ...current,
+      work_calendar: { ...(current.work_calendar ?? { exclude_weekends: false, holidays: [] }), ...patch },
+    }));
+  }
+
+  function addHoliday() {
+    const iso = parseDateInput(holidayInput);
+    if (!iso) {
+      setHolidayError("Nhập ngày lễ hợp lệ theo DD/MM/YYYY.");
+      return;
+    }
+    if (workCalendar.holidays.includes(iso)) {
+      setHolidayError(`Ngày ${formatDate(iso)} đã có trong danh sách ngày lễ.`);
+      return;
+    }
+    setHolidayError("");
+    updateWorkCalendar({ holidays: [...workCalendar.holidays, iso].sort() });
+    setHolidayInput("");
+  }
+
+  function removeHoliday(iso: string) {
+    updateWorkCalendar({ holidays: workCalendar.holidays.filter((day) => day !== iso) });
+  }
+
+  async function runAutoAssign(reassignExisting: boolean) {
+    if (autoAssignBusy || !members.length || !ir.tasks.length) return;
+    setAutoAssignBusy(true);
+    setAutoAssignSummary(null);
+    setFeedback(null);
+    try {
+      const response = await post<AutoAssignResponse>("/api/auto-assign", {
+        ir,
+        calendar: calendar.project_start_date ? calendar : null,
+        reassign_existing: reassignExisting,
+        locked_task_ids: [...lockedTasks],
+      });
+      if (response.status !== "OPTIMAL" && response.status !== "FEASIBLE") {
+        setFeedback({ message: "Chưa tự động phân công được", errors: response.errors.length ? response.errors : ["Kiểm tra lại dữ liệu dự án."] });
+        return;
+      }
+      changeProject((current) => ({
+        ...current,
+        tasks: current.tasks.map((task) => {
+          const nextAssignee = response.assignments[task.id];
+          if (!nextAssignee || lockedTasks.has(task.id)) return task;
+          return { ...task, assignee_id: nextAssignee };
+        }),
+      }));
+      const changedCount = response.changes.length;
+      const summary = changedCount > 0
+        ? `CP-SAT đã phân công tối ưu ${changedCount} công việc · Dự kiến xong trong ${response.makespan} ngày · Độ chênh tải giữa các bạn: ${response.workload_spread} ngày.`
+        : `Phân công hiện tại đã tối ưu (${response.makespan} ngày · độ chênh tải ${response.workload_spread} ngày).`;
+      setAutoAssignSummary({ message: summary, warnings: response.warnings });
+    } catch (error) {
+      setFeedback({ message: "Chưa tự động phân công được", errors: [errorMessage(error)] });
+    } finally {
+      setAutoAssignBusy(false);
+    }
+  }
+
+  async function findDeadlineRescue() {
+    if (rescueLoading || !calendar.project_start_date || !calendar.target_deadline_date) return;
+    setRescueLoading(true);
+    setRescueError("");
+    setRescueOptions(null);
+    try {
+      const response = await post<RescueResponse>("/api/rescue", {
+        ir,
+        calendar,
+        locked_task_ids: [...lockedTasks],
+      });
+      if (!response.options.length) {
+        setRescueError("Chưa tìm thấy phương án cứu hạn khả thi khác.");
+      } else {
+        setRescueOptions(response.options);
+      }
+    } catch (error) {
+      setRescueError(errorMessage(error));
+    } finally {
+      setRescueLoading(false);
+    }
+  }
+
+  function applyRescueOption(option: RescueOption) {
+    const { patch } = option;
+    if (patch.new_deadline) {
+      changeCalendar("deadline", formatDate(patch.new_deadline));
+    }
+    if (patch.add_member || patch.assignments || patch.duration_updates) {
+      changeProject((current) => {
+        const nextMembers = patch.add_member && !(current.members ?? []).some((m) => m.id === patch.add_member!.id)
+          ? [...(current.members ?? []), patch.add_member]
+          : (current.members ?? []);
+        const nextTasks = current.tasks.map((task) => {
+          if (lockedTasks.has(task.id)) return task;
+          let updated = task;
+          if (patch.assignments?.[task.id]) updated = { ...updated, assignee_id: patch.assignments[task.id] };
+          if (patch.duration_updates?.[task.id]) updated = { ...updated, duration: patch.duration_updates[task.id] };
+          return updated;
+        });
+        return {
+          ...current,
+          members: nextMembers,
+          team_capacity: Math.max(current.team_capacity, nextMembers.length || 1),
+          tasks: nextTasks,
+        };
+      });
+    }
+    setRescueOptions(null);
+    setFileMessage({ tone: "success", text: `Đã áp dụng phương án "${option.title}". Bấm Lập lịch lại để xem kết quả mới.` });
+  }
+
+  function applyWhatIfScenario(simulatedIr: SchedulingIR, summary: string) {
+    changeProject(() => simulatedIr);
+    setPlanningView("board");
+    setFileMessage({ tone: "success", text: `Đã áp dụng kịch bản mô phỏng (${summary}) Bấm Lập lịch lại để cập nhật lịch.` });
   }
 
   function updateTask(index: number, patch: Partial<Task>, affectsSchedule = true) {
@@ -1209,7 +1372,11 @@ export default function App() {
         </div>
         {proposal.plan.trace && proposal.plan.trace.length > 0 && <DecisionTrace steps={proposal.plan.trace} />}
         {recalculating && <p className="notice notice-info" role="status">Đang tính lại… Trong lúc chờ, bạn đang xem đề xuất từ lần tính trước.</p>}
-        {late && assessment && <DeadlineWarning assessment={assessment} onRevise={revisePlan} />}
+        {late && assessment && (
+          <DeadlineWarning assessment={assessment} onRevise={revisePlan}
+            rescueOptions={rescueOptions} rescueLoading={rescueLoading} rescueError={rescueError}
+            onFindRescue={() => void findDeadlineRescue()} onApplyRescue={applyRescueOption} />
+        )}
         {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
@@ -1506,6 +1673,7 @@ export default function App() {
                   : `Đã thêm ${members.length} thành viên. Bạn có thể thêm người khác; nhấn tiếp theo khi danh sách đã đủ.`}</p>
               </div>
               <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+                onUpdateMember={updateMember}
                 onRename={(id, name) => {
                   if (members.find((member) => member.id === id)?.name === name) return;
                   changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
@@ -1535,7 +1703,40 @@ export default function App() {
                   minMessage="Hạn chót phải từ ngày bắt đầu trở đi."
                   onChange={(value) => changeCalendar("deadline", value)} />
               </div>
-              <p className="helper">Lịch đếm cả thứ Bảy và Chủ nhật.</p>
+              <div className="work-calendar-config">
+                <label className="flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
+                  <input type="checkbox" checked={workCalendar.exclude_weekends}
+                    onChange={(event) => updateWorkCalendar({ exclude_weekends: event.target.checked })} />
+                  Nghỉ Thứ 7 và Chủ nhật (chỉ tính ngày làm việc T2–T6)
+                </label>
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex flex-wrap gap-2">
+                    <input className="control min-w-0 flex-1" placeholder="Thêm ngày nghỉ lễ chung (DD/MM/YYYY)"
+                      aria-label="Thêm ngày nghỉ lễ chung" value={holidayInput}
+                      onChange={(event) => { setHolidayError(""); setHolidayInput(event.target.value); }}
+                      onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addHoliday(); } }} />
+                    <button type="button" className="button" disabled={!holidayInput.trim()} onClick={addHoliday}>
+                      <Plus size={14} aria-hidden="true" /> Thêm ngày lễ
+                    </button>
+                  </div>
+                  {holidayError && <p className="date-error" role="alert">{holidayError}</p>}
+                  {workCalendar.holidays.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Danh sách ngày nghỉ lễ">
+                      {workCalendar.holidays.map((iso) => (
+                        <li key={iso} className="badge badge-warning">
+                          {formatDate(iso)}
+                          <button type="button" aria-label={`Xóa ngày lễ ${formatDate(iso)}`} onClick={() => removeHoliday(iso)}>×</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+              <p className="helper">
+                {workCalendar.exclude_weekends
+                  ? `Lịch tự động bỏ qua Thứ 7, Chủ nhật${workCalendar.holidays.length ? `, ${workCalendar.holidays.length} ngày lễ` : ""} và ngày bận riêng của từng thành viên.`
+                  : "Lịch đang đếm cả Thứ 7 và Chủ nhật. Bật tùy chọn trên nếu nhóm nghỉ cuối tuần."}
+              </p>
               <button type="button" className="button primary setup-next-button" disabled={!setupDatesComplete}
                 onClick={advanceToPlanning}>
                 Tiếp theo: phân công công việc <ArrowRight size={15} aria-hidden="true" />
@@ -1546,14 +1747,18 @@ export default function App() {
               <div className="setup-ready-stack">
                 <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
                   <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
-                  <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
+                  <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày, lịch nghỉ và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
                   <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
                 </section>
 
                 <section className="panel section-pad space-y-3" aria-labelledby="calendar-heading">
                   <div>
-                    <h3 id="calendar-heading" tabIndex={-1} className="section-title"><CalendarDays size={15} className="section-icon" aria-hidden="true" /> Thời gian dự án</h3>
-                    <p className="helper mt-1">Chỉnh ngày bắt đầu hoặc hạn chót. Lịch đếm cả thứ Bảy và Chủ nhật.</p>
+                    <h3 id="calendar-heading" tabIndex={-1} className="section-title"><CalendarDays size={15} className="section-icon" aria-hidden="true" /> Thời gian &amp; lịch làm việc</h3>
+                    <p className="helper mt-1">
+                      {workCalendar.exclude_weekends
+                        ? "Đang bật nghỉ Thứ 7, Chủ nhật (CP-SAT tự động né ngày nghỉ và ngày bận cá nhân)."
+                        : "Đang đếm cả Thứ 7 và Chủ nhật. Bạn có thể bật nghỉ cuối tuần hoặc thêm ngày lễ bên dưới."}
+                    </p>
                   </div>
                   <div className="setup-calendar-fields">
                     <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
@@ -1565,14 +1770,44 @@ export default function App() {
                       minMessage="Hạn chót phải từ ngày bắt đầu trở đi."
                       onChange={(value) => changeCalendar("deadline", value)} />
                   </div>
+                  <div className="work-calendar-config">
+                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--ink)]">
+                      <input type="checkbox" checked={workCalendar.exclude_weekends}
+                        onChange={(event) => updateWorkCalendar({ exclude_weekends: event.target.checked })} />
+                      Nghỉ Thứ 7 và Chủ nhật (chỉ tính ngày làm việc T2–T6)
+                    </label>
+                    <div className="mt-2 space-y-1.5">
+                      <div className="flex flex-wrap gap-2">
+                        <input className="control min-w-0 flex-1" placeholder="Thêm ngày nghỉ lễ chung (DD/MM/YYYY)"
+                          aria-label="Thêm ngày nghỉ lễ chung" value={holidayInput}
+                          onChange={(event) => { setHolidayError(""); setHolidayInput(event.target.value); }}
+                          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addHoliday(); } }} />
+                        <button type="button" className="button" disabled={!holidayInput.trim()} onClick={addHoliday}>
+                          <Plus size={14} aria-hidden="true" /> Thêm ngày lễ
+                        </button>
+                      </div>
+                      {holidayError && <p className="date-error" role="alert">{holidayError}</p>}
+                      {workCalendar.holidays.length > 0 && (
+                        <ul className="flex flex-wrap gap-1.5" aria-label="Danh sách ngày nghỉ lễ">
+                          {workCalendar.holidays.map((iso) => (
+                            <li key={iso} className="badge badge-warning">
+                              {formatDate(iso)}
+                              <button type="button" aria-label={`Xóa ngày lễ ${formatDate(iso)}`} onClick={() => removeHoliday(iso)}>×</button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
                 </section>
 
                 <section className="panel section-pad space-y-3" aria-labelledby="setup-team-step-heading">
                   <div>
-                    <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên nhóm</h3>
-                    <p className="helper mt-1">Thêm, đổi tên hoặc xóa thành viên chưa được phân công.</p>
+                    <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên, kỹ năng &amp; ngày bận</h3>
+                    <p className="helper mt-1">Bấm icon lịch trên mỗi thành viên để gắn kỹ năng (Frontend, Backend, Design, QA…) và khai báo ngày bận riêng.</p>
                   </div>
                   <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+                    onUpdateMember={updateMember}
                     onRename={(id, name) => {
                       if (members.find((member) => member.id === id)?.name === name) return;
                       changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
@@ -1641,6 +1876,8 @@ export default function App() {
                   onClick={() => setPlanningView("list")}><List size={16} aria-hidden="true" /> Danh sách</button>
                 <button type="button" aria-pressed={planningView === "timeline"} className="view-tab"
                   onClick={() => setPlanningView("timeline")}><ChartGantt size={16} aria-hidden="true" /> Lịch</button>
+                <button type="button" aria-pressed={planningView === "whatif"} className="view-tab"
+                  onClick={() => setPlanningView("whatif")}><FlaskConical size={16} aria-hidden="true" /> Mô phỏng Nếu–Thì</button>
               </div>
               {planningView === "board" && (
                 <label className="board-search">
@@ -1691,6 +1928,15 @@ export default function App() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
+                    {members.length > 0 && ir.tasks.length > 0 && (
+                      <button type="button" className="button" disabled={autoAssignBusy || !!phase}
+                        onClick={() => void runAutoAssign(unassigned === 0)}>
+                        {autoAssignBusy ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
+                        {autoAssignBusy ? "Đang tối ưu phân công…"
+                          : unassigned > 0 ? `CP-SAT tự phân công (${unassigned} việc)`
+                            : "CP-SAT cân bằng tải"}
+                      </button>
+                    )}
                     {unassigned > 0 && members.length === 1 && ir.tasks.some((task) => task.assignee_id == null && !lockedTasks.has(task.id)) && <button type="button" className="button"
                       onClick={() => changeProject((current) => ({ ...current, tasks: current.tasks.map((task) =>
                         task.assignee_id == null && !lockedTasks.has(task.id) ? { ...task, assignee_id: members[0].id } : task) }))}>
@@ -1698,6 +1944,19 @@ export default function App() {
                     </button>}
                   </div>
                 </div>
+                {autoAssignSummary && (
+                  <div className="notice success space-y-1" role="status">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium">{autoAssignSummary.message}</p>
+                      <button type="button" className="text-link shrink-0" onClick={() => setAutoAssignSummary(null)}>Đóng</button>
+                    </div>
+                    {autoAssignSummary.warnings.length > 0 && (
+                      <ul className="list-disc pl-4 text-xs">
+                        {autoAssignSummary.warnings.map((warning, idx) => <li key={idx}>{warning}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 <div className="kanban-cover">
                   <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} remainingDurations={remainingDurations}
                     memberFilter={memberFilter} criticalOnly={criticalOnly}
@@ -1736,7 +1995,11 @@ export default function App() {
                 {plans.stale && <p className="notice warning" role="status">Bạn vừa sửa dự án nên lịch gợi ý cũ không còn đúng. Bấm lập lịch lại nhé.</p>}
                 {accepted ? (
                   <section className="panel section-pad space-y-3" aria-labelledby="accepted-heading">
-                    {!!acceptedAssessment?.daysLate && <DeadlineWarning assessment={acceptedAssessment} accepted onRevise={revisePlan} />}
+                    {!!acceptedAssessment?.daysLate && (
+                      <DeadlineWarning assessment={acceptedAssessment} accepted onRevise={revisePlan}
+                        rescueOptions={rescueOptions} rescueLoading={rescueLoading} rescueError={rescueError}
+                        onFindRescue={() => void findDeadlineRescue()} onApplyRescue={applyRescueOption} />
+                    )}
                     {outdated && <p className="notice warning">Dự án vừa thay đổi. Bấm Lập lịch lại để xem lịch mới.</p>}
                     <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null}
                       projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
@@ -1749,6 +2012,15 @@ export default function App() {
                   </div>
                 )}
               </section>
+            )}
+            {planningView === "whatif" && (
+              <WhatIfPanel
+                ir={ir}
+                calendar={calendar}
+                lockedTaskIds={lockedTasks}
+                onSimulate={(req: WhatIfRequest) => post<WhatIfResponse>("/api/what-if", req)}
+                onApply={applyWhatIfScenario}
+              />
             )}
             <section className="panel section-pad space-y-3 planning-run-panel" aria-labelledby="solve-heading">
               <div className="section-bar">
