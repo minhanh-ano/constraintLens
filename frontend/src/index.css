@@ -846,7 +846,7 @@
 @layer components {
   .app-shell { background: transparent; }
   .app-rail { background: var(--rail); border-color: var(--line); }
-  .brand-mark { background: var(--ink); color: #fff; border: 0; border-radius: 10px; }
+  .brand-mark { width: 2rem; height: 2rem; background: none; border: 0; border-radius: 0; }
   .brand-name { font-weight: 800; }
   .workspace-link { border-radius: 999px; font-weight: 700; color: var(--pencil); }
   .workspace-link:hover { background: rgb(0 0 0 / 0.05); }
