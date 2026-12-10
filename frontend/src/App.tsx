@@ -283,6 +283,7 @@ export default function App() {
   const [myProjects, setMyProjects] = useState<ProjectSummary[]>([]);
   const googleButton = useRef<HTMLDivElement>(null);
   const sharePanel = useRef<HTMLDetailsElement>(null);
+  const accountPanel = useRef<HTMLDetailsElement>(null);
   const appliedCloud = useRef(false);
   const initialInstance = useRef(instance);
   const lastCloudKey = useRef("");
@@ -652,7 +653,7 @@ export default function App() {
         catch (error) { setCloudMessage(error instanceof Error ? error.message : "Đăng nhập Google chưa thành công."); }
       } });
       googleButton.current.replaceChildren();
-      google.renderButton(googleButton.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "left", width: 300, locale: "vi" });
+      google.renderButton(googleButton.current, { theme: "outline", size: "medium", text: "signin", shape: "pill", locale: "vi" });
     }).catch((error) => setCloudMessage(error instanceof Error ? error.message : "Không tải được Google."));
     return () => { active = false; };
   }, [cloudAuth, cloudStatus]);
@@ -857,9 +858,10 @@ export default function App() {
   useEffect(() => {
     // Bấm ra ngoài hoặc nhấn Esc thì tờ chia sẻ tự gấp lại.
     const close = (event: Event) => {
-      const panel = sharePanel.current;
-      if (!panel?.open) return;
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.contains(event.target as Node)) panel.removeAttribute("open");
+      for (const panel of [sharePanel.current, accountPanel.current]) {
+        if (!panel?.open) continue;
+        if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.contains(event.target as Node)) panel.removeAttribute("open");
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -1822,26 +1824,7 @@ export default function App() {
                       </button>
                     </>}
                   {cloudStatus?.enabled && !cloudLink && cloudMessage && <p className="cloud-save-state is-warn" role="status">{cloudMessage}</p>}
-                  {cloudStatus?.google_client_id && <div className="cloud-account">
-                    {cloudAuth ? <div key="user" className="cloud-user">
-                      {cloudAuth.user.picture ? <img src={cloudAuth.user.picture} alt="" referrerPolicy="no-referrer" /> : <span className="avatar" data-note-tone="0" aria-hidden="true">{cloudAuth.user.name.charAt(0)}</span>}
-                      <span className="cloud-user-name"><b>{cloudAuth.user.name}</b><small>{cloudAuth.user.email}</small></span>
-                      <button type="button" className="button quiet" onClick={logoutGoogle}><LogOut size={14} aria-hidden="true" /> Đăng xuất</button>
-                    </div> : <div key="login" className="cloud-login">
-                      <p><b>Đăng nhập để giữ dự án</b><small>Mở lại các dự án của bạn trên máy khác, không cần nhớ link.</small></p>
-                      <div ref={googleButton} className="google-button" />
-                    </div>}
-                    {cloudAuth && <div className="cloud-mine">
-                      <h3>Dự án của tôi</h3>
-                      {myProjects.length ? <ul>{myProjects.map((item) => <li key={item.id} className={item.id === cloudLink?.id ? "is-current" : ""}>
-                        <button type="button" className="cloud-mine-open" disabled={item.id === cloudLink?.id} onClick={() => { window.location.href = shareUrl(item.id); }}>
-                          <b>{item.name || "Dự án chưa đặt tên"}</b>
-                          <small>{item.id === cloudLink?.id ? "Đang mở · " : ""}{item.tasks} việc · {item.members} người · {new Date(item.updated_at).toLocaleDateString("vi-VN")}</small>
-                        </button>
-                        <button type="button" className="button quiet icon-button" aria-label={`Xoá dự án ${item.name}`} title="Xoá dự án online" onClick={() => void removeMyProject(item.id)}><Trash2 size={14} aria-hidden="true" /></button>
-                      </li>)}</ul> : <p className="cloud-hint">Chưa có dự án nào. Bấm “Tạo link chia sẻ” là dự án sẽ nằm ở đây.</p>}
-                    </div>}
-                  </div>}
+                  {cloudStatus?.google_client_id && !cloudAuth && <p className="cloud-hint cloud-login-hint">Đăng nhập Google ở góc trên để mở lại dự án trên máy khác.</p>}
                 </section>
               </details>
               <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
@@ -1851,6 +1834,32 @@ export default function App() {
               <input ref={importInput} type="file" accept="application/json,.json" hidden aria-label="Chọn file dự án"
                 onChange={(event) => { void importProject(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
               <HelpButton />
+              {cloudStatus?.google_client_id && (cloudAuth ? (
+                <details ref={accountPanel} className="cloud-share account-menu" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
+                  <summary className="account-chip" title={cloudAuth.user.email}>
+                    {cloudAuth.user.picture ? <img src={cloudAuth.user.picture} alt="" referrerPolicy="no-referrer" />
+                      : <span className="avatar" data-note-tone="0" aria-hidden="true">{cloudAuth.user.name.charAt(0)}</span>}
+                    <span>{cloudAuth.user.name.split(" ").slice(-1)[0]}</span>
+                  </summary>
+                  <section className="cloud-note account-note" aria-label="Tài khoản">
+                    <div className="cloud-user">
+                      {cloudAuth.user.picture ? <img src={cloudAuth.user.picture} alt="" referrerPolicy="no-referrer" /> : <span className="avatar" data-note-tone="0" aria-hidden="true">{cloudAuth.user.name.charAt(0)}</span>}
+                      <span className="cloud-user-name"><b>{cloudAuth.user.name}</b><small>{cloudAuth.user.email}</small></span>
+                      <button type="button" className="button quiet" onClick={logoutGoogle}><LogOut size={14} aria-hidden="true" /> Đăng xuất</button>
+                    </div>
+                    <div className="cloud-mine">
+                      <h3>Dự án của tôi</h3>
+                      {myProjects.length ? <ul>{myProjects.map((item) => <li key={item.id} className={item.id === cloudLink?.id ? "is-current" : ""}>
+                        <button type="button" className="cloud-mine-open" disabled={item.id === cloudLink?.id} onClick={() => { window.location.href = shareUrl(item.id); }}>
+                          <b>{item.name || "Dự án chưa đặt tên"}</b>
+                          <small>{item.id === cloudLink?.id ? "Đang mở · " : ""}{item.tasks} việc · {item.members} người · {new Date(item.updated_at).toLocaleDateString("vi-VN")}</small>
+                        </button>
+                        <button type="button" className="button quiet icon-button" aria-label={`Xoá dự án ${item.name}`} title="Xoá dự án online" onClick={() => void removeMyProject(item.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                      </li>)}</ul> : <p className="cloud-hint">Chưa có dự án nào. Bấm “Chia sẻ” rồi “Tạo link” là dự án sẽ nằm ở đây.</p>}
+                    </div>
+                  </section>
+                </details>
+              ) : <div key="login" ref={googleButton} className="google-button bar-google" aria-label="Đăng nhập bằng Google" />)}
             </div>
             <div className="project-journey-track" role="progressbar" aria-label="Tiến độ thiết lập dự án" aria-valuemin={0} aria-valuemax={100}
               aria-valuenow={projectProgressPercent} aria-valuetext={`Đã xong ${completedProjectSteps} trên ${projectSteps.length} bước. ${currentProjectStep.label}.`}>
