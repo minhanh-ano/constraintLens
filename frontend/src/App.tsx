@@ -30,7 +30,7 @@ import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { DEMO_TEMPLATE, TemplateCard, buildDemoProject, templateCover } from "./templateLibrary";
 import { MemberFace } from "./memberLook";
-import { AiSparkIcon, ChecklistIcon, TemplateStackIcon } from "./MethodIcons";
+import { AiSparkIcon, ChecklistIcon, DoneCheckIcon, TemplateStackIcon } from "./MethodIcons";
 import { AvatarPicker } from "./AvatarPicker";
 import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
@@ -1749,6 +1749,7 @@ export default function App() {
                   : saveOutcome && <span className="save-status" title={saveOutcome === "savedWithoutCover" ? "Đã lưu dự án trên trình duyệt này. Ảnh nền tự tải lên quá lớn nên không được lưu." : "Đã lưu dự án trên trình duyệt này. Tải lại trang không làm mất dữ liệu."}>
                     <Check size={14} aria-hidden="true" /> Đã lưu</span>}
               </div>
+              <div className="bar-group" role="group" aria-label="Hoàn tác">
               <button type="button" className="button quiet bar-button" onClick={undo} disabled={history.past.length === 0}
                 aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)">
                 <Undo2 size={15} aria-hidden="true" />
@@ -1757,12 +1758,22 @@ export default function App() {
                 aria-label="Làm lại" title="Làm lại (Ctrl+Y)">
                 <Redo2 size={15} aria-hidden="true" />
               </button>
+              </div>
+              <div className="bar-group" role="group" aria-label="File dự án">
               <button type="button" className="button quiet bar-button" onClick={exportProject} disabled={!ir.tasks.length}
                 title="Tải dự án xuống thành file JSON để mở lại hoặc gửi cho nhóm">
                 <FileDown size={15} aria-hidden="true" /> Xuất file
               </button>
+              <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
+                title="Mở một dự án đã xuất trước đó">
+                <FileUp size={15} aria-hidden="true" /> Mở file
+              </button>
+              <input ref={importInput} type="file" accept="application/json,.json" hidden aria-label="Chọn file dự án"
+                onChange={(event) => { void importProject(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+              <HelpButton />
+              </div>
               <details ref={sharePanel} className="cloud-share" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
-                <summary className={`button quiet bar-button ${cloudLink ? "is-synced" : ""}`}
+                <summary className={`button bar-share ${cloudLink ? "is-synced" : ""}`}
                   title={cloudLink ? "Dự án đang được lưu online" : "Lưu dự án lên mạng và gửi link cho cả nhóm"}>
                   {cloudLink ? <Cloud size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />} Chia sẻ
                 </summary>
@@ -1803,13 +1814,6 @@ export default function App() {
                   {cloudStatus?.google_client_id && !cloudAuth && <p className="cloud-hint cloud-login-hint">Đăng nhập Google ở góc trên để mở lại dự án trên máy khác.</p>}
                 </section>
               </details>
-              <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
-                title="Mở một dự án đã xuất trước đó">
-                <FileUp size={15} aria-hidden="true" /> Mở file
-              </button>
-              <input ref={importInput} type="file" accept="application/json,.json" hidden aria-label="Chọn file dự án"
-                onChange={(event) => { void importProject(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-              <HelpButton />
               {cloudStatus?.google_client_id && (cloudAuth ? (
                 <details ref={accountPanel} className="cloud-share account-menu" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
                   <summary className="account-chip" title={cloudAuth.user.email}>
@@ -2031,7 +2035,7 @@ export default function App() {
             {setupStage === "ready" && (
               <div className="setup-ready-stack">
                 <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
-                  <span className="setup-ready-icon"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
+                  <span className="setup-ready-icon"><DoneCheckIcon /></span>
                   <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày, lịch nghỉ và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
                   <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
                 </section>
