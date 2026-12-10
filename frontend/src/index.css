@@ -2089,3 +2089,151 @@
     .mini-health { width: 14.5rem; }
   }
 }
+
+/* Trang Tiến độ (12/2026): ít chữ, mỗi việc là một tờ note có nút bấm ngay trên đó.
+   Cùng tinh thần màn chào: tiêu đề lớn, giấy note trên bảng ghim, không hộp trắng. */
+@layer components {
+  .progress-page { max-width: 72rem; margin: 0.5rem auto 0; display: grid; gap: 2.25rem; }
+  .progress-title { margin: 0; font-size: clamp(1.9rem, 3.4vw, 2.9rem); line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
+  .progress-lead { margin: 0.75rem 0 0; max-width: 34rem; font-size: 1.0625rem; line-height: 1.6; color: var(--pencil); }
+
+  .progress-hero { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2.5rem; align-items: center; }
+  .progress-verdict { position: relative; display: grid; gap: 0.2rem; padding: 1.1rem 1.2rem 1rem; background: var(--paper-sheet, #fffdf7); border-radius: 2px;
+    box-shadow: 0 14px 20px -12px rgb(60 40 10 / 0.55); transform: rotate(-1deg); }
+  .progress-verdict::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f08a74, var(--pin) 55%); box-shadow: 0 2px 2px rgb(0 0 0 / 0.3); }
+  .progress-verdict small { font-size: 0.8125rem; font-weight: 600; color: var(--pencil); }
+  .progress-verdict strong { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+  .progress-verdict strong.is-ok { color: #2f7d4f; }
+  .progress-verdict strong.is-warn { color: #a85d00; }
+  .progress-verdict strong.is-late { color: var(--pin); }
+  .progress-verdict > span { font-size: 0.875rem; line-height: 1.45; color: var(--ink); }
+  .progress-verdict-meter { height: 6px; margin-top: 0.6rem; border-radius: 3px; background: rgb(0 0 0 / 0.08); overflow: hidden; }
+  .progress-verdict-meter i { display: block; height: 100%; background: #2f7d4f; border-radius: 3px; }
+  .progress-verdict .progress-verdict-count { font-size: 0.8125rem; color: var(--pencil); }
+
+  .progress-step { display: grid; gap: 1rem; }
+  .progress-step-title { display: flex; align-items: center; gap: 0.65rem; margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--ink); }
+  .step-dot { display: inline-grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%; background: var(--ink); color: #fff; font-size: 0.95rem; font-weight: 700; }
+
+  .progress-date-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 0.75rem; padding-left: 2.65rem; }
+  .progress-date-row .date-field { width: 12.5rem; }
+  .progress-page .date-hint { display: none; }
+  .chip-button { min-height: 2.5rem; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--paper-edge, #d8cfbb); background: var(--paper-sheet, #fffdf7); font-weight: 600; color: var(--ink); }
+  .chip-button:hover:not(:disabled) { background: #fff; }
+  .chip-button[aria-pressed="true"] { background: var(--note-0); border-color: transparent; box-shadow: 0 6px 10px -8px rgb(60 40 10 / 0.6); }
+  .chip-button:disabled { opacity: 0.45; }
+  .progress-date-note { align-self: center; margin: 0; font-size: 0.9375rem; color: var(--pencil); }
+  .progress-date-note b { color: var(--ink); }
+
+  .progress-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+  .progress-col ul { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .progress-col-label { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; padding: 0.3rem 0.9rem; background: var(--tape); font-size: 1rem; font-weight: 700;
+    color: var(--ink); transform: rotate(-1.2deg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .progress-col-label span { font-weight: 600; color: var(--pencil); }
+  .progress-col-empty { margin: 0.25rem 0 0; font-size: 0.9375rem; color: var(--pencil); }
+  .progress-col ul + .progress-col-empty { margin-top: 1rem; }
+
+  .pnote { position: relative; display: grid; gap: 0.55rem; padding: 0.9rem 1rem 1rem; border-radius: 2px; background: var(--note-none); box-shadow: var(--note-shadow); transform: rotate(-0.5deg); }
+  .pnote:nth-child(2n) { transform: rotate(0.6deg); }
+  .pnote[data-note-tone="0"] { background: var(--note-0); }
+  .pnote[data-note-tone="1"] { background: var(--note-1); }
+  .pnote[data-note-tone="2"] { background: var(--note-2); }
+  .pnote[data-note-tone="3"] { background: var(--note-3); }
+  .pnote[data-note-tone="4"] { background: var(--note-4); }
+  .pnote[data-note-tone="5"] { background: var(--note-5); }
+  .pnote.is-plain { background: var(--paper-sheet, #fffdf7); }
+  .pnote.is-due { box-shadow: var(--note-shadow), inset 4px 0 0 var(--pin); }
+  .pnote.is-done { background: #eef6e8; gap: 0.4rem; }
+  .pnote.is-done::after { content: "XONG"; position: absolute; top: -0.6rem; right: 0.9rem; padding: 0.05rem 0.4rem; border: 2px solid #2f7d4f; border-radius: 3px;
+    background: var(--note-3); color: #2f7d4f; font-weight: 800; font-size: 0.75rem; letter-spacing: 0.06em; transform: rotate(-10deg); }
+  .pnote.is-filed { padding: 0.7rem 0.9rem; opacity: 0.85; }
+  .pnote-head { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  .pnote-head .avatar { width: 1.6rem; height: 1.6rem; font-size: 0.75rem; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); }
+  .pnote-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: rgb(0 0 0 / 0.62); }
+  .pnote-name { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+  .pnote-meta { font-size: 0.875rem; color: rgb(0 0 0 / 0.6); }
+  .pnote-left { display: flex; align-items: center; gap: 0.4rem; }
+  .pnote-ask { font-size: 1rem; font-weight: 600; color: var(--ink); }
+  .step-button { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: rgb(255 255 255 / 0.75); color: var(--ink); border: 1px solid rgb(0 0 0 / 0.14); }
+  .step-button:hover:not(:disabled) { background: #fff; }
+  .step-button:disabled { opacity: 0.35; }
+  .pnote-days { width: 3.25rem; height: 2.5rem; border: 0; border-bottom: 2px solid var(--ink); background: transparent; text-align: center; font-size: 1.5rem; font-weight: 800; color: var(--ink); -moz-appearance: textfield; }
+  .pnote-days::-webkit-outer-spin-button, .pnote-days::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .pnote-days::placeholder { color: rgb(0 0 0 / 0.35); }
+  .pnote-hint { justify-self: start; padding: 0.15rem 0; font-size: 0.875rem; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .pnote-tag { justify-self: start; padding: 0.1rem 0.55rem; border-radius: 999px; background: rgb(255 255 255 / 0.7); font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+  .pnote-tag.is-late { background: #fff; color: var(--pin); }
+  .pnote-tag.is-ok { background: #fff; color: #2f7d4f; }
+  .pnote-action { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.5rem; margin-top: 0.2rem; border-radius: 4px;
+    border: 1px solid rgb(0 0 0 / 0.2); background: rgb(255 255 255 / 0.8); font-weight: 700; color: var(--ink); }
+  .pnote-action:hover { background: #fff; }
+  .pnote-action.is-finish { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .pnote-action.is-finish:hover { background: #15141b; }
+  .pnote-date .date-field { gap: 0; }
+  .pnote-date .control { background: rgb(255 255 255 / 0.8); }
+  .pnote-undo { justify-self: start; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; color: rgb(0 0 0 / 0.6); }
+  .pnote-undo:hover { color: var(--ink); text-decoration: underline; }
+  .progress-board-link { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--pencil); }
+  .progress-board-link .text-link { font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; }
+
+  .progress-review { display: grid; gap: 0.5rem; max-width: 40rem; margin-left: 2.65rem; padding: 0.9rem 1rem; background: var(--note-5); border-radius: 2px; box-shadow: var(--note-shadow); transform: rotate(-0.4deg); }
+  .progress-review p { margin: 0; font-size: 0.9375rem; color: var(--ink); }
+  .progress-review .review-confirmation { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+  .progress-review input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+  .progress-send { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding-left: 2.65rem; }
+  .progress-send .text-link { font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; }
+  .progress-send .text-link:disabled { opacity: 0.45; text-decoration: none; }
+  .progress-cta { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 3.25rem; padding: 0 1.6rem; border-radius: 4px; background: var(--ink); color: #fff;
+    font-size: 1.0625rem; font-weight: 700; box-shadow: 3px 3px 0 rgb(0 0 0 / 0.2); }
+  .progress-cta:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 rgb(0 0 0 / 0.22); }
+  .progress-cta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .progress-send-status { margin: 0; padding-left: 2.65rem; font-size: 0.9375rem; color: var(--pencil); }
+  .progress-step > .notice { margin-left: 2.65rem; }
+
+  /* Chưa có lịch: giống màn chào, chữ lớn bên trái, ba tờ note minh họa bên phải. */
+  .progress-empty { max-width: 68rem; margin: 2.5rem auto 2rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+  .progress-empty .progress-lead { margin-bottom: 1.75rem; }
+  .progress-empty-board { position: relative; min-height: 19rem; margin: 0; padding: 0; list-style: none; }
+  .progress-empty-note { position: absolute; width: 11rem; padding: 0.9rem 1rem; display: grid; gap: 0.25rem; border-radius: 2px; box-shadow: 0 12px 18px -12px rgb(60 40 10 / 0.55); }
+  .progress-empty-note b { font-size: 1rem; color: var(--ink); }
+  .progress-empty-note span { font-size: 0.8125rem; color: rgb(0 0 0 / 0.6); }
+  .progress-empty-note[data-note-tone="0"] { background: var(--note-0); top: 0; left: 0; transform: rotate(-3deg); }
+  .progress-empty-note[data-note-tone="1"] { background: var(--note-1); top: 1.5rem; left: 12rem; transform: rotate(2deg); }
+  .progress-empty-note[data-note-tone="3"] { background: var(--note-3); top: 8.5rem; left: 1.5rem; transform: rotate(1.5deg); }
+  .progress-empty-verdict { position: absolute; right: 0; bottom: 0; width: 14.5rem; padding: 1rem 1.1rem; display: grid; gap: 0.15rem; background: var(--paper-sheet, #fffdf7);
+    border-radius: 2px; box-shadow: 0 14px 20px -12px rgb(60 40 10 / 0.55); transform: rotate(-1deg); }
+  .progress-empty-verdict small { font-size: 0.8125rem; font-weight: 600; color: var(--pencil); }
+  .progress-empty-verdict strong { font-size: 1.5rem; font-weight: 800; color: #2f7d4f; }
+  .progress-empty-verdict span { font-size: 0.8125rem; color: var(--ink); }
+
+  @media (max-width: 1100px) {
+    .progress-columns { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 900px) {
+    .progress-hero, .progress-empty { grid-template-columns: 1fr; gap: 1.75rem; }
+    .progress-verdict { max-width: 20rem; }
+    .progress-empty-board { max-width: 26rem; }
+  }
+  @media (max-width: 640px) {
+    .progress-columns { grid-template-columns: 1fr; }
+    .progress-date-row, .progress-send, .progress-send-status { padding-left: 0; }
+    .progress-review, .progress-step > .notice { margin-left: 0; }
+    .progress-cta { width: 100%; justify-content: center; }
+    .progress-empty { margin-top: 1rem; }
+    .progress-empty-board { min-height: 20rem; }
+    .progress-empty-note { width: 10rem; }
+    .progress-empty-note[data-note-tone="1"] { left: auto; right: 0; }
+    .progress-empty-verdict { width: 13.5rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .progress-cta:hover:not(:disabled) { transform: none; }
+  }
+}
+@layer components {
+  .comparison-details > summary { cursor: pointer; width: fit-content; font-size: 0.9375rem; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .comparison-details[open] > summary { margin-bottom: 0.75rem; }
+}
+@layer components {
+  .pnote.is-done .pnote-name { padding-right: 3.75rem; }
+}
