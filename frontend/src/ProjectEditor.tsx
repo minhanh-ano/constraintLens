@@ -158,9 +158,11 @@ interface TaskListProps {
   onEdit: (index: number) => void;
 }
 
-export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned, remainingDurations }: TaskListProps & {
+export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, onAdd, onRemove, canRemove, searchQuery = "", pinned, remainingDurations, memberFilter = "", criticalOnly = false }: TaskListProps & {
   pinned?: ReadonlySet<string>;
   remainingDurations?: ReadonlyMap<string, number>;
+  memberFilter?: string;
+  criticalOnly?: boolean;
   onMove: (index: number, status: KanbanStatus) => void;
   onAssign?: (index: number, memberId: string | null) => void;
   searchQuery?: string;
@@ -264,6 +266,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
             const columnTasks = tasks.map((task, index) => ({ task, index }))
               .filter(({ task }) => {
                 if ((task.status ?? "To Do") !== status) return false;
+                if (memberFilter === "unassigned" && task.assignee_id != null) return false;
+                if (memberFilter && memberFilter !== "unassigned" && task.assignee_id !== memberFilter) return false;
                 if (!query) return true;
                 const member = members.find((item) => item.id === task.assignee_id);
                 return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
@@ -291,7 +295,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                   <span className="kanban-column-count tabular-nums" aria-label={`${columnTasks.length} việc`}>{columnTasks.length}</span>
                 </div>
                 {columnTasks.length === 0 && (
-                  <p className="empty-state">{query ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
+                  <p className="empty-state">{query || memberFilter ? "Không tìm thấy công việc phù hợp" : "Chưa có công việc"}</p>
                 )}
                 <ul className="space-y-2">
                   {columnTasks.map(({ task, index }) => {
@@ -307,8 +311,9 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const durationText = remainingDays !== undefined && remainingDays !== task.duration
                       ? `Còn ${remainingDays} ngày (gốc ${task.duration} ngày)`
                       : `${task.duration} ngày`;
+                    const isDimmed = criticalOnly && !pinned?.has(task.id);
                     return (
-                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""}`}
+                      <li key={`${task.id}-${index}`} data-status={task.status ?? "To Do"} data-note-tone={tone} className={`kanban-card ${dragging === index ? "is-dragging" : ""} ${locked ? "" : "is-draggable"} ${pinned?.has(task.id) ? "has-pin" : ""} ${justDone === task.id ? "is-just-done" : ""} ${isDimmed ? "is-dimmed" : ""}`}
                         draggable={!locked} title={locked ? undefined : "Kéo tờ giấy sang cột khác"}
                         onDragStart={(event) => {
                           if ((event.target as HTMLElement).closest("select, input")) { event.preventDefault(); return; }
@@ -482,13 +487,21 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
   );
 }
 
-export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd, onRemove, canRemove }: TaskListProps & {
+export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd, onRemove, canRemove, memberFilter = "", criticalOnly = false, pinned }: TaskListProps & {
   onAssign: (index: number, assignee: string | null) => void;
   onAdd: () => void;
   onRemove?: (index: number) => void;
   canRemove?: (index: number) => boolean;
+  memberFilter?: string;
+  criticalOnly?: boolean;
+  pinned?: ReadonlySet<string>;
 }) {
   const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
+  const visibleTasks = tasks.map((task, index) => ({ task, index })).filter(({ task }) => {
+    if (memberFilter === "unassigned") return task.assignee_id == null;
+    if (memberFilter) return task.assignee_id === memberFilter;
+    return true;
+  });
   return (
     <div className="panel overflow-hidden">
       <div className="relative overflow-x-auto" role="region" aria-label="Bảng công việc" tabIndex={0}>
@@ -504,14 +517,15 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
-            {tasks.map((task, index) => {
+            {visibleTasks.map(({ task, index }) => {
               const locked = lockedTasks.has(task.id);
               const removable = !locked && !!onRemove && (!canRemove || canRemove(index));
               const dependents = confirmDeleteIndex === index
                 ? tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id))
                 : [];
+              const isDimmed = criticalOnly && !pinned?.has(task.id);
               return (
-              <tr key={`${task.id}-${index}`} className="hover:bg-white/[0.025]">
+              <tr key={`${task.id}-${index}`} className={`hover:bg-white/[0.025] ${isDimmed ? "is-dimmed" : ""}`}>
                 <td className="px-3 py-2">
                   <div className="flex items-baseline gap-2">
                     <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
@@ -569,10 +583,14 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
           </tbody>
         </table>
       </div>
-      {tasks.length === 0 && (
+      {tasks.length === 0 ? (
         <div className="section-pad">
           <p className="helper">Chưa có việc nào. Thêm việc đầu tiên, hoặc qua Thiết lập chọn một mẫu có sẵn cho nhanh.</p>
           <button className="button mt-3" onClick={onAdd}><Plus size={14} aria-hidden="true" /> Thêm công việc</button>
+        </div>
+      ) : visibleTasks.length === 0 && (
+        <div className="section-pad">
+          <p className="helper">Không có công việc nào khớp bộ lọc đang chọn.</p>
         </div>
       )}
     </div>

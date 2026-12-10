@@ -5,8 +5,19 @@ import type { SchedulingIR, Workspace } from "./types";
 // và cho phép xuất/nhập cùng định dạng đó thành file JSON để chạy lại kịch bản demo.
 
 export const STORAGE_KEY = "constraintlens.project.v1";
+export const PROJECTS_STORAGE_KEY = "constraintlens.projects.v1";
 export const FILE_FORMAT = "constraintlens-project";
 export const FILE_VERSION = 1;
+
+export interface ProjectLibraryItem {
+  id: string;
+  project: SavedProject;
+}
+
+export interface ProjectLibrary {
+  activeId: string;
+  items: ProjectLibraryItem[];
+}
 
 export type SetupMethod = "choose" | "ai" | "manual" | "template";
 
@@ -146,4 +157,109 @@ export function exportFileName(projectName: string, now = new Date()) {
   const slug = projectName.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "du-an";
   return `${slug}-${now.toISOString().slice(0, 10)}.constraintlens.json`;
+}
+
+export function makeProjectId(now = Date.now(), random = Math.random()): string {
+  return `proj-${now.toString(36)}-${Math.floor(random * 0xffff).toString(36)}`;
+}
+
+/** Đọc danh sách nhiều dự án; tự chuyển đổi dự án đơn cũ sang thư viện nếu chưa có. */
+export function loadProjectLibrary(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): ProjectLibrary | null {
+  try {
+    const raw = storage?.getItem(PROJECTS_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isRecord(parsed) && isString(parsed.activeId) && Array.isArray(parsed.items)) {
+        const items: ProjectLibraryItem[] = [];
+        for (const entry of parsed.items) {
+          if (!isRecord(entry) || !isString(entry.id) || !entry.id.trim()) continue;
+          const validated = parseSnapshot(JSON.stringify(entry.project));
+          if ("project" in validated) {
+            items.push({ id: entry.id, project: withoutPendingProposal(validated.project) });
+          }
+        }
+        if (items.length > 0) {
+          const activeId = items.some((item) => item.id === parsed.activeId) ? parsed.activeId : items[0].id;
+          return { activeId, items };
+        }
+      }
+    }
+  } catch {
+    // Dữ liệu thư viện lỗi: thử khôi phục từ dự án đơn cũ.
+  }
+  const legacy = loadStoredProject(storage);
+  if (!legacy) return null;
+  return { activeId: "proj-default", items: [{ id: "proj-default", project: legacy }] };
+}
+
+export function upsertLibraryProject(library: ProjectLibrary | null, id: string, project: SavedProject): ProjectLibrary {
+  const clean = withoutPendingProposal(project);
+  const existing = library?.items ?? [];
+  const found = existing.some((item) => item.id === id);
+  const items = found
+    ? existing.map((item) => item.id === id ? { id, project: clean } : item)
+    : [{ id, project: clean }, ...existing];
+  return { activeId: id, items };
+}
+
+export function duplicateLibraryProject(library: ProjectLibrary, sourceId: string, newId = makeProjectId(), now = new Date()): ProjectLibrary | null {
+  const source = library.items.find((item) => item.id === sourceId);
+  if (!source) return null;
+  const baseName = source.project.ir.project_name.trim() || "Dự án mới";
+  const copyName = baseName.endsWith("(bản sao)") ? baseName : `${baseName} (bản sao)`;
+  const copied: SavedProject = {
+    ...withoutPendingProposal(source.project),
+    savedAt: now.toISOString(),
+    ir: { ...source.project.ir, project_name: copyName },
+  };
+  return { activeId: newId, items: [{ id: newId, project: copied }, ...library.items] };
+}
+
+export function deleteLibraryProject(library: ProjectLibrary, id: string): ProjectLibrary | null {
+  const remaining = library.items.filter((item) => item.id !== id);
+  if (remaining.length === 0) return null;
+  const activeId = library.activeId === id ? remaining[0].id : library.activeId;
+  return { activeId, items: remaining };
+}
+
+export function storeProjectLibrary(
+  library: ProjectLibrary,
+  storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage,
+): SaveOutcome {
+  if (!storage) return "failed";
+  const active = library.items.find((item) => item.id === library.activeId) ?? library.items[0];
+  try {
+    storage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(library));
+    if (active) storage.setItem(STORAGE_KEY, JSON.stringify(active.project));
+    return "saved";
+  } catch {
+    const stripped: ProjectLibrary = {
+      activeId: library.activeId,
+      items: library.items.map((item) => ({
+        ...item,
+        project: {
+          ...item.project,
+          customCover: null,
+          cover: item.project.cover === "custom" ? "desk" : item.project.cover,
+        },
+      })),
+    };
+    const activeStripped = stripped.items.find((item) => item.id === stripped.activeId) ?? stripped.items[0];
+    try {
+      storage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(stripped));
+      if (activeStripped) storage.setItem(STORAGE_KEY, JSON.stringify(activeStripped.project));
+      return "savedWithoutCover";
+    } catch {
+      return "failed";
+    }
+  }
+}
+
+export function clearProjectLibrary(storage: Pick<Storage, "removeItem"> | undefined = globalThis.localStorage) {
+  try {
+    storage?.removeItem(PROJECTS_STORAGE_KEY);
+    storage?.removeItem(STORAGE_KEY);
+  } catch {
+    // Bộ nhớ trình duyệt bị chặn.
+  }
 }

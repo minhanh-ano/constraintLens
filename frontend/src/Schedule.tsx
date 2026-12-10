@@ -1,14 +1,20 @@
+import { CalendarPlus, FileSpreadsheet, ImageDown, Printer } from "lucide-react";
 import { dateAtOffset, dayOffset, formatDate } from "./calendar";
+import { buildIcsCalendar, buildScheduleCsv, downloadTextFile, exportGanttPng, exportGanttPrintReport, exportSlug } from "./exports";
 import { assessDeadline, type Plan } from "./plans";
 import type { ProjectMember } from "./types";
 import { taskCategory } from "./ProjectEditor";
 
 import { timelineAxis } from "./timeline";
 
-export function Schedule({ plan, members, deadline }: {
+export function Schedule({ plan, members, deadline, projectName = "Dự án", memberFilter = "", criticalOnly = false, onExportNotice }: {
   plan: Plan;
   members: ProjectMember[];
   deadline: string | null;
+  projectName?: string;
+  memberFilter?: string;
+  criticalOnly?: boolean;
+  onExportNotice?: (message: string) => void;
 }) {
   const { calendar, recovery, scheduledTasks } = plan;
   const start = calendar.project_start_date;
@@ -58,6 +64,41 @@ export function Schedule({ plan, members, deadline }: {
       style={{ left: position(replanningDay) }} />}
   </>;
 
+  const matchesMember = (assigneeId: string | null | undefined) => {
+    if (!memberFilter) return true;
+    if (memberFilter === "unassigned") return !assigneeId;
+    return assigneeId === memberFilter;
+  };
+  const visibleCompleted = (recovery?.completed_tasks ?? []).filter((task) => matchesMember(task.assignee_id));
+  const visibleScheduled = scheduledTasks.filter((task) => matchesMember(task.assignee_id));
+  const filterMemberName = memberFilter && memberFilter !== "unassigned" ? memberById.get(memberFilter) : "";
+
+  function handleExportIcs() {
+    const ics = buildIcsCalendar(plan, members, projectName, memberFilter || undefined);
+    const name = `${exportSlug(projectName, filterMemberName || "lich")}.ics`;
+    downloadTextFile(ics, name, "text/calendar;charset=utf-8");
+    onExportNotice?.(`Đã xuất lịch ${name} (nhập được vào Google Calendar / Outlook).`);
+  }
+
+  function handleExportCsv() {
+    const csv = buildScheduleCsv(plan, members, critical, memberFilter || undefined);
+    const name = `${exportSlug(projectName, filterMemberName || "lich")}.csv`;
+    downloadTextFile(csv, name, "text/csv;charset=utf-8");
+    onExportNotice?.(`Đã xuất bảng lịch ${name}.`);
+  }
+
+  function handleExportPng() {
+    if (exportGanttPng(plan, members, projectName, deadline, critical, memberFilter || undefined)) {
+      onExportNotice?.("Đã tải ảnh biểu đồ Gantt (.png).");
+    }
+  }
+
+  function handlePrintPdf() {
+    if (!exportGanttPrintReport(plan, members, projectName, deadline, critical, memberFilter || undefined)) {
+      onExportNotice?.("Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.");
+    }
+  }
+
   return (
     <div className="space-y-3">
       <dl className="metric-strip">
@@ -69,6 +110,20 @@ export function Schedule({ plan, members, deadline }: {
           </div>
         ))}
       </dl>
+      <div className="schedule-export-bar" role="group" aria-label="Xuất lịch và báo cáo">
+        <button type="button" className="button" onClick={handleExportIcs} disabled={visibleScheduled.length === 0}>
+          <CalendarPlus size={15} aria-hidden="true" /> Xuất lịch (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
+        </button>
+        <button type="button" className="button" onClick={handleExportCsv} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
+          <FileSpreadsheet size={15} aria-hidden="true" /> Xuất CSV
+        </button>
+        <button type="button" className="button" onClick={handleExportPng} disabled={visibleScheduled.length === 0}>
+          <ImageDown size={15} aria-hidden="true" /> Ảnh Gantt (.png)
+        </button>
+        <button type="button" className="button" onClick={handlePrintPdf} disabled={visibleScheduled.length === 0}>
+          <Printer size={15} aria-hidden="true" /> In / Lưu PDF
+        </button>
+      </div>
       <p className="helper">
         Bắt đầu {formatDate(start)}. {queueWait > 0 ? `Có lúc việc phải chờ người làm rảnh, tổng cộng ${queueWait} ngày.` : "Không việc nào phải chờ người làm rảnh."}
         {critical.size > 0 && ` Viền đỏ là ${critical.size} việc gấp: trễ một ngày là cả dự án trễ.`}
@@ -97,8 +152,8 @@ export function Schedule({ plan, members, deadline }: {
               ))}
             </div>
           </div>
-          {recovery?.completed_tasks.map((task) => (
-            <div key={task.id} className="gantt-row">
+          {visibleCompleted.map((task) => (
+            <div key={task.id} className={`gantt-row ${criticalOnly ? "is-dimmed" : ""}`}>
               <div className="gantt-label px-3 py-2 text-xs">
                 <div><span className="mr-1.5 font-mono text-zinc-400">{task.id}</span>{task.name}</div>
                 <div className="mt-0.5 text-zinc-400">{memberById.get(task.assignee_id)}</div>
@@ -112,7 +167,7 @@ export function Schedule({ plan, members, deadline }: {
               </div>
             </div>
           ))}
-          {scheduledTasks.map((task) => {
+          {visibleScheduled.map((task) => {
             const plannedTask = taskById.get(task.id);
             const category = plannedTask ? taskCategory(plannedTask) : task.kanban_stage;
             const member = memberById.get(task.assignee_id ?? "") ?? "Chưa phân công";
@@ -122,8 +177,9 @@ export function Schedule({ plan, members, deadline }: {
               ? `Còn ${task.duration} ngày · Ước tính ban đầu: ${plannedTask.duration} ngày`
               : `Dự kiến ${task.duration} ngày`;
             const timing = `${dates} · ${duration}`;
+            const isDimmed = criticalOnly && !critical.has(task.id);
             return (
-              <div key={task.id} className="gantt-row">
+              <div key={task.id} className={`gantt-row ${isDimmed ? "is-dimmed" : ""}`}>
                 <div className="gantt-label px-3 py-2 text-xs">
                   <div className="font-semibold">{task.name}{critical.has(task.id) && <span className="gantt-critical-tag">Gấp</span>}</div>
                   <div className="mt-0.5 break-words text-zinc-400">{member}, {dates}</div>
