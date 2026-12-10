@@ -1552,13 +1552,13 @@ export default function App() {
     ) : <p className="helper">Mình chưa đủ thông tin để giải thích lịch này. Bạn bấm tính lại lịch giúp mình nhé.</p>;
     return (
       <section id="schedule-proposal" tabIndex={-1} className="panel proposal grid-cols-[minmax(0,1fr)] result-enter" aria-labelledby="proposal-heading">
-        <div className="section-bar">
+        <div className="proposal-head">
           <div>
-            <span className={`badge ${canAccept ? "badge-accent" : "badge-warning"}`}>{canAccept ? "Chờ chấp nhận" : "Chưa thể chấp nhận"}</span>
-            <h4 id="proposal-heading" className="mt-2 text-base font-semibold">{accepted ? "Lịch mới đề xuất" : "Lịch ban đầu đề xuất"}</h4>
-            {accepted && <p className="helper mt-1">Lịch cũ vẫn giữ nguyên cho tới khi bạn bấm chấp nhận lịch mới.</p>}
+            <h4 id="proposal-heading" className="proposal-title">{accepted ? "Lịch mới máy vừa xếp" : "Lịch máy vừa xếp"}</h4>
+            <p className="proposal-sub">{canAccept ? (accepted ? "Lịch cũ vẫn giữ tới khi bạn bấm Chấp nhận." : "Xem qua rồi bấm Chấp nhận để dùng lịch này.")
+              : "Lịch cũ vẫn được giữ nguyên."}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="proposal-actions">
             <button className="button" onClick={() => {
               cancelScheduling();
               dispatchPlan({ type: "cancel" });
@@ -1566,7 +1566,7 @@ export default function App() {
               setProgressFeedback(null);
               if (fromProgress) focusSection("progress-heading");
               else goToTimeline();
-            }}>Hủy đề xuất</button>
+            }}>Bỏ lịch này</button>
             <button className="button primary" disabled={!!phase || !canAccept} onClick={() => {
               if (activeRequest.current || !canAccept) return;
               dispatchPlan({ type: "accept" });

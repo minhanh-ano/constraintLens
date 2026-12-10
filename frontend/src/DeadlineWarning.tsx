@@ -24,26 +24,25 @@ export function DeadlineWarning({
 }) {
   const { deadline, finalDate, daysLate } = assessment;
   return (
-    <div className="notice warning space-y-2.5">
+    <div className="late-note">
       <div role="status">
-        <p className="font-semibold">{accepted ? "Lịch đang áp dụng không đáp ứng hạn chót" : "Kế hoạch không đáp ứng hạn chót"}</p>
-        <p>Hạn chót <time dateTime={deadline}>{formatDate(deadline)}</time> · {accepted ? "Hoàn thành theo lịch" : "Hoàn thành theo đề xuất"} <time dateTime={finalDate}>{formatDate(finalDate)}</time> · Trễ {daysLate} ngày</p>
-        <p>{accepted ? "Lịch này vẫn được giữ. Hãy điều chỉnh kế hoạch và lập lịch lại."
-          : "Bạn chỉ có thể chấp nhận lịch đáp ứng hạn chót. Hãy điều chỉnh kế hoạch và lập lịch lại."}</p>
+        <p className="late-note-title">{accepted ? `Lịch đang dùng trễ ${daysLate} ngày` : `Lịch này trễ ${daysLate} ngày`}</p>
+        <p>Hạn nộp <time dateTime={deadline}>{formatDate(deadline)}</time>, nhưng lịch xong ngày <time dateTime={finalDate}>{formatDate(finalDate)}</time>.
+          {accepted ? " Lịch vẫn được giữ, bạn sửa kế hoạch rồi xếp lại nhé." : " Lịch trễ hạn thì chưa chấp nhận được. Thử cách cứu hạn bên dưới nhé."}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="button primary" onClick={onRevise}>Điều chỉnh kế hoạch</button>
         {onFindRescue && (
-          <button type="button" className="button" disabled={rescueLoading} onClick={onFindRescue}>
+          <button type="button" className="button primary" disabled={rescueLoading} onClick={onFindRescue}>
             {rescueLoading ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
-            {rescueLoading ? "Đang tìm phương án cứu hạn…" : "Tìm cách cứu hạn"}
+            {rescueLoading ? "Đang tìm cách cứu hạn…" : "Tìm cách cứu hạn"}
           </button>
         )}
+        <button type="button" className={`button ${onFindRescue ? "" : "primary"}`} onClick={onRevise}>Sửa kế hoạch</button>
       </div>
       {rescueError && <p className="date-error" role="alert">{rescueError}</p>}
       {rescueOptions && rescueOptions.length > 0 && (
         <div className="rescue-options" role="region" aria-label="Phương án cứu trễ hạn đề xuất">
-          <p className="rescue-options-title">Top {rescueOptions.length} cách cứu hạn máy tìm được:</p>
+          <p className="rescue-options-title">Máy tìm được {rescueOptions.length} cách:</p>
           <ul className="rescue-options-list">
             {rescueOptions.map((option) => (
               <li key={option.id} className="rescue-option-card">

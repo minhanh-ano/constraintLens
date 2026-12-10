@@ -139,7 +139,7 @@ function prepareTaskIdentityScenario() {
     const dependencyRow = find('[aria-label="Bảng thay đổi công việc"] tbody tr');
     check(dependencyRow?.textContent.includes("T3Task 3") && dependencyRow.textContent.includes("Đổi tiên quyết") &&
       dependencyRow.textContent.includes("Giữ nguyên ngày dự kiến"), "Changed-task filter missed a dependency-only change");
-    await click("Hủy đề xuất");
+    await click("Bỏ lịch này");
     await edit("T3");
     await togglePrerequisite("T1");
     await save();
