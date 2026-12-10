@@ -3,7 +3,7 @@
 // Khi chưa có lịch, dùng ước tính chặn dưới (chuỗi việc nối nhau dài nhất, hoặc người nhiều việc nhất),
 // nên câu "trễ" là chắc chắn trễ, còn câu "kịp" luôn ghi rõ là ước tính.
 import { isWeekendIso, taskAssigneeIds } from "./assignees.ts";
-import { dateAtOffset, dayOffset } from "./calendar.ts";
+import { dateAtOffset, dayOffset, formatDate } from "./calendar.ts";
 import type { ProjectMember, Task, WorkCalendarConfig } from "./types.ts";
 
 export interface MemberLoad { member: ProjectMember; days: number; tasks: number }
@@ -208,11 +208,13 @@ export function teamHealth(
         const need = chainDays - windowDays;
         const longest = [...chain].sort((a, b) => b.duration - a.duration)[0];
         if (longest) {
-          fixes.push({ kind: "shorten", group: "deadline", text: `Bớt ${need} ngày cho một việc trong chuỗi, VD "${longest.name}" (đang ${longest.duration} ngày)`, taskId: longest.id });
+          fixes.push({ kind: "shorten", group: "deadline", text: need < longest.duration
+            ? `Rút "${longest.name}" từ ${longest.duration} xuống ${longest.duration - need} ngày`
+            : `Bớt tổng cộng ${need} ngày ở các việc nối tiếp nhau, bắt đầu từ "${longest.name}"`, taskId: longest.id });
         }
       }
       const newDeadline = projectedFinish && projectedFinish > deadline ? projectedFinish : finishDate ?? dateAtOffset(deadline, daysLate);
-      fixes.push({ kind: "extend", group: "deadline", text: `Xin lùi hạn thêm ${dayOffset(deadline, newDeadline)} ngày`, deadline: newDeadline });
+      fixes.push({ kind: "extend", group: "deadline", text: `Xin lùi hạn nộp sang ${formatDate(newDeadline)} (thêm ${dayOffset(deadline, newDeadline)} ngày)`, deadline: newDeadline });
     }
   }
   const suggestions = [...fixes, ...balance];
