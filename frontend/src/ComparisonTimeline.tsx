@@ -34,38 +34,33 @@ export function ComparisonTimeline({ comparison, labels }: {
     {ticks.slice(1).map(({ day }) => (
       <span key={day} className="absolute inset-y-0 border-l border-[var(--line)]" style={{ left: percent(day) }} />
     ))}
-    {deadline && <span className="absolute inset-y-0 z-10 border-l-2 border-dashed border-[#c47f00]"
+    {deadline && <span className="compare-deadline-line absolute inset-y-0 z-10"
       style={deadline.target === last ? { right: 0 } : { left: position(deadline.target, 1) }} />}
-    {replanningDate && <span className="absolute inset-y-0 z-10 border-l-2 border-[#1d5fd0]"
+    {replanningDate && <span className="compare-today-line absolute inset-y-0 z-10"
       style={{ left: position(replanningDate) }} />}
   </>;
 
   return (
     <div className="space-y-2">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink)]" aria-label="Chú giải biểu đồ">
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-4 rounded-sm ${previousBar}`} />{labels.previous}</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-4 rounded-sm ${revisedBar}`} />{labels.revised}</li>
+      <ul className="compare-legend" aria-label="Chú giải biểu đồ">
+        <li><span aria-hidden="true" className={previousBar} />{labels.previous}</li>
+        <li><span aria-hidden="true" className={revisedBar} />{labels.revised}</li>
         {tasks.some((task) => task.previous?.actualFinish || task.revised?.actualFinish) && (
-          <li className="flex items-center gap-1.5"><span aria-hidden="true" className="mx-1 size-2 rotate-45 bg-[#1f6f45]" />Ngày hoàn thành thực tế</li>
+          <li><span aria-hidden="true" className="compare-done-dot" />Ngày xong thật</li>
         )}
-        {deadline && <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="mx-1.5 h-3 border-l-2 border-dashed border-[#c47f00]" />Hết hạn ngày {formatDate(deadline.target)}
-        </li>}
-        {replanningDate && <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="mx-1.5 h-3 border-l-2 border-[#1d5fd0]" />
-          Lập lại lịch từ {formatDate(replanningDate)}{progressAsOf && ` · Tiến độ đến hết ${formatDate(progressAsOf)}`}
-        </li>}
+        {deadline && <li><span aria-hidden="true" className="compare-deadline-key" />Hạn nộp {formatDate(deadline.target)}</li>}
+        {replanningDate && <li><span aria-hidden="true" className="compare-today-key" />Lịch mới chạy từ {formatDate(replanningDate)}</li>}
       </ul>
       <p className="helper min-[760px]:hidden">Cuộn ngang để xem thêm ngày.</p>
-      <div className="panel overflow-x-auto" role="region" aria-label="Biểu đồ Gantt so sánh" tabIndex={0}>
+      <div className="compare-chart overflow-x-auto" role="region" aria-label="Biểu đồ Gantt so sánh" tabIndex={0}>
         <div className="divide-y divide-[var(--line)]" style={{ minWidth: width }}>
           <div className="gantt-row gantt-axis">
-            <div className="gantt-label px-3 py-2 text-xs font-medium text-[var(--ink)]">Công việc · Người phụ trách</div>
-            <div className="gantt-lane min-h-9 font-mono text-[11px] text-[var(--pencil)]">
+            <div className="gantt-label px-3 py-2 text-xs font-semibold text-[var(--ink)]">Việc</div>
+            <div className="gantt-lane min-h-9 text-[11px] text-[var(--pencil)]">
               <div aria-hidden="true">{grid}</div>
               {ticks.map(({ day, label }) => label && (
                 <span key={day} className="absolute top-2 whitespace-nowrap pl-1.5" style={{ left: percent(day) }}>
-                  {label}
+                  {label.slice(0, 5)}
                 </span>
               ))}
             </div>
@@ -78,7 +73,7 @@ export function ComparisonTimeline({ comparison, labels }: {
             return (
               <div key={task.id} className="gantt-row">
                 <div className="gantt-label px-3 py-2 text-xs">
-                  <div className="font-medium text-[var(--ink)]"><span className="mr-1.5 font-mono text-[var(--pencil)]">{task.id}</span>{name}</div>
+                  <div className="font-semibold text-[var(--ink)]">{name}</div>
                   <div className="mt-0.5 text-[var(--pencil)]">{assignee}</div>
                 </div>
                 <div className="gantt-lane min-h-12" role="img" tabIndex={0}
@@ -90,11 +85,11 @@ export function ComparisonTimeline({ comparison, labels }: {
                     const lane = previous ? "bottom-1/2 mb-0.5" : "top-1/2 mt-0.5";
                     const interval = snapshot?.interval;
                     if (snapshot?.actualFinish) return <span key={side} aria-hidden="true"
-                      className={`absolute ${lane} size-2.5 -translate-x-1/2 rotate-45 rounded-[1px] border border-[#1f6f45] ${previous ? "bg-[var(--panel)]" : "bg-[#1f6f45]"}`}
+                      className={`compare-done-dot absolute ${lane} -translate-x-1/2 ${previous ? "is-old" : ""}`}
                       style={{ left: position(snapshot.actualFinish, 0.5) }} title={`${label} · ${taskTiming(snapshot)}`} />;
                     if (!interval) return null;
                     return <span key={side} aria-hidden="true"
-                      className={`absolute ${lane} h-3 min-w-[2px] rounded-sm ${previous ? previousBar : revisedBar}`}
+                      className={`absolute ${lane} h-3.5 min-w-[2px] ${previous ? previousBar : revisedBar}`}
                       style={{ left: position(interval.start), width: percent(interval.duration) }} title={`${label} · ${taskTiming(snapshot)}`} />;
                   })}
                 </div>
