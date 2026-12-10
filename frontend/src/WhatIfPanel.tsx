@@ -126,8 +126,8 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
           <select className="control" aria-label="Thêm thành viên giả định" value={extraCount}
             onChange={(event) => setExtraCount(Number(event.target.value))}>
             <option value={0}>Giữ nguyên ({members.length} thành viên)</option>
-            <option value={1}>+1 thành viên mới (CP-SAT tự chia lại việc)</option>
-            <option value={2}>+2 thành viên mới (CP-SAT tự chia lại việc)</option>
+            <option value={1}>+1 thành viên mới (máy tự chia lại việc)</option>
+            <option value={2}>+2 thành viên mới (máy tự chia lại việc)</option>
           </select>
         </label>
 
@@ -176,7 +176,7 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="button primary" disabled={!canSimulate || loading} onClick={() => void runSimulation()}>
           {loading ? <LoaderCircle size={15} className="busy-icon" aria-hidden="true" /> : <FlaskConical size={15} aria-hidden="true" />}
-          {loading ? "Đang mô phỏng bằng CP-SAT…" : "Chạy mô phỏng CP-SAT"}
+          {loading ? "Đang mô phỏng…" : "Chạy mô phỏng"}
         </button>
         {simulation && simulation.simulated_makespan > 0 && (
           <button type="button" className="button" onClick={() => onApply(simulation.simulated_ir, simulation.summary)}>
