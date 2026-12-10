@@ -44,6 +44,7 @@ from phase2_cpsat import (
     simulate_what_if,
 )
 from validator import validate_ir, validate_progress
+from presets import DEMO_SCENARIOS
 from cloud_store import create_cloud_router_from_env
 from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
 from decision_trace import TraceStep, build_solve_trace, log_trace
@@ -94,77 +95,7 @@ def _get_gemini_api_key(provided_key: Optional[str] = None) -> str:
     return key
 
 
-# =============================================================================
-# KHO KỊCH BẢN MẪU (DEMO_SCENARIOS)
-# =============================================================================
-DEMO_SCENARIOS: dict[str, SchedulingIR] = {
-    "Kịch bản 1: Đồ án Web E-Commerce (Luồng chuẩn - 6 Tasks)": SchedulingIR(
-        project_name="Đồ án Web E-Commerce",
-        team_capacity=5,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Coding", "Testing"],
-            wip_limits={"Design": 2, "Coding": 3, "Testing": 2},
-        ),
-        tasks=[
-            Task(id="T1", name="Thiết kế UI/UX", duration=3, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Thiết kế DB Schema", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T3", name="API Backend Auth", duration=4, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T4", name="API Backend Cart", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T5", name="Frontend Checkout", duration=3, dependencies=["T3", "T4"], kanban_stage="Coding"),
-            Task(id="T6", name="Kiểm thử tích hợp", duration=2, dependencies=["T5"], kanban_stage="Testing"),
-        ],
-    ),
-    "Kịch bản 2: Dự án Nghẽn cổ chai ở khâu Testing (Bottleneck Demo)": SchedulingIR(
-        project_name="Bottleneck Demo – WIP Squeeze",
-        team_capacity=5,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Coding", "Testing"],
-            wip_limits={"Design": 1, "Coding": 2, "Testing": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Phân tích & Thiết kế", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Lập trình Module A", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T3", name="Lập trình Module B", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T4", name="Lập trình Module C", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T5", name="Lập trình Module D", duration=3, dependencies=["T1"], kanban_stage="Coding"),
-            Task(id="T6", name="Kiểm thử Module A+B", duration=2, dependencies=["T2", "T3"], kanban_stage="Testing"),
-            Task(id="T7", name="Kiểm thử Module C+D", duration=2, dependencies=["T4", "T5"], kanban_stage="Testing"),
-        ],
-    ),
-    "Kịch bản 3: Dữ liệu lỗi phụ thuộc vòng tròn (DAG Cycle Safeguard)": SchedulingIR(
-        project_name="DAG Cycle Safeguard Test",
-        team_capacity=3,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Dev", "Review"],
-            wip_limits={"Design": 2, "Dev": 2, "Review": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Phân tích yêu cầu", duration=2, dependencies=["T3"], kanban_stage="Design"),
-            Task(id="T2", name="Lập trình core", duration=3, dependencies=["T1"], kanban_stage="Dev"),
-            Task(id="T3", name="Code Review vòng", duration=1, dependencies=["T2"], kanban_stage="Review"),
-        ],
-    ),
-    "Kịch bản 4: Hệ thống Microservices Phức tạp (10 Tasks - Đa luồng)": SchedulingIR(
-        project_name="Hệ thống Microservices Đa luồng",
-        team_capacity=4,
-        kanban_config=KanbanConfig(
-            stages=["Design", "Backend", "Frontend", "Testing", "Review"],
-            wip_limits={"Design": 2, "Backend": 2, "Frontend": 2, "Testing": 1, "Review": 1},
-        ),
-        tasks=[
-            Task(id="T1", name="Kiến trúc hệ thống", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T2", name="Thiết kế DB & Event Schema", duration=2, dependencies=[], kanban_stage="Design"),
-            Task(id="T3", name="Auth & User Service", duration=3, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T4", name="Payment Gateway Service", duration=4, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T5", name="Product Catalog Service", duration=3, dependencies=["T1", "T2"], kanban_stage="Backend"),
-            Task(id="T6", name="Admin Portal FE", duration=3, dependencies=["T3"], kanban_stage="Frontend"),
-            Task(id="T7", name="Customer Web App FE", duration=4, dependencies=["T3", "T5"], kanban_stage="Frontend"),
-            Task(id="T8", name="End-to-End Testing", duration=3, dependencies=["T4", "T7"], kanban_stage="Testing"),
-            Task(id="T9", name="Security & Load Audit", duration=2, dependencies=["T8"], kanban_stage="Testing"),
-            Task(id="T10", name="Release & Deployment", duration=1, dependencies=["T6", "T9"], kanban_stage="Review"),
-        ],
-    ),
-}
+# Kho dự án mẫu nằm trong presets.py (đồ án môn học, thuyết trình, sự kiện CLB, NCKH, app nhỏ).
 
 
 # =============================================================================

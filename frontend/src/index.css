@@ -1420,7 +1420,7 @@
     background: var(--paper-sheet); border-radius: 2px; padding: 1.25rem 1.4rem;
     box-shadow: 0 1px 0 var(--paper-edge), 0 14px 22px -16px rgb(60 40 10 / 0.55);
   }
-  .setup-view .setup-flow-card > :is(button, p, .template-card-grid, div:has(> .template-card)):not(.setup-flow-heading) {
+  .setup-view .setup-flow-card > :is(button, p, .template-card-grid, .template-library, div:has(> .template-card)):not(.setup-flow-heading) {
     box-shadow: none; padding: 0; background: transparent;
   }
   .setup-view .setup-flow-card > button.button.primary { background: var(--ink); padding: 0.8rem 1.4rem; box-shadow: 2px 2px 0 rgb(0 0 0 / 0.18); }
@@ -1939,4 +1939,43 @@
   @media (prefers-reduced-motion: reduce) {
     .mi *, .welcome .setup-method-icon { animation: none !important; transition: none !important; }
     .mi-list-check { stroke-dashoffset: 0; }
+  }
+
+/* Kho dự án mẫu: mỗi mẫu là một tờ note ghim lên bảng, ghi luôn các giai đoạn của dự án. */
+  .template-library {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 1.6rem 1.25rem;
+    margin-top: 1.25rem; padding-top: 0.5rem;
+  }
+  .template-note {
+    position: relative; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; padding: 1.15rem 1.15rem 1rem;
+    border: 0; border-radius: 3px; background: var(--note-0); color: var(--ink); text-align: left;
+    box-shadow: var(--note-shadow); transform: rotate(-1deg);
+    transition: transform var(--motion-gentle) var(--motion-smooth), box-shadow var(--motion-gentle) var(--motion-smooth);
+  }
+  .template-note-1 { background: var(--note-1); transform: rotate(0.8deg); }
+  .template-note-2 { background: var(--note-2); transform: rotate(-0.5deg); }
+  .template-note-3 { background: var(--note-3); transform: rotate(1.2deg); }
+  .template-note-4 { background: var(--note-5); transform: rotate(-1.4deg); }
+  .template-note::before {
+    content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f08a74, var(--pin) 55%); box-shadow: 0 2px 2px rgb(0 0 0 / 0.3);
+  }
+  .template-note:hover { transform: rotate(0deg) translateY(-3px); box-shadow: 0 16px 20px -12px rgb(70 50 10 / 0.5); }
+  .template-note:focus-visible { transform: rotate(0deg); outline: 3px solid var(--ink); outline-offset: 4px; }
+  .template-note-top { display: flex; align-items: center; justify-content: space-between; }
+  .template-note-icon { display: grid; width: 2.1rem; height: 2.1rem; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.6); }
+  .template-note-count { font-size: 0.8125rem; font-weight: 600; color: rgb(0 0 0 / 0.6); }
+  .template-note-title { margin-top: 0.35rem; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.01em; }
+  .template-note-who { font-size: 0.875rem; line-height: 1.45; color: rgb(0 0 0 / 0.68); }
+  .template-note-example { font-size: 0.8125rem; font-style: italic; color: rgb(0 0 0 / 0.55); }
+  .template-note-stages {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.25rem; margin-top: 0.55rem; padding-top: 0.7rem;
+    border-top: 1px dashed rgb(0 0 0 / 0.18); font-size: 0.75rem;
+  }
+  .template-note-stages b { padding: 0.15rem 0.45rem; border-radius: 999px; background: rgb(255 255 255 / 0.6); font-weight: 600; }
+  .template-note-stages i { font-style: normal; color: rgb(0 0 0 / 0.4); }
+  .template-note-foot { margin-top: auto; padding-top: 0.45rem; font-size: 0.8125rem; color: rgb(0 0 0 / 0.6); }
+  .template-note .template-selected { position: absolute; top: 0.9rem; right: 3.6rem; }
+  @media (prefers-reduced-motion: reduce) {
+    .template-note, .template-note:nth-child(n), .template-note:hover { transform: none; transition: none; }
   }
