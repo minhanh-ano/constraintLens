@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { BrandLogo } from "./BrandLogo";
 import { PenWordmark } from "./PenWordmark";
 import { NAV_ICONS } from "./navIcons";
+import { Cloud, Copy, Link2, LogOut, Share2, Trash2, X } from "lucide-react";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CircleDashed, CircleHelp, CloudOff, ChevronsLeft, ChevronsRight, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, Play, Plus, Search, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
@@ -252,11 +253,12 @@ export default function App() {
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudAuth, setCloudAuth] = useState<CloudAuth | null>(() => loadAuth());
   const [cloudLink, setCloudLink] = useState<CloudLink | null>(() => loadLink());
-  const [cloudMessage, setCloudMessage] = useState("Chưa lưu online");
+  const [cloudMessage, setCloudMessage] = useState("");
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudConflict, setCloudConflict] = useState(false);
   const [myProjects, setMyProjects] = useState<ProjectSummary[]>([]);
   const googleButton = useRef<HTMLDivElement>(null);
+  const sharePanel = useRef<HTMLDetailsElement>(null);
   const appliedCloud = useRef(false);
   const initialInstance = useRef(instance);
   const lastCloudKey = useRef("");
@@ -607,7 +609,7 @@ export default function App() {
     initialInstance.current = instance;
     if (appliedCloud.current) { appliedCloud.current = false; return; }
     setCloudLink(null); storeLink(null); showLinkInAddressBar(null);
-    setCloudMessage("Chưa lưu online"); lastCloudKey.current = "";
+    setCloudMessage(""); lastCloudKey.current = "";
   }, [instance]);
 
   useEffect(() => {
@@ -645,7 +647,8 @@ export default function App() {
         try { const auth = await cloudApi.login(credential); storeAuth(auth); setCloudAuth(auth); }
         catch (error) { setCloudMessage(error instanceof Error ? error.message : "Đăng nhập Google chưa thành công."); }
       } });
-      google.renderButton(googleButton.current, { theme: "outline", size: "large", text: "signin_with", shape: "pill", locale: "vi" });
+      googleButton.current.replaceChildren();
+      google.renderButton(googleButton.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", logo_alignment: "left", width: 300, locale: "vi" });
     }).catch((error) => setCloudMessage(error instanceof Error ? error.message : "Không tải được Google."));
     return () => { active = false; };
   }, [cloudAuth, cloudStatus]);
@@ -681,6 +684,18 @@ export default function App() {
     setFileMessage({ tone: "success", text: `Đã xuất ${link.download}.` });
   }
 
+  useEffect(() => {
+    // Bấm ra ngoài hoặc nhấn Esc thì tờ chia sẻ tự gấp lại.
+    const close = (event: Event) => {
+      const panel = sharePanel.current;
+      if (!panel?.open) return;
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.contains(event.target as Node)) panel.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, []);
+
   async function createCloudLink() {
     setCloudBusy(true);
     try {
@@ -688,7 +703,7 @@ export default function App() {
       const link = { id: created.id, version: created.version, savedAt: created.updated_at };
       setCloudLink(link); storeLink(link); cloudVersion.current = created.version;
       lastCloudKey.current = contentKey(snapshot()); showLinkInAddressBar(created.id);
-      setCloudMessage("Đã lưu online"); setCloudConflict(false);
+      setCloudMessage("Đã lưu online, giờ chép link gửi nhóm nhé"); setCloudConflict(false);
     } catch (error) {
       if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
       setCloudMessage(error instanceof Error ? error.message : "Chưa tạo được link chia sẻ.");
@@ -1366,35 +1381,65 @@ export default function App() {
                 title="Tải dự án xuống thành file JSON để mở lại hoặc gửi cho nhóm">
                 <FileDown size={15} aria-hidden="true" /> Xuất file
               </button>
-              <details className="cloud-share" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
-                <summary className="button quiet bar-button"><CloudOff size={15} aria-hidden="true" /> Chia sẻ</summary>
-                <section className="cloud-note" aria-label="Lưu online và chia sẻ">
-                  <h2>Lưu online &amp; chia sẻ</h2>
-                  {!cloudStatus?.enabled ? <p>Lưu online chưa bật. Dự án vẫn lưu trên trình duyệt này; muốn gửi cho bạn thì dùng Xuất file.</p> : <>
-                    {!cloudLink ? <>
-                      <button type="button" className="button" disabled={cloudBusy || !ir.tasks.length} onClick={() => void createCloudLink()}>
-                        {cloudBusy ? "Đang tạo…" : "Tạo link chia sẻ"}
+              <details ref={sharePanel} className="cloud-share" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
+                <summary className={`button quiet bar-button ${cloudLink ? "is-synced" : ""}`}
+                  title={cloudLink ? "Dự án đang được lưu online" : "Lưu dự án lên mạng và gửi link cho cả nhóm"}>
+                  {cloudLink ? <Cloud size={15} aria-hidden="true" /> : <Share2 size={15} aria-hidden="true" />} Chia sẻ
+                </summary>
+                <section className="cloud-note" aria-labelledby="cloud-note-title">
+                  <header className="cloud-note-head">
+                    <h2 id="cloud-note-title">{cloudLink ? "Cả nhóm đang dùng chung dự án này" : "Gửi dự án cho cả nhóm"}</h2>
+                    <button type="button" className="button quiet icon-button" aria-label="Đóng" onClick={() => sharePanel.current?.removeAttribute("open")}>
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  </header>
+                  {!cloudStatus?.enabled ? <p className="cloud-lead">Máy chủ chưa bật lưu online. Dự án vẫn được lưu trên trình duyệt này, muốn gửi cho bạn thì dùng <b>Xuất file</b> nhé.</p>
+                    : !cloudLink ? <>
+                      <p className="cloud-lead">Lưu dự án lên mạng rồi gửi link. Ai mở link cũng thấy cùng một bảng, sửa ở đâu cũng tự lưu.</p>
+                      <button type="button" className="button primary cloud-main-button" disabled={cloudBusy || !ir.tasks.length} onClick={() => void createCloudLink()}>
+                        {cloudBusy ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
+                        {cloudBusy ? "Đang tạo link…" : "Tạo link chia sẻ"}
                       </button>
-                      <small>Ai có link đều xem và sửa được.</small>
+                      <small className="cloud-hint">{ir.tasks.length ? "Ai có link đều xem và sửa được, nên chỉ gửi cho người trong nhóm." : "Thêm ít nhất một công việc rồi mới tạo link được nhé."}</small>
                     </> : <>
-                      <label className="cloud-link-label">Link dự án
-                        <input readOnly value={shareUrl(cloudLink.id)} onFocus={(event) => event.currentTarget.select()} />
-                      </label>
-                      <div className="cloud-actions">
-                        <button type="button" className="button" onClick={() => void navigator.clipboard?.writeText(shareUrl(cloudLink.id)).then(() => setCloudMessage("Đã chép link"), () => setCloudMessage("Không chép được link. Hãy chọn và sao chép trong ô link."))}>Chép link</button>
-                        <button type="button" className="button quiet" onClick={() => { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); lastCloudKey.current = ""; setCloudMessage("Đã ngừng đồng bộ trên máy này"); }}>Ngừng đồng bộ trên máy này</button>
+                      <div className="cloud-link-row">
+                        <input readOnly aria-label="Link dự án" value={shareUrl(cloudLink.id)} onFocus={(event) => event.currentTarget.select()} />
+                        <button type="button" className="button primary" onClick={() => void navigator.clipboard?.writeText(shareUrl(cloudLink.id)).then(() => setCloudMessage("Đã chép link, dán vào nhóm chat là xong"), () => setCloudMessage("Không chép được, hãy chọn link rồi bấm Ctrl+C."))}>
+                          <Copy size={14} aria-hidden="true" /> Chép
+                        </button>
                       </div>
-                      <p className="cloud-save-state" role="status">{cloudMessage}</p>
-                      {cloudConflict && <div className="cloud-conflict"><button type="button" className="button" disabled={cloudBusy} onClick={() => void reloadCloudVersion()}>Tải bản mới nhất</button><button type="button" className="button quiet" disabled={cloudBusy} onClick={() => void forceCloudSave()}>Giữ bản của tôi</button></div>}
+                      <p className={`cloud-save-state ${cloudConflict ? "is-warn" : ""}`} role="status">
+                        {cloudConflict ? <CloudOff size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />} {cloudMessage}
+                      </p>
+                      {cloudConflict && <div className="cloud-conflict">
+                        <button type="button" className="button" disabled={cloudBusy} onClick={() => void reloadCloudVersion()}>Lấy bản mới nhất</button>
+                        <button type="button" className="button quiet" disabled={cloudBusy} onClick={() => void forceCloudSave()}>Giữ bản của tôi</button>
+                      </div>}
+                      <button type="button" className="text-link cloud-unlink" onClick={() => { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); lastCloudKey.current = ""; setCloudMessage(""); }}>
+                        Ngừng đồng bộ trên máy này
+                      </button>
                     </>}
-                    {cloudStatus.google_client_id && <div className="cloud-account">
-                      <h3>Tài khoản</h3>
-                      {cloudAuth ? <div className="cloud-user"><img src={cloudAuth.user.picture} alt="" /><span>{cloudAuth.user.name}</span><button type="button" className="text-link" onClick={logoutGoogle}>Đăng xuất</button></div>
-                        : <div ref={googleButton} className="google-button" aria-label="Đăng nhập bằng Google" />}
-                      {cloudAuth && <><h3>Dự án của tôi</h3><div className="cloud-mine">{myProjects.length ? myProjects.map((item) => <div key={item.id} className="cloud-mine-row"><button type="button" className="text-link" onClick={() => { window.location.href = shareUrl(item.id); }}>{item.name || "Dự án chưa đặt tên"}</button><small>{item.tasks} việc · {item.members} thành viên</small><button type="button" className="text-link is-danger" onClick={() => void removeMyProject(item.id)}>Xoá</button></div>) : <p>Chưa có dự án nào do bạn tạo.</p>}</div></>}
+                  {cloudStatus?.enabled && !cloudLink && cloudMessage && <p className="cloud-save-state is-warn" role="status">{cloudMessage}</p>}
+                  {cloudStatus?.google_client_id && <div className="cloud-account">
+                    {cloudAuth ? <div key="user" className="cloud-user">
+                      {cloudAuth.user.picture ? <img src={cloudAuth.user.picture} alt="" referrerPolicy="no-referrer" /> : <span className="avatar" data-note-tone="0" aria-hidden="true">{cloudAuth.user.name.charAt(0)}</span>}
+                      <span className="cloud-user-name"><b>{cloudAuth.user.name}</b><small>{cloudAuth.user.email}</small></span>
+                      <button type="button" className="button quiet" onClick={logoutGoogle}><LogOut size={14} aria-hidden="true" /> Đăng xuất</button>
+                    </div> : <div key="login" className="cloud-login">
+                      <p><b>Đăng nhập để giữ dự án</b><small>Mở lại các dự án của bạn trên máy khác, không cần nhớ link.</small></p>
+                      <div ref={googleButton} className="google-button" />
                     </div>}
-                  </>}
-                  {cloudStatus?.enabled && !cloudLink && <p className="cloud-save-state" role="status">{cloudMessage}</p>}
+                    {cloudAuth && <div className="cloud-mine">
+                      <h3>Dự án của tôi</h3>
+                      {myProjects.length ? <ul>{myProjects.map((item) => <li key={item.id} className={item.id === cloudLink?.id ? "is-current" : ""}>
+                        <button type="button" className="cloud-mine-open" disabled={item.id === cloudLink?.id} onClick={() => { window.location.href = shareUrl(item.id); }}>
+                          <b>{item.name || "Dự án chưa đặt tên"}</b>
+                          <small>{item.id === cloudLink?.id ? "Đang mở · " : ""}{item.tasks} việc · {item.members} người · {new Date(item.updated_at).toLocaleDateString("vi-VN")}</small>
+                        </button>
+                        <button type="button" className="button quiet icon-button" aria-label={`Xoá dự án ${item.name}`} title="Xoá dự án online" onClick={() => void removeMyProject(item.id)}><Trash2 size={14} aria-hidden="true" /></button>
+                      </li>)}</ul> : <p className="cloud-hint">Chưa có dự án nào. Bấm “Tạo link chia sẻ” là dự án sẽ nằm ở đây.</p>}
+                    </div>}
+                  </div>}
                 </section>
               </details>
               <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
