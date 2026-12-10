@@ -243,6 +243,45 @@ class Phase2WhatIfAndRescueTests(unittest.TestCase):
         t1_sched = next(t for t in res.result.scheduled_tasks if t.id == "T1")
         self.assertEqual(t1_sched.assignee_ids, ["M1", "M2"])
 
+    def test_recovery_accepts_working_days_and_multi_assignee_snapshots(self):
+        client = TestClient(api.app)
+        # Snapshot có nghỉ cuối tuần (duration=2 nhưng span=4: [0, 3]) và gán 2 người [M1, M2] cho T1
+        payload = {
+            "context_ref": "ctx-multi-cal",
+            "question": "Tại sao lịch thay đổi?",
+            "accepted": None,
+            "proposal": {
+                "project_ref": "p1",
+                "snapshot_ref": "p1-s1",
+                "calendar": {"project_start_date": "2026-12-11", "target_deadline_date": "2026-12-20"},
+                "status": "OPTIMAL",
+                "tasks": [
+                    {"id": "T1", "name": "Việc khó", "estimated_duration": 2, "dependencies": [], "assignee_id": "M1", "assignee_ids": ["M1", "M2"], "status": "To Do"},
+                    {"id": "T2", "name": "Việc của Bình", "estimated_duration": 1, "dependencies": [], "assignee_id": "M2", "status": "To Do"},
+                ],
+                "scheduled_tasks": [
+                    {"task_id": "T1", "start_day": 0, "end_day": 4, "earliest_ready_day": 0, "queue_wait_days": 0, "working_days": [0, 3]},
+                    {"task_id": "T2", "start_day": 4, "end_day": 5, "earliest_ready_day": 0, "queue_wait_days": 4},
+                ],
+                "progress": None,
+            },
+        }
+        res = client.post("/api/recovery/explain", json=payload)
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        # Phải phát hiện shared_assignee của M2 giữa T1 và T2 và giải thích được lý do T2 phải chờ
+        shared_facts = [f for f in body["facts"] if f["kind"] == "shared_assignee" and f["data"].get("assignee_id") == "M2"]
+        self.assertEqual(len(shared_facts), 1)
+        self.assertEqual(shared_facts[0]["data"]["scheduled_order"], ["T1", "T2"])
+
+        # Nếu cố tình xếp T2 trùng với T1 (cùng M2) thì validator của Recovery vẫn phải chặn (422)
+        bad_payload = {**payload, "proposal": {**payload["proposal"], "scheduled_tasks": [
+            {"task_id": "T1", "start_day": 0, "end_day": 4, "earliest_ready_day": 0, "queue_wait_days": 0, "working_days": [0, 3]},
+            {"task_id": "T2", "start_day": 1, "end_day": 2, "earliest_ready_day": 0, "queue_wait_days": 1},
+        ]}}
+        bad_res = client.post("/api/recovery/explain", json=bad_payload)
+        self.assertEqual(bad_res.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

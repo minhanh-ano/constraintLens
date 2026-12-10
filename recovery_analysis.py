@@ -148,8 +148,8 @@ def _snapshot_facts(view: SnapshotView, deadline: date | None) -> list[RecoveryF
     waits: dict[str, RecoveryFact] = {}
     for task_id, task in sorted(view.tasks.items()):
         interval = view.work.get(task_id)
-        if task.assignee_id is not None:
-            members[task.assignee_id].append(task_id)
+        for member_id in task.effective_assignee_ids():
+            members[member_id].append(task_id)
         facts.append(_fact("task", view.role, {
             "estimated_duration": task.estimated_duration,
             "remaining_duration": view.remaining.get(task_id),
@@ -245,7 +245,7 @@ def _compare(before: SnapshotView, after: SnapshotView, deadline: date | None) -
                 estimated_duration_delta=new.estimated_duration - old.estimated_duration,
                 remaining_duration_before=before.remaining.get(task_id),
                 remaining_duration_after=after.remaining.get(task_id),
-                assignment_changed=old.assignee_id != new.assignee_id,
+                assignment_changed=old.effective_assignee_ids() != new.effective_assignee_ids(),
                 dependencies_added=sorted(set(new.dependencies) - set(old.dependencies)),
                 dependencies_removed=sorted(set(old.dependencies) - set(new.dependencies)),
             )
