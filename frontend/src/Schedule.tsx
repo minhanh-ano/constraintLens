@@ -11,6 +11,7 @@ import {
 } from "./assignees";
 import { dateAtOffset, dayOffset, formatDate } from "./calendar";
 import { buildIcsCalendar, buildScheduleCsv, downloadTextFile, exportGanttPng, exportGanttPrintReport, exportSlug } from "./exports";
+import { MemberFace, memberTone as resolveMemberTone } from "./memberLook";
 import { assessDeadline, type Plan } from "./plans";
 import type { ProjectMember, WorkCalendarConfig } from "./types";
 import { taskCategory } from "./ProjectEditor";
@@ -55,12 +56,11 @@ export function Schedule({
   for (const m of members) mergedMembersMap.set(m.id, m);
   const allMembers = [...mergedMembersMap.values()];
   const memberById = new Map(allMembers.map((member) => [member.id, member.name]));
-  const memberTone = new Map(allMembers.map((member, index) => [member.id, String(index % 6)]));
+  const memberTone = new Map(allMembers.map((member) => [member.id, resolveMemberTone(member, allMembers)]));
 
   const queueWait = scheduledTasks.reduce((total, task) => total + task.queue_wait_days, 0);
   const daysLate = assessDeadline(plan, deadline)?.daysLate;
   const completionLabel = recovery?.remaining_horizon_days === 0 ? "Hoàn thành thực tế" : "Ngày làm việc cuối";
-
   // Việc "gấp" (đường găng): trễ một ngày là cả dự án trễ. Đi ngược từ việc kết thúc cuối cùng,
   // nối qua việc tiên quyết hoặc việc trước đó của bất kỳ người cùng làm nào khi chúng sát nhau.
   const critical = new Set<string>();
@@ -413,9 +413,7 @@ export function Schedule({
                     <tr key={member.id}>
                       <th scope="row" className="member-matrix-sticky-col">
                         <div className="flex items-center gap-2">
-                          <span className="member-matrix-avatar" data-note-tone={tone} aria-hidden="true">
-                            {member.name.trim().slice(0, 1).toLocaleUpperCase("vi")}
-                          </span>
+                          <MemberFace member={member} members={allMembers} className="member-matrix-avatar" />
                           <div className="min-w-0">
                             <div className="truncate text-xs font-semibold">{member.name}</div>
                             <div className="text-[11px] font-normal text-zinc-400">

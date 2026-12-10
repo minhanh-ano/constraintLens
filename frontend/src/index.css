@@ -951,6 +951,64 @@
   .avatar[data-note-tone="3"] { background: var(--note-3); color: var(--ink); }
   .avatar[data-note-tone="4"] { background: var(--note-4); color: var(--ink); }
   .avatar[data-note-tone="5"] { background: var(--note-5); color: var(--ink); }
+  .avatar.has-image { overflow: hidden; padding: 0; }
+  .avatar.has-image img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .avatar.has-emoji { font-size: 1.05rem; line-height: 1; }
+  .avatar-large { width: 3.25rem; height: 3.25rem; flex: none; font-size: 1.45rem; }
+  .avatar-button { display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+  .avatar-button:focus-visible, .avatar-tone:focus-visible, .avatar-face-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .avatar-picker { position: absolute; z-index: 30; width: min(21rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 4px; background: var(--note-none); box-shadow: 0 2px 3px rgb(0 0 0 / 0.12), 0 14px 28px -12px rgb(40 30 10 / 0.45); transform: rotate(-0.45deg); }
+  .member-list > li { position: relative; }
+  .member-list { max-height: none; overflow: visible; }
+  .member-list .avatar-picker { top: 2.6rem; left: 0; }
+  .avatar-picker[data-note-tone="0"] { background: var(--note-0); }
+  .avatar-picker[data-note-tone="1"] { background: var(--note-1); }
+  .avatar-picker[data-note-tone="2"] { background: var(--note-2); }
+  .avatar-picker[data-note-tone="3"] { background: var(--note-3); }
+  .avatar-picker[data-note-tone="4"] { background: var(--note-4); }
+  .avatar-picker[data-note-tone="5"] { background: var(--note-5); }
+  .avatar-picker-head { display: flex; align-items: center; gap: 0.7rem; }
+  .avatar-picker-head p { display: grid; flex: 1; gap: 0.2rem; margin: 0; font-size: 0.78rem; }
+  .avatar-picker-head p b { font-size: 0.95rem; }
+  .avatar-picker-label { margin: 0.9rem 0 0.45rem; font-size: 0.78rem; font-weight: 700; }
+  .avatar-tones { display: flex; gap: 0.55rem; }
+  .avatar-tone { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgb(0 0 0 / 0.18); border-radius: 50%; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
+  .avatar-tone[data-note-tone="0"] { background: var(--note-0); }
+  .avatar-tone[data-note-tone="1"] { background: var(--note-1); }
+  .avatar-tone[data-note-tone="2"] { background: var(--note-2); }
+  .avatar-tone[data-note-tone="3"] { background: var(--note-3); }
+  .avatar-tone[data-note-tone="4"] { background: var(--note-4); }
+  .avatar-tone[data-note-tone="5"] { background: var(--note-5); }
+  .avatar-faces { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .avatar-face-option { display: grid; min-width: 2rem; height: 2rem; place-items: center; padding: 0 0.25rem; border: 1px solid transparent; border-radius: 50%; background: rgb(255 255 255 / 0.58); font-size: 1.05rem; }
+  .avatar-face-option[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.72); }
+  .avatar-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.8rem; }
+  .avatar-upload small { flex-basis: 100%; font-size: 0.7rem; }
+  .rail-face.has-image { overflow: hidden; padding: 0; }
+  .rail-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+  .cloud-share { position: relative; }
+  .cloud-share > summary { list-style: none; cursor: pointer; }
+  .cloud-share > summary::-webkit-details-marker { display: none; }
+  .cloud-note { position: absolute; z-index: 50; top: calc(100% + 0.55rem); right: 0; display: grid; gap: 0.65rem; width: min(23rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid rgb(0 0 0 / 0.13); border-radius: 4px; background: var(--note-1); box-shadow: var(--note-shadow), 0 14px 24px -14px rgb(0 0 0 / 0.5); transform: rotate(-0.35deg); }
+  .cloud-note h2, .cloud-note h3, .cloud-note p { margin: 0; }
+  .cloud-note h2 { font-size: 1.05rem; }
+  .cloud-note h3 { margin-top: 0.3rem; font-size: 0.88rem; }
+  .cloud-note p, .cloud-note small { font-size: 0.78rem; }
+  .cloud-note > small { display: block; }
+  .cloud-link-label { display: grid; gap: 0.25rem; font-size: 0.75rem; font-weight: 700; }
+  .cloud-link-label input { width: 100%; min-width: 0; padding: 0.55rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 3px; background: rgb(255 255 255 / 0.65); font-size: 0.75rem; }
+  .cloud-actions, .cloud-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .cloud-save-state { color: #334b36; font-weight: 600; }
+  .cloud-account { display: grid; gap: 0.45rem; padding-top: 0.6rem; border-top: 1px dashed rgb(0 0 0 / 0.2); }
+  .google-button { min-height: 2.5rem; }
+  .cloud-user { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+  .cloud-user img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; }
+  .cloud-mine { display: grid; gap: 0.35rem; max-height: 12rem; overflow-y: auto; }
+  .cloud-mine-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.15rem 0.5rem; padding: 0.4rem; border-radius: 3px; background: rgb(255 255 255 / 0.4); }
+  .cloud-mine-row > button:first-child { justify-self: start; text-align: left; }
+  .cloud-mine-row small { grid-column: 1; }
+  .cloud-mine-row .is-danger { grid-column: 2; grid-row: 1 / span 2; color: var(--danger); }
 
   @media (prefers-reduced-motion: reduce) {
     .kanban-card, .kanban-card:nth-child(n), .template-card, .template-card.template-card-1, .template-card.template-card-2,
@@ -1158,13 +1216,7 @@
   .button.primary:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgb(0 0 0 / 0.18); }
   .button:not(.primary) { background: var(--paper-sheet); border-color: var(--paper-edge); }
 
-  /* Thanh bên: xấp thẻ chỉ mục. Mục đang mở là tấm thẻ được kéo nhô ra. */
-  .workspace-link { border-radius: 3px 10px 10px 3px; }
-  .workspace-link[aria-current] {
-    background: var(--note-0); color: var(--ink); transform: translateX(6px);
-    box-shadow: 0 6px 12px -8px rgb(60 40 10 / 0.6);
-  }
-  .workspace-link[aria-current] .workspace-step { background: var(--ink); color: #fff; border-color: var(--ink); }
+  /* Thanh bên: xem khối "Thanh bên là một dải bảng bần" ở cuối file. */
 
   /* Giấy note: phẳng hơn, đinh ghim chỉ trên việc quyết định ngày xong. */
   .kanban-card { border-radius: 2px; transform: rotate(0.25deg); transition: transform 0.18s ease, box-shadow 0.18s ease; }
@@ -1621,5 +1673,202 @@
 
   @media (max-width: 520px) {
     .project-title-group { grid-column: 1 / -1; }
+  }
+}
+
+/* ── Thanh bên là một dải bảng bần (cork) ───────────────────────────────────
+   Ba phần của dự án là ba tấm thẻ giấy ghim trên bần, mỗi thẻ có chữ và một dòng
+   trạng thái nhỏ. Thẻ đang mở là tờ note vàng có đinh ghim đỏ. Cuối dải là nhóm.
+   Icon nằm trong ô 26px cố định (src/navIcons.tsx) nên thay bộ icon khác không vỡ bố cục. */
+@layer components {
+  .app-shell .app-rail {
+    --cork: #c8a273;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem;
+    padding: 0.6rem var(--page-gutter) 0.75rem;
+    background-color: var(--cork);
+    background-image:
+      radial-gradient(circle at 30% 40%, rgb(96 58 22 / 0.28) 0.7px, transparent 1.3px),
+      radial-gradient(circle at 70% 60%, rgb(255 238 205 / 0.32) 0.8px, transparent 1.5px),
+      radial-gradient(circle at 50% 50%, rgb(120 78 34 / 0.16) 1.4px, transparent 2.4px);
+    background-size: 9px 11px, 13px 8px, 23px 19px;
+    border: 0; border-bottom: 4px solid #9c7449;
+    box-shadow: inset 0 -6px 10px -8px rgb(60 35 10 / 0.5), 0 6px 10px -8px rgb(60 35 10 / 0.5);
+  }
+  .app-shell .app-rail .brand { padding: 0; min-height: 0; border: 0; gap: 0.6rem; }
+  .app-shell .app-rail .brand-mark { width: 2.25rem; height: 2.25rem; }
+  .app-shell .app-rail .brand-name { font-size: 1rem; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+  /* Tên app là một nhãn giấy dán băng dính trên bần, để logo và chữ không chìm vào nền. */
+  .app-shell .app-rail .brand {
+    position: relative; justify-self: start; align-self: center; padding: 0.4rem 0.85rem 0.4rem 0.55rem;
+    background: var(--paper-sheet); border-radius: 2px; transform: rotate(-1.2deg);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 8px 12px -8px rgb(50 28 5 / 0.6);
+  }
+  .app-shell .app-rail .brand::after {
+    content: ""; position: absolute; top: -7px; right: 0.9rem; width: 2.6rem; height: 0.95rem;
+    background: rgb(255 255 255 / 0.6); box-shadow: 0 1px 1px rgb(0 0 0 / 0.08); transform: rotate(4deg);
+  }
+
+  .app-shell .app-rail .workspace-nav { grid-column: 1 / -1; display: flex; flex-direction: row; gap: 0.6rem; padding: 0.4rem 0 0; }
+  .app-shell .app-rail .workspace-link {
+    --tilt: -0.8deg;
+    position: relative; flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.5rem;
+    min-height: 3.25rem; padding: 0.5rem 0.6rem; border: 0; border-radius: 2px;
+    background: var(--paper-sheet); color: var(--ink); text-align: left;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 8px 12px -8px rgb(50 28 5 / 0.6);
+    transform: rotate(var(--tilt));
+    transition: transform var(--motion-quick) ease, box-shadow var(--motion-quick) ease, background-color var(--motion-quick) ease;
+  }
+  .app-shell .app-rail .workspace-link[data-rail-index="1"] { --tilt: 0.7deg; }
+  .app-shell .app-rail .workspace-link[data-rail-index="2"] { --tilt: -0.4deg; }
+  .app-shell .app-rail .workspace-link:hover { transform: rotate(0deg) translateY(-2px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 14px 16px -10px rgb(50 28 5 / 0.6); }
+  .app-shell .app-rail .workspace-link[aria-current] {
+    --tilt: -1.4deg;
+    background: var(--note-0); color: var(--ink);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.1), 0 14px 16px -9px rgb(50 28 5 / 0.7);
+  }
+  .app-shell .app-rail .workspace-link[aria-current]:hover { transform: rotate(var(--tilt)); }
+  /* Đinh ghim đỏ: chỉ thẻ đang mở mới được ghim. */
+  .app-shell .app-rail .workspace-link[aria-current]::before {
+    content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f08a74, var(--pin) 55%); box-shadow: 0 2px 2px rgb(0 0 0 / 0.35); z-index: 1;
+  }
+  .workspace-link-icon { display: grid; width: 26px; height: 26px; place-items: center; flex: none; color: var(--ink); }
+  .workspace-link-icon > * { max-width: 26px; max-height: 26px; }
+  .workspace-link-body { display: grid; gap: 0.15rem; min-width: 0; }
+  .app-shell .app-rail .workspace-link-label { font-size: 0.9375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+  .workspace-link-status { overflow: hidden; color: #5b5448; font-size: 0.75rem; font-weight: 500; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace-link-status[data-tone="good"] { color: #2c6a37; }
+  .workspace-link-status[data-tone="warn"] { color: #94420f; }
+  .workspace-link-meter { display: none; height: 4px; margin-top: 0.2rem; overflow: hidden; border-radius: 2px; background: rgb(0 0 0 / 0.09); }
+  .workspace-link-meter > span { display: block; height: 100%; border-radius: inherit; background: rgb(43 42 51 / 0.72); }
+  .app-shell .app-rail .nav-indicator { position: absolute; top: 0.45rem; right: 0.45rem; width: 0.5rem; height: 0.5rem; margin: 0; background: var(--pin); }
+
+  .rail-team { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: 0.55rem; }
+  .rail-team-faces { display: flex; }
+  .rail-face {
+    display: inline-grid; width: 1.85rem; height: 1.85rem; place-items: center; margin-left: -0.45rem;
+    border: 2px solid var(--paper-sheet); border-radius: 50%; background: var(--note-none); color: var(--ink);
+    font-size: 0.75rem; font-weight: 700; box-shadow: 0 2px 3px -1px rgb(50 28 5 / 0.45);
+  }
+  .rail-face:first-child { margin-left: 0; }
+  .rail-face[data-note-tone="0"] { background: var(--note-0); }
+  .rail-face[data-note-tone="1"] { background: var(--note-1); }
+  .rail-face[data-note-tone="2"] { background: var(--note-2); }
+  .rail-face[data-note-tone="3"] { background: var(--note-3); }
+  .rail-face[data-note-tone="4"] { background: var(--note-4); }
+  .rail-face[data-note-tone="5"] { background: var(--note-5); }
+  .rail-face.is-more { background: var(--paper-sheet); font-size: 0.6875rem; }
+  .rail-team-copy { display: none; }
+
+  @media (max-width: 899px) {
+    .app-shell .app-rail .workspace-link { grid-template-columns: 1fr; justify-items: center; gap: 0.2rem; padding: 0.5rem 0.3rem 0.45rem; text-align: center; }
+    .app-shell .app-rail .workspace-link-body { justify-items: center; max-width: 100%; }
+    .app-shell .app-rail .workspace-link-status { max-width: 100%; font-size: 0.6875rem; }
+  }
+
+  @media (min-width: 900px) {
+    .app-shell { --rail-width: 15.5rem; }
+    .app-shell.sidebar-collapsed { --rail-width: 6rem; }
+    .app-shell .app-rail {
+      display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 1.1rem 1rem 0.9rem;
+      border-bottom: 0; border-right: 6px solid #9c7449;
+      box-shadow: inset -8px 0 12px -10px rgb(60 35 10 / 0.55), 4px 0 10px -8px rgb(60 35 10 / 0.45);
+      overflow-y: auto; overflow-x: hidden;
+    }
+    .app-shell .app-rail .brand { margin: 0.2rem 0 1.5rem; padding: 0.5rem 0.9rem 0.5rem 0.6rem; align-self: flex-start; }
+    .app-shell .app-rail .workspace-nav { flex-direction: column; gap: 1.15rem; padding: 0.35rem 0.15rem 1rem; }
+    .app-shell .app-rail .workspace-link { flex: none; grid-template-columns: 26px minmax(0, 1fr); gap: 0.7rem; padding: 0.8rem 0.8rem 0.75rem; min-height: 4.1rem; }
+    .workspace-link-meter { display: block; }
+    .app-shell .app-rail .workspace-link[aria-current] { margin-inline: -0.2rem; }
+
+    .rail-team {
+      margin-top: auto; display: grid; gap: 0.5rem; padding: 0.85rem 0.85rem 0.75rem;
+      background: var(--paper-sheet); border-radius: 2px; transform: rotate(0.8deg);
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 8px 12px -8px rgb(50 28 5 / 0.6); position: relative;
+    }
+    /* Mẩu băng dính giữ tờ "nhóm" trên bảng. */
+    .rail-team::before {
+      content: ""; position: absolute; top: -9px; left: 50%; width: 3.5rem; height: 1.1rem; margin-left: -1.75rem;
+      background: rgb(255 255 255 / 0.55); box-shadow: 0 1px 1px rgb(0 0 0 / 0.08); transform: rotate(-3deg);
+    }
+    .rail-team-copy { display: grid; gap: 0.1rem; }
+    .rail-team-copy b { font-size: 0.875rem; font-weight: 700; color: var(--ink); }
+    .rail-team-copy small { font-size: 0.75rem; color: #5b5448; }
+
+    .app-shell .app-rail .sidebar-toggle {
+      display: inline-flex; align-items: center; gap: 0.35rem; width: auto; height: auto; margin: 0.9rem 0 0; align-self: flex-start;
+      padding: 0.45rem 0.75rem; border: 0; border-radius: 2px; background: var(--paper-sheet); color: var(--ink); font-size: 0.8125rem; font-weight: 700;
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 6px 10px -6px rgb(50 28 5 / 0.6); transform: rotate(-1deg);
+      transition: transform var(--motion-quick) ease, box-shadow var(--motion-quick) ease;
+    }
+    /* Nút thu gọn là một mẩu giấy nhỏ ghim trên bần, cùng chất liệu với các thẻ, để không chìm vào nền. */
+    .app-shell .app-rail .sidebar-toggle:hover { background: var(--note-0); color: var(--ink); transform: rotate(0deg) translateY(-1px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 10px 12px -8px rgb(50 28 5 / 0.6); }
+
+    /* Thu gọn: thẻ thành tờ note vuông nhỏ chỉ còn icon; tên mục hiện khi rê chuột (title) và vẫn đọc được bằng trình đọc màn hình (aria-label). */
+    .app-shell.sidebar-collapsed .app-rail { padding-inline: 0.55rem; }
+    .app-shell.sidebar-collapsed .app-rail .brand { display: flex; justify-content: center; align-self: center; padding: 0.4rem; }
+    .app-shell.sidebar-collapsed .app-rail .brand::after { right: auto; left: 50%; width: 1.8rem; margin-left: -0.9rem; }
+    .app-shell.sidebar-collapsed .app-rail .brand-name { display: none; }
+    .app-shell.sidebar-collapsed .app-rail .workspace-nav { align-items: stretch; padding-inline: 0; }
+    .app-shell.sidebar-collapsed .app-rail .workspace-link {
+      width: auto; grid-template-columns: 1fr; justify-items: center; gap: 0; min-height: 0; padding: 0.85rem 0.2rem;
+    }
+    .app-shell.sidebar-collapsed .app-rail .workspace-link[aria-current] { margin-inline: 0; }
+    .app-shell.sidebar-collapsed .app-rail :is(.workspace-link-body, .workspace-link-status, .workspace-link-meter) { display: none; }
+    .app-shell.sidebar-collapsed .rail-team { justify-items: center; padding: 0.7rem 0.3rem 0.5rem; }
+    .app-shell.sidebar-collapsed .rail-team-faces { flex-direction: column; align-items: center; }
+    .app-shell.sidebar-collapsed .rail-face { margin: -0.45rem 0 0; }
+    .app-shell.sidebar-collapsed .rail-face:first-child { margin: 0; }
+    .app-shell.sidebar-collapsed .rail-team-copy { display: none; }
+    .app-shell.sidebar-collapsed .app-rail .sidebar-toggle { align-self: center; padding: 0.5rem 0.6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-shell .app-rail .workspace-link { transition: none; }
+    .app-shell .app-rail .workspace-link:hover { transform: rotate(var(--tilt)); }
+  }
+
+  /* "Xong phần chuẩn bị rồi!": dấu tick là con dấu xanh phía trên tiêu đề, không phải ô giấy lẻ bên trái. */
+  .setup-view .setup-ready-stack .setup-ready { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1rem; }
+  .setup-view .setup-flow-card.setup-ready > .setup-ready-icon {
+    width: 3.25rem; height: 3.25rem; padding: 0; border: 2.5px solid #2f7d4f; border-radius: 50%;
+    background: transparent; box-shadow: none; color: #2f7d4f; transform: rotate(-10deg);
+  }
+  .setup-view .setup-flow-card.setup-ready > div { max-width: 34rem; padding: 0; background: transparent; box-shadow: none; gap: 0.6rem; }
+  .setup-view .setup-ready > div .helper { font-size: 1rem; line-height: 1.55; }
+  .setup-view .setup-ready > button { grid-column: auto; justify-self: center; }
+}
+@layer components {
+  @media (max-width: 899px) {
+    html { scroll-padding-top: 9.25rem; }
+    .app-shell .app-rail { padding-block: 0.5rem 0.65rem; }
+    .app-shell .app-rail .brand-mark { width: 1.9rem; height: 1.9rem; }
+    .app-shell .app-rail .workspace-link { padding-block: 0.4rem 0.35rem; min-height: 0; }
+    .app-shell .app-rail .workspace-link-icon { width: 22px; height: 22px; }
+  }
+}
+/* Logo chữ viết tay trên màn chào: cây bút máy viết ra chữ "ConstraintLens" khi vừa vào trang. */
+@layer components {
+  .pen-wordmark { display: flex; align-items: center; gap: 0.9rem; margin: 0 0 1.75rem; }
+  .pen-wordmark-logo { flex: none; display: grid; transform: rotate(-4deg); }
+  .pen-wordmark-paper { position: relative; display: block; width: min(27rem, 100%); }
+  .pen-wordmark-ink { display: block; width: 100%; height: auto; overflow: visible; }
+  .pen-wordmark-ink path { fill: none; stroke: #23212b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .pen-wordmark-ink .is-flourish path { stroke: #a8812f; stroke-width: 1.6; }
+  .pen-wordmark-pen { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
+  .pen-wordmark-pen svg {
+    position: absolute; left: 0; top: 0; width: 7rem; height: auto; overflow: visible;
+    transform-origin: 0.75% 50%; transform: translateY(-50%) rotate(-38deg);
+    filter: drop-shadow(5px 9px 4px rgb(60 40 10 / 0.28));
+    transition: transform 120ms ease-out, filter 120ms ease-out;
+  }
+  .pen-wordmark-pen[data-lifted="true"] svg { transform: translate(2px, calc(-50% - 6px)) rotate(-38deg); filter: drop-shadow(9px 15px 6px rgb(60 40 10 / 0.2)); }
+  .pen-wordmark[data-phase="lifting"] .pen-wordmark-pen svg {
+    transform: translate(2.5rem, calc(-50% - 2.5rem)) rotate(-30deg); opacity: 0;
+    transition: transform 600ms cubic-bezier(0.3, 0, 0.2, 1), opacity 450ms ease-in 150ms;
+  }
+  @media (max-width: 640px) {
+    .pen-wordmark { gap: 0.6rem; margin-bottom: 1.25rem; overflow-x: clip; overflow-y: visible; padding-top: 3.5rem; margin-top: -3.5rem; }
+    .pen-wordmark-logo svg { width: 42px; height: 42px; }
+    .pen-wordmark-pen svg { width: 5.25rem; }
   }
 }
