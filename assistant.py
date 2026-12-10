@@ -174,7 +174,9 @@ def _project_context(project: AssistantProject | None) -> str:
     for task in ir.tasks:
         item = planned.get(task.id)
         when = f", {_fmt(item.start_date)} đến {_fmt(item.end_date)}" if item else ""
-        lines.append(f"- {task.name}: {task.duration} ngày, {_member_name(ir, task.assignee_id)}, {task.status}{when}")
+        assignees = task.effective_assignee_ids()
+        who = ", ".join(_member_name(ir, mid) for mid in assignees) if assignees else "chưa phân công"
+        lines.append(f"- {task.name}: {task.duration} ngày, {who}, {task.status}{when}")
     if project.target_deadline_date:
         lines.append(f"Hạn nộp: {_fmt(project.target_deadline_date)}.")
     return "\n".join(lines)
@@ -238,9 +240,11 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
     elif intent == "who_does":
         task, member = _find_task(text, ir), _find_member(text, ir)
         if task and not (member and not _has(text, "ai")):
-            reply = f"{task.name} do {_member_name(ir, task.assignee_id)} làm."
+            assignees = task.effective_assignee_ids()
+            who = ", ".join(_member_name(ir, mid) for mid in assignees) if assignees else "chưa ai nhận"
+            reply = f"{task.name} do {who} làm."
         else:
-            own = [t.name for t in ir.tasks if t.assignee_id == member.id]
+            own = [t.name for t in ir.tasks if member.id in t.effective_assignee_ids()]
             reply = f"{member.name} đang nhận: {', '.join(own)}." if own else f"{member.name} chưa nhận việc nào."
         actions.append(AssistantAction(label="Xem bảng việc", target="board"))
         trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Lấy người phụ trách từ dự án đang mở."))
@@ -255,7 +259,7 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
         trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Lấy ngày từ lịch đã chấp nhận."))
     else:  # project_status
         done = sum(t.status == "Done" for t in ir.tasks)
-        unassigned = [t.name for t in ir.tasks if t.assignee_id is None]
+        unassigned = [t.name for t in ir.tasks if not t.effective_assignee_ids()]
         asking_unassigned = _has(text, "chua ai nhan", "trong nguoi", "chua phan cong", "chua giao")
         parts = [f"Nhóm có {len(ir.tasks)} việc, đã xong {done}."]
         if unassigned:

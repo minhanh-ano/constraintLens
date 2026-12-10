@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { BrandLogo } from "./BrandLogo";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleHelp, CloudOff, Copy, FileDown, FileUp, Flame, FlaskConical, FolderKanban, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Pencil, Play, Plus, Redo2, Search, Settings2, Sparkles, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
+import { taskAssigneeIds } from "./assignees";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
 import { friendlyErrors } from "./friendlyErrors";
@@ -135,10 +136,11 @@ function schedulingErrors(ir: SchedulingIR) {
   const memberIds = new Set(ir.members?.map((member) => member.id));
   if (!ir.tasks.length) errors.push("Thêm ít nhất một công việc.");
   if (!memberIds.size) errors.push("Thêm ít nhất một thành viên.");
-  const unassigned = ir.tasks.filter((task) => task.assignee_id == null);
+  const unassigned = ir.tasks.filter((task) => taskAssigneeIds(task).length === 0);
   if (unassigned.length) errors.push(`Chọn người phụ trách cho ${unassigned.map((task) => task.id).join(", ")}.`);
   for (const task of ir.tasks) {
-    if (task.assignee_id != null && !memberIds.has(task.assignee_id)) {
+    const ids = taskAssigneeIds(task);
+    if (ids.some((id) => !memberIds.has(id))) {
       errors.push(`Chọn thành viên hiện có cho ${task.id}.`);
     }
     if (!Number.isSafeInteger(task.duration) || task.duration < 1) {
@@ -1109,8 +1111,8 @@ export default function App() {
         ...current,
         tasks: current.tasks.map((task) => {
           const nextAssignee = response.assignments[task.id];
-          if (!nextAssignee || lockedTasks.has(task.id)) return task;
-          return { ...task, assignee_id: nextAssignee };
+          if (!nextAssignee || lockedTasks.has(task.id) || taskAssigneeIds(task).length > 1) return task;
+          return { ...task, assignee_id: nextAssignee, assignee_ids: [] };
         }),
       }));
       const changedCount = response.changes.length;
@@ -1161,7 +1163,9 @@ export default function App() {
         const nextTasks = current.tasks.map((task) => {
           if (lockedTasks.has(task.id)) return task;
           let updated = task;
-          if (patch.assignments?.[task.id]) updated = { ...updated, assignee_id: patch.assignments[task.id] };
+          if (patch.assignments?.[task.id] && taskAssigneeIds(task).length <= 1) {
+            updated = { ...updated, assignee_id: patch.assignments[task.id], assignee_ids: [] };
+          }
           if (patch.duration_updates?.[task.id]) updated = { ...updated, duration: patch.duration_updates[task.id] };
           return updated;
         });
@@ -1231,6 +1235,8 @@ export default function App() {
     const affectsSchedule = updated.id !== original.id || updated.name !== original.name ||
       updated.duration !== original.duration || taskCategory(updated) !== taskCategory(original) ||
       (updated.assignee_id ?? null) !== (original.assignee_id ?? null) ||
+      JSON.stringify(taskAssigneeIds(updated)) !== JSON.stringify(taskAssigneeIds(original)) ||
+      JSON.stringify(updated.required_skills ?? []) !== JSON.stringify(original.required_skills ?? []) ||
       JSON.stringify(updated.dependencies) !== JSON.stringify(original.dependencies);
     if (!affectsSchedule && (updated.status ?? "To Do") === (original.status ?? "To Do")) return;
 
@@ -1381,6 +1387,7 @@ export default function App() {
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
           <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date}
+            workCalendar={ir.work_calendar}
             projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
             onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
         </>}
@@ -1388,7 +1395,7 @@ export default function App() {
     );
   }
 
-  const unassigned = ir.tasks.filter((task) => task.assignee_id == null).length;
+  const unassigned = ir.tasks.filter((task) => taskAssigneeIds(task).length === 0).length;
   const doingCount = ir.tasks.filter((task) => (task.status ?? "To Do") === "Doing").length;
   const doneCount = ir.tasks.filter((task) => (task.status ?? "To Do") === "Done").length;
   const completionPercent = ir.tasks.length ? Math.round(doneCount / ir.tasks.length * 100) : 0;
@@ -1679,7 +1686,7 @@ export default function App() {
                   changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
                 }}
                 onRemove={(id) => {
-                  if (ir.tasks.some((task) => task.assignee_id === id)) return;
+                  if (ir.tasks.some((task) => taskAssigneeIds(task).includes(id))) return;
                   changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
                 }} />
               {members.length > 0 && <button type="button" className="button primary setup-next-button" onClick={advanceToDates}>
@@ -1813,7 +1820,7 @@ export default function App() {
                       changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
                     }}
                     onRemove={(id) => {
-                      if (ir.tasks.some((task) => task.assignee_id === id)) return;
+                      if (ir.tasks.some((task) => taskAssigneeIds(task).includes(id))) return;
                       changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
                     }} />
                 </section>
@@ -2002,6 +2009,7 @@ export default function App() {
                     )}
                     {outdated && <p className="notice warning">Dự án vừa thay đổi. Bấm Lập lịch lại để xem lịch mới.</p>}
                     <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null}
+                      workCalendar={ir.work_calendar}
                       projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
                       onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
                   </section>

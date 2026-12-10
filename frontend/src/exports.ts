@@ -1,3 +1,4 @@
+import { formatAssignees, matchesMemberFilter, taskAssigneeIds } from "./assignees.ts";
 import { dateAtOffset, dayOffset, formatDate } from "./calendar.ts";
 import { assessDeadline, type Plan } from "./plans.ts";
 import type { ProjectMember, ScheduledTask } from "./types";
@@ -29,9 +30,7 @@ function htmlEscape(value: string) {
 }
 
 function filterScheduled(tasks: ScheduledTask[], memberFilter?: string) {
-  if (!memberFilter) return tasks;
-  if (memberFilter === "unassigned") return tasks.filter((task) => !task.assignee_id);
-  return tasks.filter((task) => task.assignee_id === memberFilter);
+  return tasks.filter((task) => matchesMemberFilter(task, memberFilter));
 }
 
 export function exportSlug(projectName: string, suffix = "", now = new Date()) {
@@ -67,7 +66,7 @@ export function buildIcsCalendar(
     const startIso = dateAtOffset(start, task.start_day);
     // DTEND của sự kiện cả ngày trong iCalendar là ngày kết thúc exclusive, khớp với end_day của CP-SAT.
     const endIsoExclusive = dateAtOffset(start, task.end_day);
-    const assignee = memberById.get(task.assignee_id ?? "") ?? "Chưa phân công";
+    const assignee = formatAssignees(taskAssigneeIds(task), memberById);
     const descParts = [
       `Dự án: ${projectName}`,
       `Mã việc: ${task.id}`,
@@ -118,14 +117,13 @@ export function buildScheduleCsv(
   ]];
 
   for (const done of plan.recovery?.completed_tasks ?? []) {
-    if (memberFilter && memberFilter !== "unassigned" && done.assignee_id !== memberFilter) continue;
-    if (memberFilter === "unassigned" && done.assignee_id) continue;
+    if (!matchesMemberFilter(done, memberFilter)) continue;
     const planned = taskById.get(done.id);
     rows.push([
       done.id,
       done.name,
       planned?.category ?? planned?.kanban_stage ?? "",
-      memberById.get(done.assignee_id) ?? "Chưa phân công",
+      formatAssignees(taskAssigneeIds(done), memberById),
       "Xong (đã xác nhận)",
       planned?.duration ?? "",
       "",
@@ -142,7 +140,7 @@ export function buildScheduleCsv(
       task.id,
       task.name,
       planned?.category ?? planned?.kanban_stage ?? task.kanban_stage,
-      memberById.get(task.assignee_id ?? "") ?? "Chưa phân công",
+      formatAssignees(taskAssigneeIds(task), memberById),
       planned?.status === "Doing" ? "Đang làm" : planned?.status === "Done" ? "Xong" : "Cần làm",
       task.duration,
       formatDate(dateAtOffset(start, task.start_day)),
@@ -285,7 +283,7 @@ export function exportGanttPng(
     ctx.lineTo(pad + labelW + chartW, y);
     ctx.stroke();
 
-    const memberName = memberById.get(task.assignee_id ?? "") ?? "Chưa phân công";
+    const memberName = formatAssignees(taskAssigneeIds(task), memberById);
     const title = `${task.id} ${task.name}`;
     ctx.fillStyle = "#2b2a33";
     ctx.font = "600 11px Lexend, system-ui, sans-serif";
@@ -363,7 +361,7 @@ export function exportGanttPrintReport(
   const assessment = assessDeadline(plan, deadline);
 
   const rowsHtml = tasks.map((task) => {
-    const member = memberById.get(task.assignee_id ?? "") ?? "Chưa phân công";
+    const member = formatAssignees(taskAssigneeIds(task), memberById);
     const startDate = formatDate(dateAtOffset(start, task.start_day));
     const endDate = formatDate(dateAtOffset(start, task.end_day - 1));
     const leftPct = (task.start_day / totalDays) * 100;

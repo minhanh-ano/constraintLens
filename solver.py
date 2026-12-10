@@ -31,14 +31,14 @@ def has_calendar_constraints(ir: SchedulingIR, project_start_date: date | None) 
     return wc.exclude_weekends or bool(wc.holidays) or any(m.unavailable_ranges for m in ir.members)
 
 
-def _member_blocked_offsets(
+def _members_blocked_offsets(
     ir: SchedulingIR,
-    member: ProjectMember | None,
+    members: list[ProjectMember],
     project_start_date: date,
     boundary: int,
     scan_end: int,
 ) -> set[int]:
-    """Tập các offset ngày (tính từ project_start_date) mà thành viên không làm việc."""
+    """Tập các offset ngày mà ít nhất một thành viên trong danh sách không thể làm việc."""
     blocked: set[int] = set()
     wc = ir.work_calendar
     if wc.exclude_weekends:
@@ -50,7 +50,7 @@ def _member_blocked_offsets(
         off = day_offset(project_start_date, holiday)
         if boundary <= off < scan_end:
             blocked.add(off)
-    if member is not None:
+    for member in members:
         for rng in member.unavailable_ranges:
             s_off = max(boundary, day_offset(project_start_date, rng.start_date))
             e_off = min(scan_end - 1, day_offset(project_start_date, rng.end_date))
@@ -59,9 +59,20 @@ def _member_blocked_offsets(
     return blocked
 
 
-def compute_working_triples(
+def _member_blocked_offsets(
     ir: SchedulingIR,
     member: ProjectMember | None,
+    project_start_date: date,
+    boundary: int,
+    scan_end: int,
+) -> set[int]:
+    """Tập các offset ngày (tính từ project_start_date) mà thành viên không làm việc."""
+    return _members_blocked_offsets(ir, [member] if member is not None else [], project_start_date, boundary, scan_end)
+
+
+def compute_working_triples_for_members(
+    ir: SchedulingIR,
+    members: list[ProjectMember],
     project_start_date: date,
     boundary: int,
     duration: int,
@@ -69,19 +80,21 @@ def compute_working_triples(
 ) -> tuple[list[tuple[int, int, int]], int]:
     """
     Tính toàn bộ bộ ba (start_day, end_day_exclusive, calendar_span) hợp lệ cho một việc
-    cần `duration` ngày làm việc thực tế, tự động né cuối tuần / ngày lễ / ngày bận cá nhân.
+    cần `duration` ngày làm việc thực tế mà tất cả thành viên được gán đều có mặt
+    (tự động né cuối tuần / ngày lễ / ngày bận cá nhân của từng thành viên).
     """
     # Ước lượng khoảng quét an toàn đủ chứa toàn bộ ngày làm việc + ngày nghỉ/bận
     pto_days = sum(
         max(0, (r.end_date - r.start_date).days + 1)
-        for r in (member.unavailable_ranges if member else [])
+        for member in members
+        for r in member.unavailable_ranges
     )
     weekend_pad = (total_work_days // 5 + 2) * 2 if ir.work_calendar.exclude_weekends else 0
     scan_span = total_work_days + weekend_pad + len(ir.work_calendar.holidays) + pto_days + 14
     scan_end = boundary + scan_span
 
     while True:
-        blocked = _member_blocked_offsets(ir, member, project_start_date, boundary, scan_end)
+        blocked = _members_blocked_offsets(ir, members, project_start_date, boundary, scan_end)
         work_days = [d for d in range(boundary, scan_end) if d not in blocked]
         if len(work_days) >= total_work_days:
             break
@@ -101,6 +114,19 @@ def compute_working_triples(
         if e > max_end:
             max_end = e
     return triples, max_end
+
+
+def compute_working_triples(
+    ir: SchedulingIR,
+    member: ProjectMember | None,
+    project_start_date: date,
+    boundary: int,
+    duration: int,
+    total_work_days: int,
+) -> tuple[list[tuple[int, int, int]], int]:
+    return compute_working_triples_for_members(
+        ir, [member] if member is not None else [], project_start_date, boundary, duration, total_work_days,
+    )
 
 
 SchedulingMode = Literal["legacy", "member"]
@@ -135,6 +161,8 @@ class ScheduledTask(BaseModel):
     start_day: int
     end_day: int
     assignee_id: str | None = None
+    assignee_ids: list[str] = Field(default_factory=list, description="Tất cả thành viên cùng phụ trách công việc này.")
+    working_days: list[int] = Field(default_factory=list, description="Danh sách offset ngày làm việc thực tế trong [start_day, end_day).")
     earliest_ready_day: int = Field(
         description=(
             "Ngày sớm nhất sau mốc lập lịch và khi mọi dependencies đã hoàn thành."
@@ -203,6 +231,7 @@ class CompletedTask(BaseModel):
     id: str
     name: str
     assignee_id: str
+    assignee_ids: list[str] = Field(default_factory=list)
     actual_finish_date: date
     actual_end_day_exclusive: int
     actual_end_date_exclusive: date
@@ -247,7 +276,7 @@ def solve_schedule(
     """
     t_start = time.perf_counter()
     if scheduling_mode is None:
-        has_member_data = bool(ir.members) or any(task.assignee_id is not None for task in ir.tasks)
+        has_member_data = bool(ir.members) or any(bool(task.effective_assignee_ids()) for task in ir.tasks)
         scheduling_mode = "member" if has_member_data else "legacy"
     use_members = scheduling_mode == "member"
 
@@ -294,15 +323,15 @@ def _solve_intervals(
     # =========================================================================
     # BƯỚC 2: KHỞI TẠO MODEL CP-SAT VÀ BIẾN THỜI GIAN
     # =========================================================================
+    member_map = {m.id: m for m in ir.members}
     task_triples: dict[str, list[tuple[int, int, int]]] = {}
     if use_calendar:
         assert project_start_date is not None
-        member_map = {m.id: m for m in ir.members}
         horizon = boundary
         for task in tasks:
-            member = member_map.get(task.assignee_id or "")
-            triples, max_e = compute_working_triples(
-                ir, member, project_start_date, boundary, durations[task.id], total_work_days,
+            assigned_members = [member_map[mid] for mid in task.effective_assignee_ids() if mid in member_map]
+            triples, max_e = compute_working_triples_for_members(
+                ir, assigned_members, project_start_date, boundary, durations[task.id], total_work_days,
             )
             task_triples[task.id] = triples
             if max_e > horizon:
@@ -360,11 +389,13 @@ def _solve_intervals(
             model.Add(start_vars[task.id] >= prerequisite_end)
 
     if use_members:
-        # Mỗi thành viên chỉ làm một task tại một thời điểm.
+        # Mỗi thành viên chỉ làm một task tại một thời điểm (kể cả khi task có nhiều người cùng làm).
         member_intervals: dict[str, list[cp_model.IntervalVar]] = defaultdict(list)
         for task in tasks:
-            assert task.assignee_id is not None  # Đã kiểm tra ở bước tiền kiểm tra.
-            member_intervals[task.assignee_id].append(interval_vars[task.id])
+            assigned_ids = task.effective_assignee_ids()
+            assert assigned_ids  # Đã kiểm tra ở bước tiền kiểm tra.
+            for member_id in assigned_ids:
+                member_intervals[member_id].append(interval_vars[task.id])
         for intervals in member_intervals.values():
             model.AddNoOverlap(intervals)
     else:
@@ -434,6 +465,13 @@ def _solve_intervals(
         start_day = task_start[task.id]
         end_day = task_end[task.id]
         queue_wait_days = start_day - earliest_ready_day  # >= 0 theo CP-SAT constraints
+        assigned_ids = task.effective_assignee_ids() if use_members else []
+        if use_calendar and project_start_date is not None:
+            assigned_members = [member_map[mid] for mid in assigned_ids if mid in member_map]
+            blocked = _members_blocked_offsets(ir, assigned_members, project_start_date, start_day, end_day)
+            work_days = [d for d in range(start_day, end_day) if d not in blocked]
+        else:
+            work_days = list(range(start_day, end_day))
 
         scheduled_tasks.append(
             ScheduledTask(
@@ -444,7 +482,9 @@ def _solve_intervals(
                 dependencies=list(task.dependencies),
                 start_day=start_day,
                 end_day=end_day,
-                assignee_id=task.assignee_id if use_members else None,
+                assignee_id=assigned_ids[0] if assigned_ids else None,
+                assignee_ids=assigned_ids,
+                working_days=work_days,
                 earliest_ready_day=earliest_ready_day,
                 queue_wait_days=queue_wait_days,
             )
@@ -481,9 +521,11 @@ def reschedule_project(
     for task in ir.tasks:
         if task.status == "Done":
             finish = snapshot.task_progress[task.id].actual_finish_date
-            assert finish is not None and task.assignee_id is not None  # Đã kiểm tra tiến độ.
+            assigned_ids = task.effective_assignee_ids()
+            assert finish is not None and assigned_ids  # Đã kiểm tra tiến độ.
             end = end_of_day_boundary(start, finish)
-            completed.append(CompletedTask(id=task.id, name=task.name, assignee_id=task.assignee_id,
+            completed.append(CompletedTask(id=task.id, name=task.name, assignee_id=assigned_ids[0],
+                                           assignee_ids=assigned_ids,
                                            actual_finish_date=finish, actual_end_day_exclusive=end,
                                            actual_end_date_exclusive=date_at_offset(start, end)))
         else:

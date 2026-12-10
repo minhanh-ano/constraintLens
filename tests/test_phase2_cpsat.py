@@ -172,6 +172,77 @@ class Phase2WhatIfAndRescueTests(unittest.TestCase):
         self.assertEqual(r_rescue.status_code, 200)
         self.assertGreater(len(r_rescue.json()["options"]), 0)
 
+    def test_multi_assignee_blocks_all_members_and_merges_pto(self):
+        # T1 là việc khó cần cả M1 và M2 cùng làm (2 ngày làm việc).
+        # Start = Thứ 6 2026-12-11. Nghỉ T7 (12/12), CN (13/12). M2 bận Thứ 2 (14/12).
+        # -> Ngày làm việc chung của M1 & M2: offset 0 (T6 11/12) và offset 4 (T3 15/12) -> end_day = 5!
+        # T2 (M1, 1 ngày) và T3 (M2, 1 ngày) không thể chạy trùng T1, nhưng có thể chạy song song sau T1.
+        ir = SchedulingIR(
+            project_name="Hard Task Collab",
+            team_capacity=2,
+            kanban_config=KanbanConfig(stages=["Coding"], wip_limits={"Coding": 2}),
+            members=[
+                ProjectMember(id="M1", name="An"),
+                ProjectMember(
+                    id="M2", name="Bình",
+                    unavailable_ranges=[DateRange(start_date=date(2026, 12, 14), end_date=date(2026, 12, 14), note="Bận thi")],
+                ),
+            ],
+            work_calendar=WorkCalendarConfig(exclude_weekends=True),
+            tasks=[
+                Task(id="T1", name="Việc khó chung", duration=2, dependencies=[], kanban_stage="Coding", assignee_id="M1", assignee_ids=["M1", "M2"]),
+                Task(id="T2", name="Việc riêng An", duration=1, dependencies=[], kanban_stage="Coding", assignee_id="M1"),
+                Task(id="T3", name="Việc riêng Bình", duration=1, dependencies=[], kanban_stage="Coding", assignee_id="M2"),
+            ],
+        )
+        start = date(2026, 12, 11)
+        res = solve_schedule(ir, scheduling_mode="member", project_start_date=start)
+        self.assertEqual(res.status, "OPTIMAL")
+        by_id = {t.id: t for t in res.scheduled_tasks}
+        self.assertEqual(by_id["T1"].assignee_ids, ["M1", "M2"])
+        self.assertEqual(len(by_id["T1"].working_days), 2)
+        # Không trùng khoảng thời gian giữa T1 với T2 (cùng M1) hoặc T3 (cùng M2)
+        self.assertTrue(by_id["T2"].end_day <= by_id["T1"].start_day or by_id["T2"].start_day >= by_id["T1"].end_day)
+        self.assertTrue(by_id["T3"].end_day <= by_id["T1"].start_day or by_id["T3"].start_day >= by_id["T1"].end_day)
+        self.assertEqual(verify_schedule(ir, res, project_start_date=start), [])
+
+    def test_multi_assignee_validation_and_auto_assign_preservation(self):
+        from validator import validate_ir
+
+        # 1. Validator bắt lỗi nếu 1 co-assignee không tồn tại
+        bad_ir = SchedulingIR(
+            project_name="Bad Co-Assignee",
+            team_capacity=2,
+            kanban_config=KanbanConfig(stages=["Coding"], wip_limits={"Coding": 2}),
+            members=[ProjectMember(id="M1", name="An")],
+            tasks=[Task(id="T1", name="Hard", duration=2, kanban_stage="Coding", assignee_ids=["M1", "M99"])],
+        )
+        errs = validate_ir(bad_ir, require_assignments=True)
+        self.assertTrue(any("M99" in e for e in errs))
+
+        # 2. Auto-assign giữ nguyên nhóm 2 người của việc khó và xếp việc chưa gán quanh cả 2 người
+        ir = SchedulingIR(
+            project_name="Keep Hard Team",
+            team_capacity=3,
+            kanban_config=KanbanConfig(stages=["Coding"], wip_limits={"Coding": 3}),
+            members=[
+                ProjectMember(id="M1", name="An"),
+                ProjectMember(id="M2", name="Bình"),
+                ProjectMember(id="M3", name="Chi"),
+            ],
+            tasks=[
+                Task(id="T1", name="Core Architecture", duration=3, kanban_stage="Coding", assignee_ids=["M1", "M2"]),
+                Task(id="T2", name="Helper Task", duration=3, kanban_stage="Coding", assignee_id=None),
+            ],
+        )
+        res = auto_assign_schedule(AutoAssignRequest(ir=ir, reassign_existing=True))
+        self.assertEqual(res.status, "OPTIMAL")
+        # T2 phải được giao cho Chi (M3) để chạy song song với T1 (M1+M2) -> makespan = 3 thay vì 6!
+        self.assertEqual(res.assignments["T2"], "M3")
+        self.assertEqual(res.makespan, 3)
+        t1_sched = next(t for t in res.result.scheduled_tasks if t.id == "T1")
+        self.assertEqual(t1_sched.assignee_ids, ["M1", "M2"])
+
 
 if __name__ == "__main__":
     unittest.main()
