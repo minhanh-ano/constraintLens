@@ -32,8 +32,14 @@ function prefersReducedMotion() {
 }
 
 // Chậm ở đầu, đều ở giữa, chậm lại khi gần xong: giống tay người viết.
+// Nửa sau là ảnh đối xứng của nửa đầu. Không gọi đệ quy: trước đây t đúng bằng 0.5 làm hàm tự gọi mãi,
+// tràn stack giữa requestAnimationFrame và bút đứng lại ở cuối chữ "Constraint".
+function easeFirstHalf(t: number): number {
+  return 2 * t * t * (1.5 - t) * 0.9 + t * 0.1;
+}
 function easeWriting(t: number): number {
-  return t < 0.5 ? 2 * t * t * (1.5 - t) * 0.9 + t * 0.1 : 1 - easeWriting(1 - t);
+  const clamped = Math.min(1, Math.max(0, t));
+  return clamped <= 0.5 ? easeFirstHalf(clamped) : 1 - easeFirstHalf(1 - clamped);
 }
 
 export function PenWordmark() {
