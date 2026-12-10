@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
-import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
+import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleHelp, CloudOff, Copy, FileDown, FileUp, Flame, FolderKanban, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Pencil, Play, Plus, Redo2, Search, Settings2, Sparkles, Trash2, Undo2, Upload, UsersRound, X } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
@@ -24,7 +24,8 @@ import { AssistantChat } from "./AssistantChat";
 import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
-import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
+import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
+import { clearProjectLibrary, createSnapshot, deleteLibraryProject, duplicateLibraryProject, exportFileName, loadProjectLibrary, makeProjectId, parseSnapshot, storeProjectLibrary, upsertLibraryProject, type ProjectLibrary, type SaveOutcome, type SavedProject } from "./persistence";
 import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -199,9 +200,23 @@ function projectStateFrom(saved: SavedProject, instance: number): ProjectState {
   };
 }
 
+interface EditSnapshot {
+  ir: SchedulingIR;
+  dateInputs: typeof EMPTY_DATES;
+  asOfInput: string;
+  entries: [string, string][];
+}
+
 export default function App() {
-  // Dự án lưu trên trình duyệt được khôi phục một lần khi mở trang.
-  const [restored] = useState(() => loadStoredProject());
+  // Dự án lưu trên trình duyệt được khôi phục một lần khi mở trang (hỗ trợ nhiều dự án).
+  const [initialLibrary] = useState(() => loadProjectLibrary());
+  const restored = initialLibrary?.items.find((item) => item.id === initialLibrary.activeId)?.project ?? null;
+  const [library, setLibrary] = useState<ProjectLibrary | null>(initialLibrary);
+  const [activeProjectId, setActiveProjectId] = useState<string>(() => initialLibrary?.activeId ?? makeProjectId());
+  const [renamingProject, setRenamingProject] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryStack<EditSnapshot>>(emptyHistory);
+  const [memberFilter, setMemberFilter] = useState("");
+  const [criticalOnly, setCriticalOnly] = useState(false);
   const [project, setProject] = useState<ProjectState>(() => restored ? projectStateFrom(restored, 0) : {
     ir: EMPTY_PROJECT, cover: "desk", customCover: null, usedTaskIds: new Set(), instance: 0, scheduleRevision: 0, dirty: false,
   });
@@ -496,23 +511,187 @@ export default function App() {
     steps: { tasks: taskStepConfirmed, team: teamStepConfirmed, dates: dateStepConfirmed },
   });
 
+  const hasCurrentContent = ir.tasks.length > 0 || members.length > 0 || !!dateInputs.start || plans.accepted !== null;
+
+  useEffect(() => {
+    if (memberFilter && memberFilter !== "unassigned" && !members.some((member) => member.id === memberFilter)) {
+      setMemberFilter("");
+    }
+  }, [members, memberFilter]);
+
   useEffect(() => {
     // Tự lưu sau mỗi thay đổi; gom các thay đổi liên tiếp để không ghi bộ nhớ quá thường xuyên.
     const timer = window.setTimeout(() => {
-      if (!ir.tasks.length && !members.length && !dateInputs.start && !plans.accepted) {
-        clearStoredProject();
-        setSaveOutcome(null);
-      } else setSaveOutcome(storeProject(snapshot()));
+      if (!hasCurrentContent) {
+        if (!library || library.items.length === 0 || (library.items.length === 1 && library.items[0].id === activeProjectId)) {
+          clearProjectLibrary();
+          setLibrary(null);
+          setSaveOutcome(null);
+        }
+        return;
+      }
+      const nextLibrary = upsertLibraryProject(library, activeProjectId, snapshot());
+      setLibrary(nextLibrary);
+      setSaveOutcome(storeProjectLibrary(nextLibrary));
     }, 400);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, dateInputs, asOfInput, entries, plans, workspace, setupMethod, selectedPreset, taskStepConfirmed, teamStepConfirmed, dateStepConfirmed]);
+  }, [project, dateInputs, asOfInput, entries, plans, workspace, setupMethod, selectedPreset, taskStepConfirmed, teamStepConfirmed, dateStepConfirmed, activeProjectId]);
 
   useEffect(() => {
     if (fileMessage?.tone !== "success") return;
     const timer = window.setTimeout(() => setFileMessage(null), 6000);
     return () => window.clearTimeout(timer);
   }, [fileMessage]);
+
+  function currentEditSnapshot(): EditSnapshot {
+    return { ir, dateInputs, asOfInput, entries: [...entries] };
+  }
+
+  function applyEditSnapshot(target: EditSnapshot) {
+    editVersion.current += 1;
+    invalidateProposal();
+    setProject((current) => ({
+      ...current,
+      ir: target.ir,
+      usedTaskIds: new Set([...current.usedTaskIds, ...target.ir.tasks.map(({ id }) => id)]),
+      scheduleRevision: current.scheduleRevision + 1,
+      dirty: true,
+    }));
+    setDateInputs(target.dateInputs);
+    setAsOfInput(target.asOfInput);
+    setEntries(new Map(target.entries));
+  }
+
+  function undo() {
+    const result = undoHistory(history, currentEditSnapshot());
+    if (!result) return;
+    setHistory(result.stack);
+    applyEditSnapshot(result.value);
+  }
+
+  function redo() {
+    const result = redoHistory(history, currentEditSnapshot());
+    if (!result) return;
+    setHistory(result.stack);
+    applyEditSnapshot(result.value);
+  }
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.closest("input, textarea, select, [contenteditable='true']") || document.querySelector("dialog[open]"))) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) {
+        if (history.past.length === 0) return;
+        event.preventDefault();
+        undo();
+      } else if (key === "y" || (key === "z" && event.shiftKey)) {
+        if (history.future.length === 0) return;
+        event.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, ir, dateInputs, asOfInput, entries]);
+
+  function commitCurrentToLibrary() {
+    if (!hasCurrentContent) return library;
+    const nextLibrary = upsertLibraryProject(library, activeProjectId, snapshot());
+    setLibrary(nextLibrary);
+    setSaveOutcome(storeProjectLibrary(nextLibrary));
+    return nextLibrary;
+  }
+
+  function applySavedProject(saved: SavedProject, nextId: string) {
+    assistant.cancelRequest();
+    editVersion.current += 1;
+    cancelScheduling();
+    setActiveProjectId(nextId);
+    setProject((current) => projectStateFrom(saved, current.instance + 1));
+    setSelectedPreset(saved.selectedPreset);
+    setSetupMethod(saved.setupMethod);
+    setTaskStepConfirmed(saved.steps.tasks);
+    setTeamStepConfirmed(saved.steps.team);
+    setDateStepConfirmed(saved.steps.dates);
+    setHasPlanningResult(false);
+    dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
+    setFeedback(null);
+    setProgressFeedback(null);
+    setEditing(null);
+    setRenamingProject(null);
+    setHistory(emptyHistory());
+    setMemberFilter("");
+    setCriticalOnly(false);
+    setDateInputs(saved.dateInputs);
+    setAsOfInput(saved.asOfInput);
+    setEntries(new Map(saved.entries));
+    setWorkspace(saved.workspace);
+  }
+
+  function switchProject(id: string) {
+    if (id === activeProjectId) return;
+    const synced = commitCurrentToLibrary();
+    const target = synced?.items.find((item) => item.id === id);
+    if (!target) return;
+    const nextLib: ProjectLibrary = { activeId: id, items: synced!.items };
+    setLibrary(nextLib);
+    setSaveOutcome(storeProjectLibrary(nextLib));
+    setFileMessage(null);
+    applySavedProject(target.project, id);
+  }
+
+  function createProjectInLibrary() {
+    commitCurrentToLibrary();
+    assistant.cancelRequest();
+    const nextId = makeProjectId();
+    setActiveProjectId(nextId);
+    setSetupMethod("choose");
+    loadProject(EMPTY_PROJECT, "");
+    goTo("setup", "setup-method-heading");
+  }
+
+  function duplicateProjectInLibrary(sourceId: string) {
+    const synced = commitCurrentToLibrary();
+    if (!synced) return;
+    const nextId = makeProjectId();
+    const nextLib = duplicateLibraryProject(synced, sourceId, nextId);
+    if (!nextLib) return;
+    const created = nextLib.items.find((item) => item.id === nextId);
+    if (!created) return;
+    setLibrary(nextLib);
+    setSaveOutcome(storeProjectLibrary(nextLib));
+    applySavedProject(created.project, nextId);
+    setFileMessage({ tone: "success", text: `Đã nhân bản thành "${created.project.ir.project_name}".` });
+  }
+
+  function deleteProjectFromLibrary(id: string) {
+    const synced = commitCurrentToLibrary();
+    if (!synced) return;
+    const target = synced.items.find((item) => item.id === id);
+    if (!target || !window.confirm(`Xóa dự án "${target.project.ir.project_name}" khỏi danh sách đã lưu trên trình duyệt?`)) return;
+    const nextLib = deleteLibraryProject(synced, id);
+    if (!nextLib) {
+      clearProjectLibrary();
+      setLibrary(null);
+      setSaveOutcome(null);
+      const nextId = makeProjectId();
+      setActiveProjectId(nextId);
+      setSetupMethod("choose");
+      loadProject(EMPTY_PROJECT, "");
+      goTo("setup", "setup-method-heading");
+      return;
+    }
+    setLibrary(nextLib);
+    setSaveOutcome(storeProjectLibrary(nextLib));
+    if (id === activeProjectId) {
+      const fallback = nextLib.items.find((item) => item.id === nextLib.activeId) ?? nextLib.items[0];
+      applySavedProject(fallback.project, fallback.id);
+    }
+  }
 
   function exportProject() {
     const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
@@ -537,24 +716,7 @@ export default function App() {
     }
     if (!confirmReplace()) return;
     const saved = parsed.project;
-    assistant.cancelRequest();
-    editVersion.current += 1;
-    cancelScheduling();
-    setProject((current) => projectStateFrom(saved, current.instance + 1));
-    setSelectedPreset(saved.selectedPreset);
-    setSetupMethod(saved.setupMethod);
-    setTaskStepConfirmed(saved.steps.tasks);
-    setTeamStepConfirmed(saved.steps.team);
-    setDateStepConfirmed(saved.steps.dates);
-    setHasPlanningResult(false);
-    dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
-    setFeedback(null);
-    setProgressFeedback(null);
-    setFileMessage(null);
-    setEditing(null);
-    setDateInputs(saved.dateInputs);
-    setAsOfInput(saved.asOfInput);
-    setEntries(new Map(saved.entries));
+    applySavedProject(saved, activeProjectId);
     const taskIds = new Set(saved.ir.tasks.map((task) => task.id));
     const orphanDeps = saved.ir.tasks.flatMap((task) =>
       task.dependencies.filter((depId) => !taskIds.has(depId)).map((depId) => `${task.id} → ${depId}`),
@@ -591,6 +753,7 @@ export default function App() {
   }
 
   function changeProject(update: (current: SchedulingIR) => SchedulingIR, affectsSchedule = true) {
+    setHistory((current) => pushHistory(current, currentEditSnapshot()));
     editVersion.current += 1;
     invalidateProposal();
     setProject((current) => {
@@ -635,6 +798,10 @@ export default function App() {
     setProgressFeedback(null);
     setFileMessage(null);
     setEditing(null);
+    setRenamingProject(null);
+    setHistory(emptyHistory());
+    setMemberFilter("");
+    setCriticalOnly(false);
     setDateInputs(EMPTY_DATES);
     setAsOfInput("");
     setEntries(new Map());
@@ -1046,7 +1213,9 @@ export default function App() {
         {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
-          <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date} />
+          <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date}
+            projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
+            onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
         </>}
       </section>
     );
@@ -1108,12 +1277,66 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <section className="project-switcher" aria-label="Danh sách dự án đã lưu">
+          <div className="project-switcher-head">
+            <span className="project-switcher-title"><FolderKanban size={13} aria-hidden="true" /> Dự án của bạn</span>
+            <button type="button" className="project-switcher-add" aria-label="Tạo dự án mới trong danh sách" title="Tạo dự án mới (giữ lại dự án hiện tại)"
+              onClick={createProjectInLibrary}><Plus size={14} aria-hidden="true" /></button>
+          </div>
+          {library && library.items.length > 0 ? (
+            <ul className="project-switcher-list">
+              {library.items.map((item) => {
+                const isActive = item.id === activeProjectId;
+                const displayName = isActive ? ir.project_name : item.project.ir.project_name;
+                const taskCount = isActive ? ir.tasks.length : item.project.ir.tasks.length;
+                return (
+                  <li key={item.id} className={`project-switcher-item ${isActive ? "is-active" : ""}`}>
+                    <button type="button" className="project-switcher-open" aria-current={isActive ? "true" : undefined}
+                      onClick={() => switchProject(item.id)} title={`${displayName} (${taskCount} việc)`}>
+                      <span className="project-switcher-name">{displayName}</span>
+                      <span className="project-switcher-count tabular-nums">{taskCount}</span>
+                    </button>
+                    <button type="button" className="project-switcher-icon" aria-label={`Nhân bản ${displayName}`} title="Nhân bản dự án"
+                      onClick={() => duplicateProjectInLibrary(item.id)}><Copy size={12} aria-hidden="true" /></button>
+                    <button type="button" className="project-switcher-icon is-delete" aria-label={`Xóa dự án ${displayName}`} title="Xóa dự án"
+                      onClick={() => deleteProjectFromLibrary(item.id)}><Trash2 size={12} aria-hidden="true" /></button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="project-switcher-empty">Dự án hiện tại sẽ tự lưu ở đây khi bạn thêm việc.</p>
+          )}
+        </section>
       </aside>
 
       <main className="min-w-0">
         <header className="project-bar">
           <div className="project-bar-inner">
-            <h1 id="project-heading" tabIndex={-1} className="project-title">{ir.project_name}</h1>
+            <div className="project-title-group">
+              {renamingProject !== null ? (
+                <form className="project-rename-form" onSubmit={(event) => {
+                  event.preventDefault();
+                  const trimmed = renamingProject.trim();
+                  if (trimmed && trimmed !== ir.project_name) {
+                    changeProject((current) => ({ ...current, project_name: trimmed }), false);
+                  }
+                  setRenamingProject(null);
+                }}>
+                  <input autoFocus maxLength={80} aria-label="Đổi tên dự án" className="control project-rename-input"
+                    value={renamingProject} onChange={(event) => setRenamingProject(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === "Escape") setRenamingProject(null); }} />
+                  <button type="submit" className="button quiet icon-button" aria-label="Lưu tên dự án" disabled={!renamingProject.trim()}><Check size={14} aria-hidden="true" /></button>
+                  <button type="button" className="button quiet icon-button" aria-label="Hủy đổi tên" onClick={() => setRenamingProject(null)}><X size={14} aria-hidden="true" /></button>
+                </form>
+              ) : (
+                <>
+                  <h1 id="project-heading" tabIndex={-1} className="project-title">{ir.project_name}</h1>
+                  <button type="button" className="project-rename-trigger" aria-label="Đổi tên dự án" title="Đổi tên dự án"
+                    onClick={() => setRenamingProject(ir.project_name)}><Pencil size={13} aria-hidden="true" /></button>
+                </>
+              )}
+            </div>
             <section className="project-journey" aria-label="Bước tiếp theo">
               <p className="project-journey-copy" title={currentProjectStep.detail}>
                 <strong>{nextStepIndex < 0 ? "Đã hoàn tất các bước chính" : `Tiếp theo: ${currentProjectStep.label.charAt(0).toLowerCase()}${currentProjectStep.label.slice(1)}`}</strong>
@@ -1131,6 +1354,14 @@ export default function App() {
                   : saveOutcome && <span className="save-status" title={saveOutcome === "savedWithoutCover" ? "Đã lưu dự án trên trình duyệt này. Ảnh nền tự tải lên quá lớn nên không được lưu." : "Đã lưu dự án trên trình duyệt này. Tải lại trang không làm mất dữ liệu."}>
                     <Check size={14} aria-hidden="true" /> Đã lưu</span>}
               </div>
+              <button type="button" className="button quiet bar-button" onClick={undo} disabled={history.past.length === 0}
+                aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)">
+                <Undo2 size={15} aria-hidden="true" />
+              </button>
+              <button type="button" className="button quiet bar-button" onClick={redo} disabled={history.future.length === 0}
+                aria-label="Làm lại" title="Làm lại (Ctrl+Y)">
+                <Redo2 size={15} aria-hidden="true" />
+              </button>
               <button type="button" className="button quiet bar-button" onClick={exportProject} disabled={!ir.tasks.length}
                 title="Tải dự án xuống thành file JSON để mở lại hoặc gửi cho nhóm">
                 <FileDown size={15} aria-hidden="true" /> Xuất file
@@ -1419,6 +1650,38 @@ export default function App() {
                 </label>
               )}
             </div>
+            {ir.tasks.length > 0 && (
+              <div className="plan-filter-bar" role="group" aria-label="Lọc công việc theo thành viên và đường găng">
+                <div className="filter-chips">
+                  <button type="button" className="filter-chip" aria-pressed={memberFilter === ""}
+                    onClick={() => setMemberFilter("")}>Tất cả ({ir.tasks.length})</button>
+                  {members.map((member, index) => (
+                    <button key={member.id} type="button" className="filter-chip" aria-pressed={memberFilter === member.id}
+                      onClick={() => setMemberFilter((current) => current === member.id ? "" : member.id)}>
+                      <span className="filter-dot" data-note-tone={String(index % 6)} aria-hidden="true" />
+                      {member.name}
+                    </button>
+                  ))}
+                  {unassigned > 0 && (
+                    <button type="button" className="filter-chip" aria-pressed={memberFilter === "unassigned"}
+                      onClick={() => setMemberFilter((current) => current === "unassigned" ? "" : "unassigned")}>
+                      Chưa phân công ({unassigned})
+                    </button>
+                  )}
+                </div>
+                <div className="filter-actions">
+                  <button type="button" className="filter-chip is-critical-toggle" aria-pressed={criticalOnly}
+                    onClick={() => setCriticalOnly((current) => !current)}>
+                    <Flame size={13} aria-hidden="true" /> Chỉ hiện việc gấp ({health.chain.length})
+                  </button>
+                  {(memberFilter || criticalOnly) && (
+                    <button type="button" className="text-link" onClick={() => { setMemberFilter(""); setCriticalOnly(false); }}>
+                      Xóa lọc
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             {progressNotice}
             {planningView === "board" && (
               <section aria-labelledby="kanban-heading" className="space-y-3">
@@ -1436,7 +1699,9 @@ export default function App() {
                   </div>
                 </div>
                 <div className="kanban-cover">
-                  <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} remainingDurations={remainingDurations} tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
+                  <Kanban key={instance} pinned={new Set(health.chain.map((task) => task.id))} remainingDurations={remainingDurations}
+                    memberFilter={memberFilter} criticalOnly={criticalOnly}
+                    tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor}
                     searchQuery={taskSearch} onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
                     onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])}
                     onAdd={(status) => openTaskEditor("new", status)}
@@ -1454,6 +1719,7 @@ export default function App() {
                   {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
                 </div>
                 <TaskTable tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor} onAdd={() => openTaskEditor("new")}
+                  memberFilter={memberFilter} criticalOnly={criticalOnly} pinned={new Set(health.chain.map((task) => task.id))}
                   onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
                   onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])} />
               </section>
@@ -1472,7 +1738,9 @@ export default function App() {
                   <section className="panel section-pad space-y-3" aria-labelledby="accepted-heading">
                     {!!acceptedAssessment?.daysLate && <DeadlineWarning assessment={acceptedAssessment} accepted onRevise={revisePlan} />}
                     {outdated && <p className="notice warning">Dự án vừa thay đổi. Bấm Lập lịch lại để xem lịch mới.</p>}
-                    <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null} />
+                    <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null}
+                      projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
+                      onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
                   </section>
                 ) : !proposal && (
                   <div className="empty-state" role="status">
