@@ -29,6 +29,7 @@ import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectE
 import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { MemberFace } from "./memberLook";
+import { AiSparkIcon, ChecklistIcon, TemplateStackIcon } from "./MethodIcons";
 import { AvatarPicker } from "./AvatarPicker";
 import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
@@ -1909,17 +1910,17 @@ export default function App() {
               <p className="welcome-or">Hoặc bắt đầu dự án của nhóm bạn:</p>
               <div className="setup-method-grid">
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("ai")}>
-                  <span className="setup-method-icon"><Sparkles size={22} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><AiSparkIcon /></span>
                   <strong>Nhờ AI gợi ý</strong>
                   <span>Kể vài câu về dự án, AI liệt kê việc cho bạn duyệt.</span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("manual")}>
-                  <span className="setup-method-icon"><ListTodo size={22} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><ChecklistIcon /></span>
                   <strong>Tự ghi từng việc</strong>
                   <span>Ghi theo cách nhóm bạn hay chia việc.</span>
                 </button>
                 <button type="button" className="setup-method-card" onClick={() => chooseSetupMethod("template")}>
-                  <span className="setup-method-icon"><Layers3 size={22} aria-hidden="true" /></span>
+                  <span className="setup-method-icon"><TemplateStackIcon /></span>
                   <strong>Dùng mẫu có sẵn</strong>
                   <span>Lấy dự án làm sẵn rồi sửa cho giống nhóm mình.</span>
                 </button>
