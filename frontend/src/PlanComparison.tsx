@@ -184,7 +184,10 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
           <ComparisonSummary comparison={comparison} labels={labels} />
           {pair.mode === "proposal" && proposalExplanation}
           <ComparisonTimeline comparison={comparison} labels={labels} />
-          <ComparisonDetails key={pair.mode} comparison={comparison} labels={labels} />
+          <details className="comparison-details">
+            <summary>Xem bảng chi tiết từng việc</summary>
+            <ComparisonDetails key={pair.mode} comparison={comparison} labels={labels} />
+          </details>
         </>
       ) : <p className="notice text-amber-200" role="status">Chưa có hai kết quả lập lịch hợp lệ để so sánh.</p>}
     </section>
