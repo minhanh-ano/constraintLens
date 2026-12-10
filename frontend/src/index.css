@@ -1882,6 +1882,8 @@
   .pen-wordmark-paper { position: relative; display: block; width: min(27rem, 100%); }
   .pen-wordmark-ink { display: block; width: 100%; height: auto; overflow: visible; }
   .pen-wordmark-ink path { fill: none; stroke: #23212b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  /* Nét thanh nhất (chạy song song với ngòi) chỉ còn bề dày của bản giữa: giữ nó đủ dày để không mất nét ở màn 1x. */
+  .pen-wordmark-ink .pen-wordmark-spine { stroke-width: 2.6; }
   .pen-wordmark-ink .is-flourish path { stroke: #a8812f; stroke-width: 1.6; }
   .pen-wordmark-pen { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
   .pen-wordmark-pen svg {
@@ -1936,9 +1938,60 @@
   @keyframes mi-twinkle { 0%, 100% { opacity: 0.25; scale: 0.6; } 40% { opacity: 1; scale: 1.15; } 60% { opacity: 1; scale: 1; } }
   @keyframes mi-draw { 0%, 12% { stroke-dashoffset: 9; } 35%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 9; opacity: 0.2; } }
   @keyframes mi-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6px; } }
+  .template-card-icon .mi { width: 22px; height: 22px; }
+  .template-card:hover .mi-stack-1 { translate: 0 -3px; }
+  /* Thanh bên: chuyển động khi rê chuột hoặc mục đang mở */
+  .mi-nav .mi-list-check { animation: none; stroke-dashoffset: 0; }
+  .workspace-link:hover .mi-nav .mi-list-check, .workspace-link[aria-current] .mi-nav .mi-list-check { animation: mi-draw 2.6s ease-in-out infinite; }
+  .workspace-link:hover .mi-note, .workspace-link[aria-current] .mi-note { animation: mi-note-pop 2.4s ease-in-out infinite; }
+  .mi-note.n2 { animation-delay: 0.2s !important; } .mi-note.n3 { animation-delay: 0.4s !important; } .mi-note.n4 { animation-delay: 0.6s !important; }
+  .mi-bar { transform-origin: left center; }
+  .workspace-link:hover .mi-bar, .workspace-link[aria-current] .mi-bar { animation: mi-grow 2.4s ease-in-out infinite; }
+  .mi-bar.b2 { animation-delay: 0.25s !important; } .mi-bar.b3 { animation-delay: 0.5s !important; }
+  .mi-done path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: mi-draw-once 0.7s 0.25s ease-out forwards; }
+  .setup-ready-icon:has(.mi-done) { animation: mi-pop-in 0.5s cubic-bezier(.3,1.6,.5,1) both; }
+  .mi-chat .mi-dot { animation: mi-typing 1.4s ease-in-out infinite; }
+  .mi-chat .d2 { animation-delay: 0.18s; } .mi-chat .d3 { animation-delay: 0.36s; }
+  @keyframes mi-note-pop { 0%, 60%, 100% { rotate: 0deg; scale: 1; } 25% { rotate: -8deg; scale: 1.1; } }
+  @keyframes mi-grow { 0%, 100% { scale: 1 1; } 45% { scale: 0.45 1; } }
+  @keyframes mi-draw-once { to { stroke-dashoffset: 0; } }
+  @keyframes mi-pop-in { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
+  @keyframes mi-typing { 0%, 60%, 100% { translate: 0 0; opacity: 0.45; } 30% { translate: 0 -2px; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
+    .setup-ready-icon { animation: none !important; }
+    .mi-done path { stroke-dashoffset: 0; animation: none !important; }
     .mi *, .welcome .setup-method-icon { animation: none !important; transition: none !important; }
     .mi-list-check { stroke-dashoffset: 0; }
+  }
+  .assistant-fab .mi, .setup-ready-icon .mi { color: inherit; }
+
+  /* Thanh dự án: gom nút thành từng mảnh giấy, bỏ các ô viền rời rạc */
+  .app-shell .project-bar-actions { gap: 0.6rem; }
+  .app-shell .project-bar .project-counts { gap: 0.35rem; margin-right: 0.2rem; }
+  .app-shell .project-bar .project-counts > span { padding: 0.2rem 0.55rem; border-radius: 999px; background: rgb(255 255 255 / 0.55); color: rgb(43 42 51 / 0.75); font-size: 0.75rem; font-weight: 500; }
+  .app-shell .project-bar .project-counts > .save-status { background: transparent; padding-inline: 0.2rem; color: #2f6b3a; }
+  .app-shell .project-bar .project-counts > .save-status.is-error { color: var(--danger); }
+  .bar-group { display: inline-flex; align-items: center; height: 2.5rem; padding: 0.2rem; border-radius: 10px; background: rgb(255 255 255 / 0.72);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.06), 0 6px 12px -8px rgb(60 40 10 / 0.35); }
+  .bar-group > * + * { position: relative; }
+  .bar-group > * + *::before { content: ""; position: absolute; left: -1px; top: 25%; bottom: 25%; width: 1px; background: rgb(0 0 0 / 0.1); }
+  .app-shell .project-bar .bar-group .button, .app-shell .project-bar .bar-group .bar-button, .app-shell .project-bar .bar-group .guide-trigger {
+    height: 2.1rem; min-height: 0; padding: 0 0.7rem; border: 0; border-radius: 7px; background: transparent; box-shadow: none; transform: none;
+    color: var(--ink); font: 600 0.8125rem Lexend, system-ui, sans-serif; }
+  .app-shell .project-bar .bar-group .button:hover:not(:disabled), .app-shell .project-bar .bar-group .guide-trigger:hover { background: rgb(0 0 0 / 0.06); }
+  .app-shell .project-bar .bar-group .button:disabled { color: rgb(43 42 51 / 0.32); background: transparent; }
+  .app-shell .project-bar .bar-group[aria-label="Hoàn tác"] .button { width: 2.1rem; padding: 0; justify-content: center; }
+  .app-shell .project-bar .bar-share { display: inline-flex; align-items: center; gap: 0.4rem; height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 10px;
+    background: var(--ink); color: #fff; font: 600 0.85rem Lexend, system-ui, sans-serif; box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.6); cursor: pointer; transition: transform 0.15s; }
+  .app-shell .project-bar .bar-share:hover { transform: translateY(-1px); }
+  .app-shell .project-bar .bar-share.is-synced { background: #2f6b3a; }
+  .app-shell .project-bar .account-chip { height: 2.5rem; margin-left: 0; }
+  .app-shell .project-bar .bar-share { background: var(--note-0); color: var(--ink); box-shadow: var(--note-shadow); }
+  .app-shell .project-bar .bar-share.is-synced { background: var(--note-3); }
+  .app-shell .project-bar .project-journey { min-width: 15rem; }
+  @media (max-width: 1600px) {
+    .app-shell .project-bar .bar-group .button, .app-shell .project-bar .bar-group .guide-trigger { width: 2.1rem; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+    .app-shell .project-bar .bar-group svg { width: 17px; height: 17px; }
   }
 
 /* Kho dự án mẫu: mỗi mẫu là một tờ note ghim lên bảng, ghi luôn các giai đoạn của dự án. */
