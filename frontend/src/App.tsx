@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
+import { PenWordmark } from "./PenWordmark";
 import { NAV_ICONS } from "./navIcons";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CircleDashed, CircleHelp, CloudOff, ChevronsLeft, ChevronsRight, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, Play, Plus, Search, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
@@ -1211,6 +1212,7 @@ export default function App() {
             {setupStage === "choose" && <section className="welcome" aria-labelledby="setup-method-heading">
               <div className="welcome-hero">
                 <div className="welcome-copy">
+                  <PenWordmark />
                   <h3 id="setup-method-heading" className="welcome-title">Nhóm bạn có kịp hạn nộp không?</h3>
                   <p className="welcome-lead">Ghi các việc cần làm, chọn ai làm. Máy xếp lịch cho cả nhóm và báo trước nếu sắp trễ, kèm cách sửa.</p>
                   {Object.keys(presets).length > 0 && (
