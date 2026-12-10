@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BrandLogo } from "./BrandLogo";
-import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
+import { NAV_ICONS } from "./navIcons";
+import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CircleDashed, CircleHelp, CloudOff, ChevronsLeft, ChevronsRight, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, Play, Plus, Search, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
 import { DateField } from "./DateField";
@@ -154,9 +155,9 @@ function newTask(ir: SchedulingIR, usedTaskIds: ReadonlySet<string>, status: Kan
 }
 
 const WORKSPACES = [
-  { id: "setup", label: "Thiết lập", icon: Settings2 },
-  { id: "planning", label: "Kế hoạch", icon: LayoutGrid },
-  { id: "recovery", label: "Tiến độ", icon: ChartGantt },
+  { id: "setup", label: "Thiết lập" },
+  { id: "planning", label: "Kế hoạch" },
+  { id: "recovery", label: "Tiến độ" },
 ] as const;
 
 const REQUEST_STATUS = {
@@ -170,6 +171,9 @@ const REQUEST_STATUS = {
 };
 
 type SchedulePhase = keyof typeof REQUEST_STATUS;
+
+// "2026-12-25" -> "25/12": đủ gọn cho thanh bên.
+const shortDate = (iso: string) => formatDate(iso).slice(0, 5);
 
 function SectionTitle({ id, icon: Icon, children }: {
   id: string;
@@ -414,6 +418,21 @@ export default function App() {
   const currentStepIndex = nextStepIndex < 0 ? projectSteps.length - 1 : nextStepIndex;
   const currentProjectStep = projectSteps[currentStepIndex];
   const projectProgressPercent = Math.round(completedProjectSteps / projectSteps.length * 100);
+  // Dòng trạng thái nhỏ trên từng tấm thẻ ở thanh bên: nhìn là biết mỗi phần đang tới đâu.
+  const setupStepsDone = projectSteps.slice(0, 4).filter((step) => step.done).length;
+  const doneTaskCount = ir.tasks.filter((task) => task.status === "Done").length;
+  const planFinish = accepted && !outdated ? assessDeadline(accepted, "9999-12-31")?.finalDate ?? null : null;
+  const daysLate = accepted && !outdated ? acceptedAssessment?.daysLate ?? 0 : 0;
+  const railStatus: Record<Workspace, { text: string; tone?: "good" | "warn"; meter?: number }> = {
+    setup: setupStepsDone === 4 ? { text: "Đủ việc, đủ người", tone: "good" } : { text: `Xong ${setupStepsDone}/4 bước`, meter: setupStepsDone / 4 },
+    planning: proposal?.revision === plans.revision ? { text: "Có lịch mới chờ duyệt", tone: "warn" }
+      : accepted && outdated ? { text: "Cần tính lại lịch", tone: "warn" }
+        : planFinish && daysLate > 0 ? { text: `Trễ ${daysLate} ngày`, tone: "warn" }
+          : planFinish ? { text: `Xong ngày ${shortDate(planFinish)}`, tone: "good" }
+            : { text: ir.tasks.length ? "Chưa xếp lịch" : "Chưa có việc" },
+    recovery: ir.tasks.length ? { text: `${doneTaskCount}/${ir.tasks.length} việc xong`, meter: doneTaskCount / ir.tasks.length,
+      tone: doneTaskCount === ir.tasks.length ? "good" : undefined } : { text: "Chưa có việc" },
+  };
   useEffect(() => {
     if (focusTarget.current) {
       focusSection(focusTarget.current);
@@ -1084,30 +1103,56 @@ export default function App() {
         else document.querySelector<HTMLButtonElement>(".help-button, [aria-label='Hướng dẫn']")?.click();
       }} />
       <p role="status" className="sr-only">{announcement}</p>
-      <aside className="app-rail">
+      <aside className="app-rail" aria-label="Thanh bên">
         <div className="brand">
-          <span className="brand-mark"><BrandLogo /></span>
-          <span className="brand-name font-semibold">ConstraintLens</span>
-          <button type="button" className="sidebar-toggle" aria-label={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            aria-expanded={!sidebarCollapsed} aria-controls="workspace-nav" title={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>
-            {sidebarCollapsed ? <PanelLeftOpen size={17} aria-hidden="true" /> : <PanelLeftClose size={17} aria-hidden="true" />}
-          </button>
+          <span className="brand-mark"><BrandLogo size={36} /></span>
+          <span className="brand-name">ConstraintLens</span>
         </div>
         <nav id="workspace-nav" aria-label="Không gian dự án" className="workspace-nav">
-          {WORKSPACES.map(({ id, label, icon: Icon }, index) => (
-            <button key={id} type="button" aria-current={workspace === id ? "page" : undefined}
-              aria-label={label} title={sidebarCollapsed ? label : undefined}
-              aria-controls={`workspace-${id}`} className="workspace-link" onClick={() => goTo(id)}>
-              <span className="workspace-step" aria-hidden="true">{index + 1}</span>
-              <Icon size={17} aria-hidden="true" />
-              <span className="workspace-link-label">{label}</span>
-              {(id === "setup" && assistant.draft || id === "planning" && proposal && !proposal.plan.recovery ||
-                id === "recovery" && proposal?.plan.recovery) &&
-                <span className="nav-indicator"><span className="sr-only">Có bản xem trước</span></span>}
-            </button>
-          ))}
+          {WORKSPACES.map(({ id, label }, index) => {
+            const Icon = NAV_ICONS[id];
+            const status = railStatus[id];
+            const hasPreview = id === "setup" && assistant.draft || id === "planning" && proposal && !proposal.plan.recovery ||
+              id === "recovery" && proposal?.plan.recovery;
+            return (
+              <button key={id} type="button" aria-current={workspace === id ? "page" : undefined}
+                aria-label={`${label}: ${status.text}`} title={sidebarCollapsed ? `${label}: ${status.text}` : undefined}
+                aria-controls={`workspace-${id}`} className="workspace-link" data-rail-index={index} onClick={() => goTo(id)}>
+                <span className="workspace-link-icon"><Icon /></span>
+                <span className="workspace-link-body">
+                  <span className="workspace-link-label">{label}</span>
+                  <span className="workspace-link-status" data-tone={status.tone}>{status.text}</span>
+                  {status.meter !== undefined && <span className="workspace-link-meter" aria-hidden="true">
+                    <span style={{ width: `${Math.round(status.meter * 100)}%` }} />
+                  </span>}
+                </span>
+                {hasPreview && <span className="nav-indicator"><span className="sr-only">Có bản xem trước</span></span>}
+              </button>
+            );
+          })}
         </nav>
+        {members.length > 0 && (
+          <div className="rail-team" aria-label={`Nhóm ${members.length} người: ${members.map((member) => member.name).join(", ")}`}>
+            <span className="rail-team-faces" aria-hidden="true">
+              {members.slice(0, 5).map((member, index) => (
+                <span key={member.id} className="rail-face" data-note-tone={index % 6} title={member.name}>
+                  {member.name.trim().charAt(0).toUpperCase() || "?"}
+                </span>
+              ))}
+              {members.length > 5 && <span className="rail-face is-more">+{members.length - 5}</span>}
+            </span>
+            <span className="rail-team-copy" aria-hidden="true">
+              <b>Nhóm {members.length} người</b>
+              {calendar.target_deadline_date && isCalendarDate(calendar.target_deadline_date) &&
+                <small>Hạn nộp {shortDate(calendar.target_deadline_date)}</small>}
+            </span>
+          </div>
+        )}
+        <button type="button" className="sidebar-toggle" aria-label={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+          aria-expanded={!sidebarCollapsed} aria-controls="workspace-nav" title={sidebarCollapsed ? "Mở rộng thanh bên" : undefined}
+          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>
+          {sidebarCollapsed ? <ChevronsRight size={16} aria-hidden="true" /> : <><ChevronsLeft size={16} aria-hidden="true" /><span>Thu gọn</span></>}
+        </button>
       </aside>
 
       <main className="min-w-0">
@@ -1314,7 +1359,7 @@ export default function App() {
             {setupStage === "ready" && (
               <div className="setup-ready-stack">
                 <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
-                  <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
+                  <span className="setup-ready-icon"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
                   <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
                   <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
                 </section>
