@@ -2064,3 +2064,28 @@
   @media (prefers-reduced-motion: reduce) {
     .template-note, .template-note:nth-child(n), .template-note:hover { transform: none; transition: none; }
   }
+
+/* Đợt rà toàn bộ web (12/2026): sửa vỡ bố cục trên điện thoại và mấy chỗ chữ bị che. */
+@layer components {
+  /* Dấu XONG đóng lên mép trên tờ note, không đè lên tên việc. */
+  .kanban-card.is-just-done::after { top: -0.7rem; right: 2.4rem; background: var(--note-3, #c9ecb0); }
+  /* Nút trợ lý nổi không che dòng cuối của trang. */
+  main.min-w-0 { padding-bottom: 4.5rem; }
+
+  @media (max-width: 759px) {
+    /* Bốn chế độ xem xếp thành lưới 2x2, chữ không bị bẻ thành ba dòng. */
+    .view-switcher { display: grid; grid-template-columns: 1fr 1fr; }
+    .view-switcher > button { justify-content: center; white-space: nowrap; }
+  }
+  @media (max-width: 520px) {
+    /* Thanh dự án: tất cả nút gọn trong một hàng thay vì nút Chia sẻ rơi xuống dòng riêng. */
+    .app-shell .project-bar .project-bar-actions { justify-content: space-between; flex-wrap: nowrap; gap: 0.35rem; }
+    .app-shell .project-bar .project-counts { margin-right: auto; }
+    .app-shell .project-bar .bar-share { padding: 0 0.7rem; white-space: nowrap; flex-shrink: 0; }
+    /* Bảng mini ở màn chào: chừa chỗ để ô "Có kịp hạn không?" không che tờ note hồng. */
+    .welcome-board { min-height: 23rem; }
+    .mini-note { width: 10.25rem; }
+    .mini-note[data-note-tone="1"] { left: auto; right: 0; }
+    .mini-health { width: 14.5rem; }
+  }
+}
