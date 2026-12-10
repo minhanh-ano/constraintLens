@@ -205,7 +205,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                   </div>
                 </div>
                 <div className="space-y-1.5 border-t border-[var(--line)] pt-2">
-                  <p className="text-xs font-semibold text-[var(--ink)]"><CalendarOff size={12} className="mr-1 inline" aria-hidden="true" />Ngày bận riêng (CP-SAT tự né)</p>
+                  <p className="text-xs font-semibold text-[var(--ink)]"><CalendarOff size={12} className="mr-1 inline" aria-hidden="true" />Ngày bận riêng (máy tự né)</p>
                   {(member.unavailable_ranges ?? []).length > 0 && (
                     <ul className="space-y-1">
                       {(member.unavailable_ranges ?? []).map((rng, idx) => (
@@ -574,7 +574,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                                 restoreFocus.current = index;
                                 move(index, event.target.value as KanbanStatus);
                               }}>
-                              <option value="" disabled>Khác</option>
+                              <option value="" disabled>Dời cột</option>
                               {STATUSES.filter((option) => option !== status).map((option) => {
                                 const blockedForward = waitingOnPrerequisite && option !== "To Do";
                                 const blockedReverse = lockedByDependents && option !== "Done";
@@ -1013,7 +1013,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
                 </div>
                 {taskAssigneeIds(fields).length > 1 && (
                   <p className="helper">
-                    CP-SAT sẽ xếp thời gian sao cho cả {taskAssigneeIds(fields).length} bạn cùng rảnh và không ai bị trùng việc khác trong thời gian làm việc này.
+                    Máy sẽ xếp thời gian sao cho cả {taskAssigneeIds(fields).length} bạn cùng rảnh và không ai bị trùng việc khác trong thời gian làm việc này.
                   </p>
                 )}
               </div>

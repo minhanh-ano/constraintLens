@@ -241,7 +241,7 @@ export function Schedule({
       {viewMode === "daily" && (
         <>
           <p className="helper">
-            Hiển thị từng ngày cụ thể. Ô tô màu là ngày thực sự làm việc; ô nét đứt là ngày nghỉ (T7/CN, lễ, hoặc ngày bận riêng) được CP-SAT tự động bỏ qua. Cuộn ngang để xem toàn bộ lịch.
+            Hiển thị từng ngày cụ thể. Ô tô màu là ngày thực sự làm việc; ô nét đứt là ngày nghỉ (T7/CN, lễ, hoặc ngày bận riêng) máy tự bỏ qua. Cuộn ngang để xem toàn bộ lịch.
           </p>
           <div className="panel overflow-x-auto" role="region" aria-label="Biểu đồ Gantt" tabIndex={0}>
             <div className="daily-gantt" style={{ minWidth: dailyMinWidth }}>
