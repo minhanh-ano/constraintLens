@@ -199,7 +199,7 @@ function prepareRecoveryScenario() {
       "Unchanged reschedule has incorrect snapshot identities");
     unchanged.respond("skipped", { unchanged: true });
     await shown("Không có thay đổi về lịch");
-    await click("Hủy đề xuất");
+    await click("Bỏ lịch này");
 
     await go("recovery");
     const reportingDate = () => find(".progress-dates input");
@@ -209,7 +209,7 @@ function prepareRecoveryScenario() {
     (await waitFor(todoReview, "Missing To Do confirmation")).click();
     await click("Đề xuất lịch mới");
     await waitFor(proposal, "Missing proposal based on the To Do report");
-    await click("Hủy đề xuất");
+    await click("Bỏ lịch này");
     check(todoReview().checked && !pending(), "Cancel did not keep the confirmed To Do review");
     todoReview().click();
     await go("planning");
@@ -312,7 +312,7 @@ function prepareRecoveryScenario() {
       replacement.payload.proposal.snapshot_ref !== reopened.payload.proposal.snapshot_ref &&
       replacement.payload.context_ref !== reopened.payload.context_ref, "Replacement reused proposal identity under the same accepted revision");
     await noOldAnswer(reopened, "Replacing the proposal");
-    await click("Hủy đề xuất");
+    await click("Bỏ lịch này");
     await noOldAnswer(replacement, "Cancelling the proposal");
     check(report() === reportBefore, "Canceling the proposal removed the confirmed progress report");
 
@@ -364,7 +364,7 @@ function prepareRecoveryScenario() {
     await shown("Dữ kiện đã kiểm tra");
 
     const canceledRetry = await holdNextSchedule("Lập lịch lại");
-    await click("Hủy đề xuất");
+    await click("Bỏ lịch này");
     check(canceledRetry.signal.aborted, "Cancel did not abort the calculation");
     await click("Lập lịch lại");
     const matchingProposal = await waitFor(proposal, "Successful retry did not create a replacement");
