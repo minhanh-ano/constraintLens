@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 
 import { InkCalendar, InkCalendarAdd, InkGantt, InkImage, InkPeople, InkPrinter, InkSheet } from "./inkIcons";
 import {
@@ -144,6 +145,12 @@ export function Schedule({
     ? allMembers.filter((m) => m.id === memberFilter)
     : allMembers;
 
+  const exportMenu = useRef<HTMLDetailsElement>(null);
+  function runExport(action: () => void) {
+    if (exportMenu.current) exportMenu.current.open = false;
+    action();
+  }
+
   function handleExportIcs() {
     const ics = buildIcsCalendar(plan, allMembers, projectName, memberFilter || undefined);
     const name = `${exportSlug(projectName, filterMemberName || "lich")}.ics`;
@@ -205,20 +212,26 @@ export function Schedule({
           </button>
         </div>
 
-        <div className="schedule-export-bar" role="group" aria-label="Xuất lịch và báo cáo">
-          <button type="button" className="button" onClick={handleExportIcs} disabled={visibleScheduled.length === 0}>
-            <InkCalendarAdd size={17} /> Xuất lịch (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
-          </button>
-          <button type="button" className="button" onClick={handleExportCsv} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
-            <InkSheet size={17} /> Xuất CSV
-          </button>
-          <button type="button" className="button" onClick={handleExportPng} disabled={visibleScheduled.length === 0}>
-            <InkImage size={17} /> Ảnh Gantt (.png)
-          </button>
-          <button type="button" className="button" onClick={handlePrintPdf} disabled={visibleScheduled.length === 0}>
-            <InkPrinter size={17} /> In / Lưu PDF
-          </button>
-        </div>
+        {/* Bốn cách xuất gom vào một menu để màn lịch bớt nút. Chọn xong thì menu tự đóng. */}
+        <details ref={exportMenu} className="schedule-export-menu">
+          <summary className="button" aria-label="Xuất lịch và báo cáo">
+            <InkSheet size={17} /> Xuất <ChevronDown size={15} aria-hidden="true" />
+          </summary>
+          <div className="schedule-export-panel" role="group" aria-label="Xuất lịch và báo cáo">
+            <button type="button" className="button quiet" onClick={() => runExport(handleExportIcs)} disabled={visibleScheduled.length === 0}>
+              <InkCalendarAdd size={17} /> Lịch cho Google/Apple Calendar (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
+            </button>
+            <button type="button" className="button quiet" onClick={() => runExport(handleExportCsv)} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
+              <InkSheet size={17} /> Bảng tính Excel (.csv)
+            </button>
+            <button type="button" className="button quiet" onClick={() => runExport(handleExportPng)} disabled={visibleScheduled.length === 0}>
+              <InkImage size={17} /> Ảnh Gantt (.png)
+            </button>
+            <button type="button" className="button quiet" onClick={() => runExport(handlePrintPdf)} disabled={visibleScheduled.length === 0}>
+              <InkPrinter size={17} /> In / Lưu PDF
+            </button>
+          </div>
+        </details>
       </div>
 
       <p className="helper">

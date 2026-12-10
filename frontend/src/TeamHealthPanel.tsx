@@ -54,11 +54,15 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
         {estimated && finishDate && <button type="button" className="health-link" onClick={onCompute}>{computeLabel}</button>}
       </article>
 
-      <article className={`health-card health-load ${overloaded || unassigned.length ? "is-warn" : ""}`}>
+      <article className={`health-card health-load ${(overloaded && verdict === "late") || unassigned.length ? "is-warn" : ""}`}>
         <p className="health-question">Việc đã chia đều chưa?</p>
         <p className="health-answer">
-          {overloaded ? `${niceName(overloaded.member.name)} đang ôm nhiều quá` : unassigned.length ? `Còn ${unassigned.length} việc chưa ai nhận` : loads.length ? "Chia khá đều" : "Chưa có thành viên"}
+          {overloaded ? (verdict === "late" ? `${niceName(overloaded.member.name)} đang ôm nhiều quá` : `${niceName(overloaded.member.name)} đang làm nhiều nhất`)
+            : unassigned.length ? `Còn ${unassigned.length} việc chưa ai nhận` : loads.length ? "Chia khá đều" : "Chưa có thành viên"}
         </p>
+        {overloaded && !unassigned.length && (verdict === "ok" || verdict === "tight") && (
+          <p className="health-detail">Lịch vẫn kịp hạn. Chia bớt việc của {niceName(overloaded.member.name)} giúp bạn ấy đỡ dồn, nhưng không làm cả nhóm xong sớm hơn.</p>
+        )}
         <ul className="load-bars" aria-label="Số ngày việc còn lại của từng bạn">
           {loads.map((load) => (
             <li key={load.member.id} data-note-tone={memberTone(load.member, loads.map((item) => item.member))}>
