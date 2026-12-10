@@ -19,8 +19,12 @@ test("TH2: chưa có lịch thì ước tính chặn dưới; trễ hạn thì g
   assert.equal(health.finishDate, "2027-01-08"); // An ôm 8 ngày
   assert.equal(health.daysLate, 3);
   assert.equal(health.overloaded?.member.name, "An");
-  assert.ok(health.suggestions.some((s) => s.kind === "reassign" && s.memberId === "M2"));
-  assert.ok(health.suggestions.some((s) => s.kind === "extend" && s.deadline === "2027-01-08"));
+  // Chuyển 1 việc 4 ngày sang Bình là đủ kịp (An 4, Bình 5 ngày), nên không cần xin lùi hạn.
+  const move = health.suggestions.find((s) => s.kind === "reassign");
+  assert.equal(move?.memberId, "M2");
+  assert.equal(move?.group, "deadline");
+  assert.equal(health.lateCause, "load");
+  assert.ok(!health.suggestions.some((s) => s.kind === "extend"));
 });
 
 test("TH3: có lịch thì dùng ngày xong thật và chuỗi theo lịch; việc chưa ai nhận được gợi ý giao", () => {
@@ -39,4 +43,48 @@ test("TH-cân: gợi ý chuyển việc trên chuỗi làm hai người cân nha
   const health = teamHealth(tasks, members, "2027-01-01", "2027-02-01", null);
   const move = health.suggestions.find((s) => s.kind === "reassign");
   assert.equal(move?.taskId, "T3");
+});
+
+// Đúng ca trong ảnh chụp: bình 9 ngày, an 3, bảo 0, 1 việc 5 ngày chưa ai nhận nằm giữa chuỗi 3 + 5 + 3.
+const team = [{ id: "m1", name: "bình" }, { id: "m2", name: "an" }, { id: "m3", name: "bảo" }];
+const screenshotTasks = () => [
+  task("T1", 3, [], "m1"), task("T2", 5, ["T1"], null), task("T3", 3, ["T2"], "m1"), task("T4", 3, [], "m1"), task("T5", 3, [], "m2"),
+];
+
+test("TH-ảnh: trễ vì chuỗi việc, gợi ý không giẫm lên nhau và nói rõ việc nào", () => {
+  const health = teamHealth(screenshotTasks(), team, "2026-12-11", "2026-12-19", null);
+  assert.equal(health.chainDays, 11);
+  assert.equal(health.windowDays, 9);
+  assert.equal(health.finishDate, "2026-12-21");
+  assert.equal(health.daysLate, 2);
+  assert.equal(health.lateCause, "chain");
+  assert.equal(health.overloaded?.member.name, "bình");
+  assert.match(health.suggestions.find((s) => s.kind === "assign")?.text ?? "", /cho Bảo$/);
+  assert.equal(health.unassignedDays, 5);
+  const assign = health.suggestions.find((s) => s.kind === "assign");
+  assert.equal(assign?.taskId, "T2");
+  assert.equal(assign?.memberId, "m3");
+  assert.match(assign?.text ?? "", /Phát|Việc T2/);
+  // Sau khi bảo nhận việc 5 ngày, việc của bình phải chuyển cho an (đang rảnh hơn), không chồng thêm lên bảo.
+  const move = health.suggestions.find((s) => s.kind === "reassign");
+  assert.equal(move?.memberId, "m2");
+  assert.equal(move?.group, "balance");
+  // Chia lại việc không cứu được chuỗi 11 ngày: cách thật sự giúp kịp là bớt ngày trong chuỗi hoặc lùi hạn.
+  assert.deepEqual(health.suggestions.filter((s) => s.group === "deadline").map((s) => s.kind), ["shorten", "extend"]);
+  assert.equal(health.suggestions.find((s) => s.kind === "shorten")?.taskId, "T2");
+  assert.equal(health.suggestions.find((s) => s.kind === "extend")?.deadline, "2026-12-21");
+});
+
+test("TH-nhiều việc chưa nhận: chia lần lượt cho người rảnh nhất, không dồn hết cho một bạn", () => {
+  const tasks = [task("A", 4, [], null), task("B", 3, [], null), task("C", 2, [], null)];
+  const health = teamHealth(tasks, team, "2027-01-01", "2027-02-01", null);
+  const assigned = health.suggestions.filter((s) => s.kind === "assign").map((s) => s.memberId);
+  assert.equal(new Set(assigned).size, 3);
+});
+
+test("TH-nghỉ cuối tuần: ước tính bỏ qua thứ 7, chủ nhật khi nhóm nghỉ", () => {
+  // 2027-01-01 là thứ 6: 3 ngày làm = T6, T2, T3 -> xong 05/01.
+  const health = teamHealth([task("T1", 3)], members, "2027-01-01", "2027-01-04", null, { exclude_weekends: true, holidays: [] });
+  assert.equal(health.finishDate, "2027-01-05");
+  assert.equal(health.daysLate, 1);
 });
