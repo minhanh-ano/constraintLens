@@ -1820,6 +1820,21 @@
       content: ""; position: absolute; top: -9px; left: 50%; width: 3.5rem; height: 1.1rem; margin-left: -1.75rem;
       background: rgb(255 255 255 / 0.55); box-shadow: 0 1px 1px rgb(0 0 0 / 0.08); transform: rotate(-3deg);
     }
+    /* "Dự án của bạn": để chữ không chìm vào nền gỗ, khu này là một tờ giấy dán băng dính như tờ "nhóm". */
+    .app-shell .app-rail .project-switcher {
+      position: relative; flex: 0 1 auto; margin: 1.1rem 0 1rem; padding: 0.85rem 0.75rem 0.8rem; border-top: 0;
+      background: var(--paper-sheet); border-radius: 2px; transform: rotate(-0.6deg); overflow: visible;
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 8px 12px -8px rgb(50 28 5 / 0.6);
+    }
+    .app-shell .app-rail .project-switcher::before {
+      content: ""; position: absolute; top: -9px; left: 50%; width: 3.5rem; height: 1.1rem; margin-left: -1.75rem;
+      background: rgb(255 255 255 / 0.55); box-shadow: 0 1px 1px rgb(0 0 0 / 0.08); transform: rotate(2.5deg);
+    }
+    .app-shell .app-rail .project-switcher-title { color: var(--ink); font-size: 0.75rem; }
+    .app-shell .app-rail .project-switcher-empty { color: #5b5448; font-size: 0.78rem; }
+    .app-shell .app-rail .project-switcher-item.is-active { background: var(--note-0); box-shadow: none; }
+    .app-shell .app-rail .project-switcher-open { color: #4a443a; }
+    .app-shell .app-rail .project-switcher-list { max-height: 14rem; }
     .rail-team-copy { display: grid; gap: 0.1rem; }
     .rail-team-copy b { font-size: 0.875rem; font-weight: 700; color: var(--ink); }
     .rail-team-copy small { font-size: 0.75rem; color: #5b5448; }
