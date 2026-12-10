@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UserRound, UsersRound, X } from "lucide-react";
+import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
 import { formatAssignees, matchesMemberFilter, normalizeAssigneePatch, taskAssigneeIds } from "./assignees";
+import { AvatarPicker } from "./AvatarPicker";
 import { formatDate, parseDateInput } from "./calendar";
 import type { EditableTask } from "./draft";
-import type { DateRange, KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+import { MemberFace, memberTone } from "./memberLook";
+import type { DateRange, KanbanStatus, MemberAvatar, ProjectMember, Task, TaskDurationSuggestion } from "./types";
 
 const SKILL_PRESETS = ["Design", "Frontend", "Backend", "Testing", "QA", "DevOps"] as const;
 
@@ -16,8 +18,7 @@ export const STATUS_LABELS: Record<KanbanStatus, string> = {
   Doing: "Đang làm",
   Done: "Xong",
 };
-// Mỗi thành viên có một màu giấy note riêng; việc chưa ai nhận là giấy trắng.
-const NOTE_TONES = 6;
+// Mỗi thành viên có một màu giấy note riêng (xem memberLook.tsx); việc chưa ai nhận là giấy trắng.
 
 export function taskCategory(task: Pick<Task, "category" | "kanban_stage">) {
   return task.category ?? task.kanban_stage;
@@ -36,13 +37,15 @@ interface MembersProps {
   onRename: (id: string, name: string) => void;
   onRemove: (id: string) => void;
   onUpdateMember?: (id: string, patch: Partial<ProjectMember>) => void;
+  onAvatar?: (id: string, avatar: MemberAvatar) => void;
 }
 
-export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMember }: MembersProps) {
+export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMember, onAvatar }: MembersProps) {
   const [newName, setNewName] = useState("");
   const [memberError, setMemberError] = useState("");
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [styling, setStyling] = useState<string | null>(null);
   const [configuring, setConfiguring] = useState<string | null>(null);
   const [customSkill, setCustomSkill] = useState("");
   const [ptoStart, setPtoStart] = useState("");
@@ -138,7 +141,12 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
               </form>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="avatar" data-note-tone={String(members.indexOf(member) % NOTE_TONES)} aria-hidden="true">{Array.from(member.name.trim())[0]?.toLocaleUpperCase("vi") ?? "?"}</span>
+                {onAvatar ? (
+                  <button type="button" className="avatar-button" aria-label={`Đổi màu và hình đại diện của ${member.name}`} title="Đổi màu, hình đại diện"
+                    aria-expanded={styling === member.id} onClick={() => { setRemoving(null); setConfiguring(null); setStyling(styling === member.id ? null : member.id); }}>
+                    <MemberFace member={member} members={members} />
+                  </button>
+                ) : <MemberFace member={member} members={members} />}
                 <div className="min-w-0 flex-1">
                   <span className="block break-words text-sm font-medium">{member.name}</span>
                   {((member.skills?.length ?? 0) > 0 || (member.unavailable_ranges?.length ?? 0) > 0) && (
@@ -157,6 +165,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                     title="Kỹ năng & ngày bận riêng"
                     onClick={() => {
                       setRemoving(null);
+                      setStyling(null);
                       setPtoError("");
                       setConfiguring((current) => current === member.id ? null : member.id);
                     }}>
@@ -164,9 +173,9 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                   </button>
                 )}
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
-                  onClick={() => { setRemoving(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
+                  onClick={() => { setRemoving(null); setStyling(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
                 <button className="button quiet icon-button" aria-label={`Xóa thành viên ${member.name}`} title="Xóa thành viên"
-                  onClick={() => { setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+                  onClick={() => { setStyling(null); setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
               </div>
             )}
             {configuring === member.id && onUpdateMember && (
@@ -225,6 +234,9 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                   {ptoError && <p className="date-error" role="alert">{ptoError}</p>}
                 </div>
               </div>
+            )}
+            {styling === member.id && onAvatar && (
+              <AvatarPicker member={member} members={members} onChange={(avatar) => onAvatar(member.id, avatar)} onClose={() => setStyling(null)} />
             )}
             {removing === member.id && (
               <div className="notice mt-2">
@@ -447,8 +459,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const isMultiAssignee = assignedIds.length > 1;
                     const assigneeSummary = formatAssignees(assignedIds, memberMap);
                     const locked = lockedTasks.has(task.id);
-                    const memberIndex = member ? members.indexOf(member) : -1;
-                    const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
+                    const tone = memberTone(member, members);
                     const blockingPrerequisites = unfinishedPrerequisites(task);
                     const waitingOnPrerequisite = blockingPrerequisites.length > 0;
                     const blockingDependents = (task.status ?? "To Do") === "Done" ? activeDependents(task) : [];
@@ -530,7 +541,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             )
                           ) : onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
-                              <span className="avatar" aria-hidden="true">{member?.name.trim().slice(0, 1).toLocaleUpperCase("vi") ?? <UserRound size={13} />}</span>
+                              <MemberFace member={member} members={members} />
                               <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
                                 onChange={(event) => onAssign(index, event.target.value || null)}>
                                 <option value="">Chưa phân công</option>
@@ -539,7 +550,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             </label>
                           ) : (
                             <span className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
-                              <span className="avatar" aria-hidden="true">{member?.name.trim().slice(0, 1).toLocaleUpperCase("vi") ?? <UserRound size={13} />}</span>
+                              <MemberFace member={member} members={members} />
                               <span className="kanban-assignee-name">{member?.name ?? (task.assignee_id == null ? "Chưa phân công" : "Thành viên không hợp lệ")}</span>
                             </span>
                           )}
