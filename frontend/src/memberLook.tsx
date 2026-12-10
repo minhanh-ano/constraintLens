@@ -4,7 +4,7 @@ import type { ProjectMember } from "./types";
 // Mỗi thành viên có một màu giấy note riêng. Mặc định theo thứ tự trong nhóm, ai muốn thì tự chọn màu khác.
 export const NOTE_TONES = 6;
 export const TONE_NAMES = ["Vàng", "Xanh trời", "Hồng", "Xanh lá", "Tím", "Cam"];
-export const AVATAR_EMOJIS = ["🌿", "🌻", "🍀", "🌙", "⭐", "🔥", "☕", "🎧", "📚", "🎨", "🚀", "🐱", "🐶", "🦊", "🐼", "🐧"];
+export const AVATAR_EMOJIS = ["🌿", "🌻", "🍀", "🌙", "⭐", "🔥", "☕", "🎧", "📚", "🎨", "🚀", "🐱", "🐶", "🦊", "🐼"];
 export const MAX_AVATAR_IMAGE_CHARS = 40_000;
 
 export function memberTone(member: ProjectMember | undefined, members: readonly ProjectMember[]): string {
