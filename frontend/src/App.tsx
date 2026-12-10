@@ -29,7 +29,7 @@ import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectE
 import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { MemberFace } from "./memberLook";
-import { AiSparkIcon, ChecklistIcon, TemplateStackIcon } from "./MethodIcons";
+import { AiSparkIcon, ChecklistIcon, DoneCheckIcon, TemplateStackIcon } from "./MethodIcons";
 import { AvatarPicker } from "./AvatarPicker";
 import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
@@ -1973,7 +1973,7 @@ export default function App() {
                     ][index % 4];
                     return <button key={name} type="button" className={`template-card template-card-${index % 4}`}
                       onClick={() => choosePreset(name)} aria-label={`Dùng mẫu ${templateInfo.title}: ${name}`}>
-                      <span className="template-card-top"><span className="template-card-icon"><Layers3 size={17} aria-hidden="true" /></span><ArrowRight size={16} aria-hidden="true" /></span>
+                      <span className="template-card-top"><span className="template-card-icon"><TemplateStackIcon /></span><ArrowRight size={16} aria-hidden="true" /></span>
                       <span className="template-card-title">{templateInfo.title}</span>
                       <span className="template-card-description">{templateInfo.description}</span>
                       {selectedPreset === name && <span className="template-selected"><Check size={12} aria-hidden="true" /> Đang dùng</span>}
@@ -2068,7 +2068,7 @@ export default function App() {
             {setupStage === "ready" && (
               <div className="setup-ready-stack">
                 <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
-                  <span className="setup-ready-icon"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
+                  <span className="setup-ready-icon"><DoneCheckIcon /></span>
                   <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày, lịch nghỉ và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
                   <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
                 </section>
