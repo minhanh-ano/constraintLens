@@ -1,5 +1,5 @@
 import { ArrowRight, ClipboardList, LoaderCircle } from "lucide-react";
-import { dateAtOffset, formatDate } from "./calendar";
+import { dateAtOffset, formatDate, parseDateInput } from "./calendar";
 import { DateField } from "./DateField";
 import type { Plan } from "./plans";
 import { STATUS_LABELS } from "./ProjectEditor";
@@ -40,6 +40,20 @@ export function ProgressEditor(props: ProgressEditorProps) {
   const plannedDays = plannedRemainingDays(acceptedPlan, nextDate ? asOf : "");
   const replanning = phase === "rescheduling" || phase === "preparingRecovery";
   const needsReview = todoReview.length > 0 && !todoConfirmed;
+  const hasInlineErrors = tasks.some((task) => {
+    const status = task.status ?? "To Do";
+    if (completed.has(task.id)) return false;
+    const value = entries.get(task.id) ?? "";
+    if (!value.trim()) return false;
+    if (status === "Doing") return parseRemainingDuration(value) === null;
+    if (status === "Done") {
+      const parsed = parseDateInput(value);
+      if (!parsed) return true;
+      if (calendar.project_start_date && parsed < calendar.project_start_date) return true;
+      if (asOf && parsed > asOf) return true;
+    }
+    return false;
+  });
   return (
     <section className="panel section-pad space-y-3" aria-labelledby="progress-heading">
       <h3 id="progress-heading" tabIndex={-1} className="section-title">
@@ -161,7 +175,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <button className="button" disabled={!props.canRequest} onClick={() => props.onRequest(false)}>Kiểm tra tiến độ</button>
-            <button className="button primary schedule-action" disabled={!props.canRequest || needsReview}
+            <button className="button primary schedule-action" disabled={!props.canRequest || needsReview || hasInlineErrors}
               aria-describedby={needsReview ? "progress-review-heading" : undefined} onClick={() => props.onRequest(true)}>
               {replanning && <LoaderCircle size={15} className="busy-icon" aria-hidden="true" />}
               {replanning ? props.pendingMessage : "Đề xuất lịch mới"}

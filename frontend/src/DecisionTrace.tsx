@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CheckCircle2, CircleSlash, TriangleAlert, XCircle } from "lucide-react";
 import type { TraceStep } from "./types";
 
@@ -6,9 +7,10 @@ const STATUS_TEXT = { ok: "Đạt", warning: "Cần xem", error: "Có lỗi", sk
 
 /** Cho người dùng thấy máy đã làm gì để ra lịch: kiểm tra, xếp lịch, rồi tự soát lại. */
 export function DecisionTrace({ steps }: { steps: TraceStep[] }) {
+  const [isOpen, setIsOpen] = useState(true);
   return (
-    <details className="decision-trace" open>
-      <summary>Máy đã xếp lịch này như thế nào?</summary>
+    <details className="decision-trace" open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
+      <summary aria-expanded={isOpen}>Máy đã xếp lịch này như thế nào?</summary>
       <ol className="decision-trace-steps">
         {steps.map((step, index) => {
           const Icon = ICONS[step.status];

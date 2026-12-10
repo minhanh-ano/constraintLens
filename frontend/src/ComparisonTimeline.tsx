@@ -8,7 +8,7 @@ const revisedBar = "gantt-bar-revised";
 export function taskTiming(task: TaskComparison["revised"]) {
   if (!task) return "Không có trong lịch";
   if (task.actualFinish) return `Hoàn thành thực tế · ${formatDate(task.actualFinish)}`;
-  if (!task.interval) return task.done ? "Done · Thiếu ngày hoàn thành" : "Thiếu ngày dự kiến";
+  if (!task.interval) return task.done ? "Xong · Thiếu ngày hoàn thành" : "Thiếu ngày dự kiến";
   return `${formatDate(task.interval.start)} – ${formatDate(task.interval.finalWorkDate)}`;
 }
 

@@ -102,7 +102,7 @@ export function Schedule({ plan, members, deadline }: {
               <div className="gantt-label px-3 py-2 text-xs">
                 <div><span className="mr-1.5 font-mono text-zinc-400">{task.id}</span>{task.name}</div>
                 <div className="mt-0.5 text-zinc-400">{memberById.get(task.assignee_id)}</div>
-                <div className="text-emerald-300">Done · {formatDate(task.actual_finish_date)}</div>
+                <div className="text-emerald-300">Xong · {formatDate(task.actual_finish_date)}</div>
               </div>
               <div className="gantt-lane" role="img" tabIndex={0} title={`Hoàn thành thực tế · ${formatDate(task.actual_finish_date)}`}
                 aria-label={`${task.name} · Hoàn thành thực tế ${formatDate(task.actual_finish_date)}`}>

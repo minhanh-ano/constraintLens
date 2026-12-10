@@ -162,8 +162,8 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
         <div>
           <Heading id="comparison-heading" className="text-sm font-semibold text-[var(--ink)]">So sánh lịch</Heading>
           <p className="mt-0.5 text-xs text-[var(--pencil)]">
-            {labels.previous} → {labels.revised} · CP-SAT {pair.revised.status}
-            {pair.revised.status === "FEASIBLE" && " (chưa chứng minh tối ưu)"}
+            {labels.previous} → {labels.revised} · {pair.revised.status === "OPTIMAL" ? "Ngắn nhất có thể"
+              : pair.revised.status === "FEASIBLE" ? "Làm được, có thể ngắn hơn" : pair.revised.status}
           </p>
         </div>
         {pair.mode !== "proposal" && plans.baseline && plans.baseline !== plans.previous && (
