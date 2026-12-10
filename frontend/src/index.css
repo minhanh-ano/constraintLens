@@ -1596,15 +1596,28 @@
   .daily-gantt-dayhead.is-replan,
   .daily-gantt-cell.is-replan { border-left: 2px solid #0284c7; }
 
+  /* Mỗi việc là một dải băng dính màu chạy liền qua các ngày làm, hai đầu răng cưa như vừa xé (giống chế độ Tổng quan). */
   .daily-work-seg {
-    width: 100%; height: 1.65rem; display: flex; align-items: center; justify-content: center;
-    font-size: 0.65rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden;
-    border-top: 1px solid rgb(43 42 51 / 0.22); border-bottom: 1px solid rgb(43 42 51 / 0.22);
-    background: var(--note-0);
+    position: relative; z-index: 1; flex: none; width: calc(100% + 1px); margin-right: -1px; height: 1.6rem;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.62rem; font-weight: 600; color: rgb(43 42 51 / 0.5); white-space: nowrap; overflow: hidden;
+    border: 0; border-radius: 0; opacity: 0.92; background: var(--note-0);
+    box-shadow: 0 1px 1px rgb(60 40 10 / 0.12);
   }
-  .daily-work-seg.is-start { border-left: 1px solid rgb(43 42 51 / 0.22); border-top-left-radius: 4px; border-bottom-left-radius: 4px; margin-left: 2px; }
-  .daily-work-seg.is-end { border-right: 1px solid rgb(43 42 51 / 0.22); border-top-right-radius: 4px; border-bottom-right-radius: 4px; margin-right: 2px; }
-  .daily-work-seg.is-critical { border-bottom: 2.5px solid var(--pin); }
+  .daily-work-seg.is-start {
+    width: calc(100% - 2px); margin-left: 3px; justify-content: flex-start; padding-left: 0.45rem;
+    font-size: 0.6875rem; font-weight: 700; color: var(--ink);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%);
+  }
+  .daily-work-seg.is-end {
+    width: calc(100% - 3px); margin-right: 3px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 0 100%);
+  }
+  .daily-work-seg.is-start.is-end {
+    width: calc(100% - 6px); margin-inline: 3px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 20%, 100% 40%, calc(100% - 3px) 60%, 100% 80%, calc(100% - 3px) 100%, 0 100%, 3px 80%, 0 60%, 3px 40%, 0 20%);
+  }
+  .daily-work-seg.is-critical { box-shadow: inset 0 -3px 0 var(--pin); }
   .daily-work-seg[data-note-tone="0"], .member-matrix-avatar[data-note-tone="0"], .matrix-task-pill[data-note-tone="0"] { background: var(--note-0); }
   .daily-work-seg[data-note-tone="1"], .member-matrix-avatar[data-note-tone="1"], .matrix-task-pill[data-note-tone="1"] { background: var(--note-1); }
   .daily-work-seg[data-note-tone="2"], .member-matrix-avatar[data-note-tone="2"], .matrix-task-pill[data-note-tone="2"] { background: var(--note-2); }
