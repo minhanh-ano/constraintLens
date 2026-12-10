@@ -11,9 +11,17 @@
 
 export type KanbanStatus = 'To Do' | 'Doing' | 'Done';
 
+/** Cá nhân hoá của một thành viên: màu giấy note và hình đại diện (chữ cái, emoji hoặc ảnh nhỏ đã nén). */
+export interface MemberAvatar {
+  tone?: number;
+  emoji?: string;
+  image?: string;
+}
+
 export interface ProjectMember {
   id: string;
   name: string;
+  avatar?: MemberAvatar;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { dateAtOffset, dayOffset, formatDate } from "./calendar";
+import { memberTone } from "./memberLook";
 import { assessDeadline, type Plan } from "./plans";
 import type { ProjectMember } from "./types";
 import { taskCategory } from "./ProjectEditor";
@@ -23,8 +24,8 @@ export function Schedule({ plan, members, deadline }: {
   const queueWait = scheduledTasks.reduce((total, task) => total + task.queue_wait_days, 0);
   const daysLate = assessDeadline(plan, deadline)?.daysLate;
   const completionLabel = recovery?.remaining_horizon_days === 0 ? "Hoàn thành thực tế" : "Ngày làm việc cuối";
-  const memberTone = new Map([...plan.members, ...members].map((member, index, all) =>
-    [member.id, String(all.findIndex((item) => item.id === member.id) % 6)]));
+  const toneMembers = [...members, ...plan.members.filter((member) => !members.some((item) => item.id === member.id))];
+  const memberTones = new Map(toneMembers.map((member) => [member.id, memberTone(member, toneMembers)]));
   // Việc "gấp" (đường găng): trễ một ngày là cả dự án trễ. Đi ngược từ việc kết thúc cuối cùng,
   // nối qua việc tiên quyết hoặc việc trước đó của cùng một người khi chúng sát nhau.
   const critical = new Set<string>();
@@ -138,7 +139,7 @@ export function Schedule({ plan, members, deadline }: {
                       style={{ left: position(task.earliest_ready_day), width: position(task.queue_wait_days) }} />
                   )}
                   <span className={`gantt-bar absolute top-1/2 h-6 min-w-px -translate-y-1/2 rounded-sm border ${critical.has(task.id) ? "is-critical" : ""}`}
-                    data-note-tone={memberTone.get(task.assignee_id ?? "") ?? "none"}
+                    data-note-tone={memberTones.get(task.assignee_id ?? "") ?? "none"}
                     title={`${category} · ${member} · ${timing}\n${task.dependencies.length ? `Tiên quyết ${task.dependencies.join(", ")}` : "Không có công việc tiên quyết"}`}
                     style={{ left: position(task.start_day), width: position(task.end_day - task.start_day) }}>
                     <span className="gantt-bar-label">{member}</span>
