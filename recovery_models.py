@@ -32,8 +32,15 @@ class RecoveryTask(RecoveryModel):
     estimated_duration: PositiveDays
     dependencies: list[Identifier] = Field(default_factory=list)
     assignee_id: Identifier | None = None
+    assignee_ids: list[Identifier] = Field(default_factory=list)
     status: KanbanStatus | None = None
     _canonicalize_dependencies = field_validator("dependencies")(canonical_dependency_ids)
+
+    def effective_assignee_ids(self) -> list[str]:
+        if self.assignee_ids:
+            ordered = [self.assignee_id, *self.assignee_ids] if self.assignee_id else list(self.assignee_ids)
+            return list(dict.fromkeys(mid for mid in ordered if mid))
+        return [self.assignee_id] if self.assignee_id else []
 
 
 class RecoveryInterval(RecoveryModel):
@@ -42,6 +49,7 @@ class RecoveryInterval(RecoveryModel):
     end_day: PositiveDays
     earliest_ready_day: Offset | None = None
     queue_wait_days: Offset | None = None
+    working_days: list[Offset] = Field(default_factory=list)
 
 
 class RecoveryProgress(RecoveryModel):
@@ -111,7 +119,7 @@ class RecoveryScheduleSnapshot(RecoveryModel):
             return self
         if not tasks or (work.keys() | completed.keys()) != tasks.keys():
             raise ValueError("Lịch có nghiệm cần một khoảng làm việc hoặc mốc hoàn thành cho mỗi công việc.")
-        if any(task.assignee_id is None for task in self.tasks):
+        if any(not task.effective_assignee_ids() for task in self.tasks):
             raise ValueError("Lịch theo thành viên có nghiệm cần mã người phụ trách cho mỗi công việc.")
 
         ends = {**completed, **{task_id: interval.end_day for task_id, interval in work.items()}}
@@ -120,15 +128,29 @@ class RecoveryScheduleSnapshot(RecoveryModel):
             task = tasks[interval.task_id]
             duration = remaining.get(task.id, task.estimated_duration)
             ready = max(boundary, max((ends[dep] for dep in task.dependencies), default=boundary))
-            if not ready <= interval.start_day < interval.end_day <= max_day or interval.end_day - interval.start_day != duration:
+            if not ready <= interval.start_day < interval.end_day <= max_day:
+                raise ValueError(f"Khoảng lịch của '{task.id}' mâu thuẫn với thời lượng hoặc mốc sẵn sàng.")
+            if interval.working_days:
+                wd = interval.working_days
+                valid_wd = (
+                    len(wd) == duration
+                    and len(set(wd)) == len(wd)
+                    and wd == sorted(wd)
+                    and wd[0] == interval.start_day
+                    and wd[-1] == interval.end_day - 1
+                )
+                if not valid_wd:
+                    raise ValueError(f"Khoảng lịch của '{task.id}' mâu thuẫn với thời lượng hoặc mốc sẵn sàng.")
+            elif interval.end_day - interval.start_day != duration:
                 raise ValueError(f"Khoảng lịch của '{task.id}' mâu thuẫn với thời lượng hoặc mốc sẵn sàng.")
             if interval.earliest_ready_day not in (None, ready) or interval.queue_wait_days not in (None, interval.start_day - ready):
                 raise ValueError(f"Thông tin thời gian chờ của '{task.id}' mâu thuẫn với khoảng lịch.")
-            member = task.assignee_id
-            assert member is not None
-            if last_end_by_member.get(member, 0) > interval.start_day:
-                raise ValueError(f"Khoảng lịch của '{task.id}' chồng lấn với công việc cùng người phụ trách.")
-            last_end_by_member[member] = interval.end_day
+            assigned_members = task.effective_assignee_ids()
+            assert assigned_members
+            for member in assigned_members:
+                if last_end_by_member.get(member, 0) > interval.start_day:
+                    raise ValueError(f"Khoảng lịch của '{task.id}' chồng lấn với công việc cùng người phụ trách.")
+                last_end_by_member[member] = interval.end_day
         return self
 
 

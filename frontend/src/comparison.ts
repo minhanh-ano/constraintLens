@@ -1,3 +1,4 @@
+import { taskAssigneeIds } from "./assignees.ts";
 import { dateAtOffset, dayOffset, deadlineDaysLate, isCalendarDate } from "./calendar.ts";
 import { hasSolution, type Plan } from "./plans.ts";
 
@@ -11,6 +12,7 @@ interface PlannedInterval {
 interface SnapshotTask {
   name: string;
   assigneeId: string | null;
+  assigneeIds: string[];
   assignee: string | null;
   dependencies: ReadonlySet<string> | null;
   interval: PlannedInterval | null;
@@ -56,7 +58,11 @@ function snapshotTasks(plan: Plan) {
     const task = metadata.get(id);
     const dependencies = task?.dependencies ?? work?.dependencies;
     const done = completion !== undefined || (plan.recovery !== null && task?.status === "Done");
-    const assigneeId = completion?.assignee_id ?? work?.assignee_id ?? task?.assignee_id ?? null;
+    const assigneeIds = taskAssigneeIds(completion ?? work ?? task ?? {});
+    const assigneeId = assigneeIds[0] ?? null;
+    const assignee = assigneeIds.length === 0
+      ? null
+      : assigneeIds.map((mid) => members.get(mid) ?? mid).join(" + ");
     let interval: PlannedInterval | null = null;
     if (work && !done && work.end_day > work.start_day) {
       const first = offsetDate(start, work.start_day);
@@ -68,7 +74,8 @@ function snapshotTasks(plan: Plan) {
     tasks.set(id, {
       name: task?.name ?? completion?.name ?? work?.name ?? id,
       assigneeId,
-      assignee: assigneeId === null ? null : members.get(assigneeId) ?? assigneeId,
+      assigneeIds,
+      assignee,
       dependencies: dependencies ? new Set(dependencies) : null,
       interval,
       done,
@@ -105,7 +112,11 @@ function compareTask(id: string, previous: SnapshotTask | null, revised: Snapsho
       (beforeDependencies.size !== afterDependencies.size || [...afterDependencies].some((id) => !beforeDependencies.has(id))),
     confirmed,
     newlyConfirmed: confirmed && !previous?.actualFinish,
-    assigneeChanged: !!previous && !!revised && (previous.assigneeId !== revised.assigneeId || previous.assignee !== revised.assignee),
+    assigneeChanged: !!previous && !!revised && (
+      previous.assigneeId !== revised.assigneeId
+      || previous.assignee !== revised.assignee
+      || previous.assigneeIds.join(",") !== revised.assigneeIds.join(",")
+    ),
   };
 }
 

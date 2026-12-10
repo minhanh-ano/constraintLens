@@ -90,3 +90,41 @@ test("exports and teamHealth include multi-assignee tasks for every participatin
   const csv = buildScheduleCsv(plan, members, new Set(["T1"]), "M2");
   assert.match(csv, /An \+ Bình/);
 });
+
+test("comparePlans and recoveryContext preserve multi-assignee and calendar-expanded working_days", async () => {
+  const { comparePlans } = await import("../src/comparison.ts");
+  const { initialPlans, planReducer } = await import("../src/plans.ts");
+  const { recoveryContext } = await import("../src/recoveryContext.ts");
+
+  const members = [
+    { id: "M1", name: "An" },
+    { id: "M2", name: "Bình" },
+  ];
+  const basePlan = {
+    calendar: { project_start_date: "2026-12-11", target_deadline_date: "2026-12-20", project_finish_day_exclusive: 4, final_work_date: "2026-12-14", project_finish_date_exclusive: "2026-12-15" },
+    status: "OPTIMAL",
+    solveTimeMs: 2,
+    scheduleRevision: 1,
+    members,
+    recovery: null,
+    tasks: [{ id: "T1", name: "Việc khó", duration: 2, dependencies: [], kanban_stage: "Coding", status: "To Do", assignee_id: "M1" }],
+    scheduledTasks: [{ id: "T1", name: "Việc khó", kanban_stage: "Coding", duration: 2, dependencies: [], start_day: 0, end_day: 4, assignee_id: "M1", assignee_ids: ["M1"], working_days: [0, 3], earliest_ready_day: 0, queue_wait_days: 0 }],
+  };
+  const revisedPlan = {
+    ...basePlan,
+    tasks: [{ id: "T1", name: "Việc khó", duration: 2, dependencies: [], kanban_stage: "Coding", status: "To Do", assignee_id: "M1", assignee_ids: ["M1", "M2"] }],
+    scheduledTasks: [{ id: "T1", name: "Việc khó", kanban_stage: "Coding", duration: 2, dependencies: [], start_day: 0, end_day: 4, assignee_id: "M1", assignee_ids: ["M1", "M2"], working_days: [0, 3], earliest_ready_day: 0, queue_wait_days: 0 }],
+  };
+
+  const cmp = comparePlans(basePlan, revisedPlan);
+  assert.equal(cmp.tasks[0].previous.assignee, "An");
+  assert.equal(cmp.tasks[0].revised.assignee, "An + Bình");
+  assert.equal(cmp.tasks[0].assigneeChanged, true);
+
+  let state = planReducer(initialPlans, { type: "propose", revision: 0, plan: basePlan });
+  state = planReducer(state, { type: "accept" });
+  state = planReducer(state, { type: "propose", revision: state.revision, plan: revisedPlan });
+  const ctx = recoveryContext(state, 1);
+  assert.deepEqual(ctx.proposal.tasks[0].assignee_ids, ["M1", "M2"]);
+  assert.deepEqual(ctx.proposal.scheduled_tasks[0].working_days, [0, 3]);
+});

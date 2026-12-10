@@ -1,3 +1,4 @@
+import { taskAssigneeIds } from "./assignees.ts";
 import { comparisonPair, type Plan, type PlanState } from "./plans.ts";
 import { progressFromPlan } from "./progressReport.ts";
 import type { RecoverySnapshot } from "./recoveryApi";
@@ -28,11 +29,27 @@ function toSnapshot(plan: Plan, projectRef: string): RecoverySnapshot | null {
   return {
     project_ref: projectRef, snapshot_ref: `${projectRef}-schedule-${ref}`, status,
     calendar: { project_start_date: calendar.project_start_date, target_deadline_date: calendar.target_deadline_date },
-    tasks: tasks.map(({ id, name, duration, dependencies, assignee_id, status }) => ({
-      id, name, estimated_duration: duration, dependencies: [...dependencies], assignee_id: assignee_id ?? null, status,
-    })),
-    scheduled_tasks: scheduledTasks.map(({ id, start_day, end_day, earliest_ready_day, queue_wait_days }) => ({
-      task_id: id, start_day, end_day, earliest_ready_day, queue_wait_days,
+    tasks: tasks.map((task) => {
+      const allIds = taskAssigneeIds(task);
+      return {
+        id: task.id,
+        name: task.name,
+        estimated_duration: task.duration,
+        dependencies: [...task.dependencies],
+        assignee_id: task.assignee_id ?? null,
+        ...(allIds.length > 1 ? { assignee_ids: allIds } : {}),
+        status: task.status,
+      };
+    }),
+    scheduled_tasks: scheduledTasks.map(({ id, start_day, end_day, earliest_ready_day, queue_wait_days, working_days }) => ({
+      task_id: id,
+      start_day,
+      end_day,
+      earliest_ready_day,
+      queue_wait_days,
+      ...(working_days && working_days.length > 0 && working_days.length !== end_day - start_day
+        ? { working_days: [...working_days] }
+        : {}),
     })),
     progress: report && {
       progress_as_of_date: report.progress_as_of_date,
