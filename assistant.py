@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from application_guide import TOPICS, match_topics, normalize
 from models import SchedulingIR
 
-Intent = Literal["greeting", "project_status", "who_does", "task_dates", "schedule_action", "help",
+Intent = Literal["greeting", "project_status", "who_does", "task_dates", "schedule_action", "help", "workload",
                  "out_of_scope", "refuse", "clarify"]
 
 
@@ -87,6 +87,8 @@ APP_WORDS = ("kanban", "bang", "the viec", "keo the", "cot", "thanh vien", "tien
              "luu", "nut", "viec", "dang lam", "chap nhan", "mau", "gantt", "tien quyet", "du an")
 VAGUE = ("cai nay", "cai kia", "cai do", "no", "do", "kia", "the con", "sao nua", "roi sao", "vay", "ha", "u", "uh",
          "ok", "lam di", "doi no", "giup voi", "sao vay")
+WORKLOAD = ("qua tai", "om nhieu", "om viec", "nhieu viec nhat", "nhieu viec qua", "ban nhat", "ranh nhat", "it viec nhat",
+            "it viec", "ganh nhieu", "ganh viec", "chia deu", "can bang", "tai cong viec", "khoi luong", "met nhat", "co deu khong", "deu khong")
 # Từ quá phổ biến trong tên việc, không đủ để nhận ra một việc cụ thể.
 COMMON_TASK_WORDS = {"thiet", "ke", "api", "backend", "frontend", "va", "cho", "cua", "lam", "viec", "du", "an", "tich", "hop"}
 
@@ -138,6 +140,8 @@ def classify(message: str, project: AssistantProject | None) -> tuple[Intent, st
     if (task or member) and _has(text, *WHO):
         return "who_does", "hỏi người làm + nhắc tên việc/thành viên"
     how_to = _has(text, *HOW_TO)
+    if _has(text, *WORKLOAD) and not how_to:
+        return "workload", "hỏi ai nhiều/ít việc"
     if _has(text, *ACTION) and not (how_to and not _has(text, "som", "truoc han", "kip")):
         return "schedule_action", "yêu cầu xếp/tính lịch"
     if how_to and (_has(text, *APP_WORDS) or match_topics(text)):
@@ -209,7 +213,7 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
     text = normalize(request.message)
     trace = [AssistantTraceStep(step="Phân loại", detail=f"{intent}: {reason}.")]
     actions: list[AssistantAction] = []
-    needs_project = intent in ("project_status", "who_does", "task_dates")
+    needs_project = intent in ("project_status", "who_does", "task_dates", "workload")
     if needs_project and ir is None:
         return AssistantReply(intent=intent, answer="Bạn mở hoặc tạo một dự án trước nhé, rồi hỏi lại mình.",
                               actions=[AssistantAction(label="Tạo dự án", target="setup")], trace=trace)
@@ -218,7 +222,7 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
     if intent == "refuse":
         reply = "Cái này mình không giúp được nha. Mình chỉ hỗ trợ việc lên kế hoạch và theo dõi dự án của nhóm bạn thôi."
     elif intent == "clarify":
-        reply = "Bạn nói rõ hơn chút được không? Ví dụ: \"Ai làm API Backend Auth?\" hoặc \"Nhóm có kịp hạn không?\""
+        reply = "Bạn nói rõ hơn chút được không? Ví dụ: \"Ai đang ôm nhiều việc?\" hoặc \"Nhóm có kịp hạn không?\""
     elif intent == "greeting":
         reply = "Chào bạn! Mình có thể cho biết ai làm việc gì, khi nào xong, hoặc xếp lịch giúp nhóm."
     elif intent == "out_of_scope" and api_key and (ai := gemini(request.message, project, api_key)):
@@ -248,6 +252,29 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
             reply = f"{member.name} đang nhận: {', '.join(own)}." if own else f"{member.name} chưa nhận việc nào."
         actions.append(AssistantAction(label="Xem bảng việc", target="board"))
         trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Lấy người phụ trách từ dự án đang mở."))
+    elif intent == "workload":
+        load = {member.id: 0 for member in ir.members}
+        for task in ir.tasks:
+            if task.status == "Done":
+                continue
+            for mid in task.effective_assignee_ids():
+                if mid in load:
+                    load[mid] += task.duration
+        if not load or not any(load.values()):
+            reply = "Chưa ai có việc còn lại, nên chưa có ai quá tải cả."
+        else:
+            ranked = sorted(load.items(), key=lambda item: -item[1])
+            lines = ", ".join(f"{_member_name(ir, mid)} {days} ngày" for mid, days in ranked)
+            (top, top_days), (low, low_days) = ranked[0], ranked[-1]
+            average = sum(load.values()) / len(load)
+            if len(ranked) > 1 and top_days > average * 1.25 and top_days - low_days >= 2:
+                reply = (f"{_member_name(ir, top)} đang ôm nhiều việc nhất. Việc còn lại: {lines}. "
+                         f"Bạn thử chuyển bớt một việc của {_member_name(ir, top)} sang {_member_name(ir, low)}, "
+                         "hoặc xem mục Tình hình nhóm trong trang Kế hoạch.")
+            else:
+                reply = f"Việc đang chia khá đều: {lines}."
+        actions.append(AssistantAction(label="Xem bảng việc", target="board"))
+        trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Cộng số ngày việc chưa xong của từng người."))
     elif intent == "task_dates":
         task = _find_task(text, ir)
         item = planned.get(task.id)
