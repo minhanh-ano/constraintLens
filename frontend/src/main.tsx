@@ -12,6 +12,9 @@ import '@fontsource/lexend/latin-700.css'
 import '@fontsource/lexend/vietnamese-800.css'
 import '@fontsource/lexend/latin-800.css'
 import './index.css'
+import { startScrollMotion } from './scrollMotion'
+
+startScrollMotion()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
