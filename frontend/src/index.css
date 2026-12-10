@@ -1964,3 +1964,32 @@
     .mi-list-check { stroke-dashoffset: 0; }
   }
   .assistant-fab .mi, .setup-ready-icon .mi { color: inherit; }
+
+  /* Thanh dự án: gom nút thành từng mảnh giấy, bỏ các ô viền rời rạc */
+  .app-shell .project-bar-actions { gap: 0.6rem; }
+  .app-shell .project-bar .project-counts { gap: 0.35rem; margin-right: 0.2rem; }
+  .app-shell .project-bar .project-counts > span { padding: 0.2rem 0.55rem; border-radius: 999px; background: rgb(255 255 255 / 0.55); color: rgb(43 42 51 / 0.75); font-size: 0.75rem; font-weight: 500; }
+  .app-shell .project-bar .project-counts > .save-status { background: transparent; padding-inline: 0.2rem; color: #2f6b3a; }
+  .app-shell .project-bar .project-counts > .save-status.is-error { color: var(--danger); }
+  .bar-group { display: inline-flex; align-items: center; height: 2.5rem; padding: 0.2rem; border-radius: 10px; background: rgb(255 255 255 / 0.72);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.06), 0 6px 12px -8px rgb(60 40 10 / 0.35); }
+  .bar-group > * + * { position: relative; }
+  .bar-group > * + *::before { content: ""; position: absolute; left: -1px; top: 25%; bottom: 25%; width: 1px; background: rgb(0 0 0 / 0.1); }
+  .app-shell .project-bar .bar-group .button, .app-shell .project-bar .bar-group .bar-button, .app-shell .project-bar .bar-group .guide-trigger {
+    height: 2.1rem; min-height: 0; padding: 0 0.7rem; border: 0; border-radius: 7px; background: transparent; box-shadow: none; transform: none;
+    color: var(--ink); font: 600 0.8125rem Lexend, system-ui, sans-serif; }
+  .app-shell .project-bar .bar-group .button:hover:not(:disabled), .app-shell .project-bar .bar-group .guide-trigger:hover { background: rgb(0 0 0 / 0.06); }
+  .app-shell .project-bar .bar-group .button:disabled { color: rgb(43 42 51 / 0.32); background: transparent; }
+  .app-shell .project-bar .bar-group[aria-label="Hoàn tác"] .button { width: 2.1rem; padding: 0; justify-content: center; }
+  .app-shell .project-bar .bar-share { display: inline-flex; align-items: center; gap: 0.4rem; height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 10px;
+    background: var(--ink); color: #fff; font: 600 0.85rem Lexend, system-ui, sans-serif; box-shadow: 0 6px 12px -8px rgb(0 0 0 / 0.6); cursor: pointer; transition: transform 0.15s; }
+  .app-shell .project-bar .bar-share:hover { transform: translateY(-1px); }
+  .app-shell .project-bar .bar-share.is-synced { background: #2f6b3a; }
+  .app-shell .project-bar .account-chip { height: 2.5rem; margin-left: 0; }
+  .app-shell .project-bar .bar-share { background: var(--note-0); color: var(--ink); box-shadow: var(--note-shadow); }
+  .app-shell .project-bar .bar-share.is-synced { background: var(--note-3); }
+  .app-shell .project-bar .project-journey { min-width: 15rem; }
+  @media (max-width: 1600px) {
+    .app-shell .project-bar .bar-group .button, .app-shell .project-bar .bar-group .guide-trigger { width: 2.1rem; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+    .app-shell .project-bar .bar-group svg { width: 17px; height: 17px; }
+  }
