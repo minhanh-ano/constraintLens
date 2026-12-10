@@ -1882,6 +1882,8 @@
   .pen-wordmark-paper { position: relative; display: block; width: min(27rem, 100%); }
   .pen-wordmark-ink { display: block; width: 100%; height: auto; overflow: visible; }
   .pen-wordmark-ink path { fill: none; stroke: #23212b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  /* Nét thanh nhất (chạy song song với ngòi) chỉ còn bề dày của bản giữa: giữ nó đủ dày để không mất nét ở màn 1x. */
+  .pen-wordmark-ink .pen-wordmark-spine { stroke-width: 2.6; }
   .pen-wordmark-ink .is-flourish path { stroke: #a8812f; stroke-width: 1.6; }
   .pen-wordmark-pen { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
   .pen-wordmark-pen svg {
