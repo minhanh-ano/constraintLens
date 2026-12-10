@@ -215,6 +215,10 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
       .filter((item): item is Task => !!item && (item.status ?? "To Do") !== "Done");
   }
 
+  function activeDependents(task: Task) {
+    return tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id) && (item.status ?? "To Do") !== "To Do");
+  }
+
   function move(index: number, status: KanbanStatus, enforceFromSnapshot = false) {
     const task = tasks[index];
     if (lockedTasks.has(task.id) || (task.status ?? "To Do") === status) return;
@@ -222,6 +226,15 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
       const blocking = unfinishedPrerequisites(task);
       if (blocking.length > 0) {
         const message = `Chưa thể chuyển "${task.name || task.id}" sang ${STATUS_LABELS[status]} vì cần làm xong ${blocking.map((item) => item.name || item.id).join(", ")} trước.`;
+        setMoveNotice(message);
+        setAnnouncement(message);
+        return;
+      }
+    }
+    if (enforceFromSnapshot && (task.status ?? "To Do") === "Done" && status !== "Done") {
+      const blockingDependents = activeDependents(task);
+      if (blockingDependents.length > 0) {
+        const message = `Chưa thể chuyển ngược "${task.name || task.id}" sang ${STATUS_LABELS[status]} vì ${blockingDependents.map((item) => item.name || item.id).join(", ")} phụ thuộc vào nó đã bắt đầu hoặc hoàn thành.`;
         setMoveNotice(message);
         setAnnouncement(message);
         return;
@@ -288,6 +301,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                     const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
                     const blockingPrerequisites = unfinishedPrerequisites(task);
                     const waitingOnPrerequisite = blockingPrerequisites.length > 0;
+                    const blockingDependents = (task.status ?? "To Do") === "Done" ? activeDependents(task) : [];
+                    const lockedByDependents = blockingDependents.length > 0;
                     const remainingDays = (task.status ?? "To Do") === "Doing" ? remainingDurations?.get(task.id) : undefined;
                     const durationText = remainingDays !== undefined && remainingDays !== task.duration
                       ? `Còn ${remainingDays} ngày (gốc ${task.duration} ngày)`
@@ -364,7 +379,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             </span>
                           )}
                           {task.status === "Done" ? <span className="kanban-status-tag is-done">✓ Xong</span>
-                            : !locked && status !== "Doing" && waitingOnPrerequisite
+                            : !locked && waitingOnPrerequisite
                               ? <span className="kanban-waiting" title={`Cần làm xong ${blockingPrerequisites.map((item) => item.name || item.id).join(", ")} trước`}>Chờ việc trước</span>
                             : !locked && <button type="button" className={`kanban-quick-move ${status === "Doing" ? "is-finish" : ""}`}
                               aria-label={`${status === "Doing" ? "Đánh dấu xong" : "Bắt đầu làm"} ${task.id}: ${task.name}`}
@@ -373,16 +388,24 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                             </button>}
                           {locked ? <span className="badge badge-success">Đã xác nhận</span> : (
                             <select className="control move-select" aria-label={`Di chuyển ${task.id}: ${task.name}`}
-                              title={waitingOnPrerequisite ? `Cần làm xong ${blockingPrerequisites.map((item) => item.name || item.id).join(", ")} trước` : undefined}
+                              title={waitingOnPrerequisite
+                                ? `Cần làm xong ${blockingPrerequisites.map((item) => item.name || item.id).join(", ")} trước`
+                                : lockedByDependents
+                                  ? `Không thể chuyển ngược vì ${blockingDependents.map((item) => item.name || item.id).join(", ")} đã bắt đầu hoặc hoàn thành`
+                                  : undefined}
                               value="" onChange={(event) => {
                                 restoreFocus.current = index;
                                 move(index, event.target.value as KanbanStatus);
                               }}>
                               <option value="" disabled>Khác</option>
                               {STATUSES.filter((option) => option !== status).map((option) => {
-                                const blockedOption = waitingOnPrerequisite && option !== "To Do";
-                                return <option key={option} value={option} disabled={blockedOption}>
-                                  {blockedOption ? `${STATUS_LABELS[option]} (chờ việc trước)` : STATUS_LABELS[option]}
+                                const blockedForward = waitingOnPrerequisite && option !== "To Do";
+                                const blockedReverse = lockedByDependents && option !== "Done";
+                                const disabledOption = blockedForward || blockedReverse;
+                                return <option key={option} value={option} disabled={disabledOption}>
+                                  {blockedForward ? `${STATUS_LABELS[option]} (chờ việc trước)`
+                                    : blockedReverse ? `${STATUS_LABELS[option]} (có việc sau đang chạy)`
+                                      : STATUS_LABELS[option]}
                                 </option>;
                               })}
                             </select>
