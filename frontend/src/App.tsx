@@ -27,6 +27,8 @@ import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
 import { MemberFace } from "./memberLook";
+import { AvatarPicker } from "./AvatarPicker";
+import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
 import type { KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
 
@@ -246,6 +248,19 @@ export default function App() {
   const [coverUploadError, setCoverUploadError] = useState("");
   const [saveOutcome, setSaveOutcome] = useState<SaveOutcome | null>(null);
   const [fileMessage, setFileMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<CloudStatus | null>(null);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudAuth, setCloudAuth] = useState<CloudAuth | null>(() => loadAuth());
+  const [cloudLink, setCloudLink] = useState<CloudLink | null>(() => loadLink());
+  const [cloudMessage, setCloudMessage] = useState("Chưa lưu online");
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudConflict, setCloudConflict] = useState(false);
+  const [myProjects, setMyProjects] = useState<ProjectSummary[]>([]);
+  const googleButton = useRef<HTMLDivElement>(null);
+  const appliedCloud = useRef(false);
+  const initialInstance = useRef(instance);
+  const lastCloudKey = useRef("");
+  const cloudVersion = useRef(cloudLink?.version ?? 0);
   const importInput = useRef<HTMLInputElement>(null);
   const coverPicker = useRef<HTMLDetailsElement>(null);
   const focusTarget = useRef<string | null>(null);
@@ -517,6 +532,124 @@ export default function App() {
     steps: { tasks: taskStepConfirmed, team: teamStepConfirmed, dates: dateStepConfirmed },
   });
 
+  function applySavedProject(saved: SavedProject, messageText: string) {
+    assistant.cancelRequest();
+    editVersion.current += 1;
+    cancelScheduling();
+    setProject((current) => projectStateFrom(saved, current.instance + 1));
+    setSelectedPreset(saved.selectedPreset);
+    setSetupMethod(saved.setupMethod);
+    setTaskStepConfirmed(saved.steps.tasks);
+    setTeamStepConfirmed(saved.steps.team);
+    setDateStepConfirmed(saved.steps.dates);
+    setHasPlanningResult(false);
+    dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
+    setFeedback(null);
+    setProgressFeedback(null);
+    setFileMessage(null);
+    setEditing(null);
+    setDateInputs(saved.dateInputs);
+    setAsOfInput(saved.asOfInput);
+    setEntries(new Map(saved.entries));
+    const taskIds = new Set(saved.ir.tasks.map((task) => task.id));
+    const orphanDeps = saved.ir.tasks.flatMap((task) => task.dependencies.filter((depId) => !taskIds.has(depId)).map((depId) => `${task.id} → ${depId}`));
+    setFileMessage(orphanDeps.length ? { tone: "error", text: `Đã mở dự án "${saved.ir.project_name}", nhưng phát hiện phụ thuộc không tồn tại (${orphanDeps.join(", ")}). Hãy kiểm tra lại trước khi lập lịch.` }
+      : { tone: "success", text: messageText });
+    goTo(saved.workspace);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    void cloudApi.status().then(async (status) => {
+      if (!alive) return;
+      setCloudStatus(status);
+      const id = linkedIdFromUrl();
+      if (!id) { setCloudReady(true); return; }
+      try {
+        const remote = await cloudApi.load(id, loadAuth()?.token);
+        if (!alive) return;
+        const parsed = parseSnapshot(JSON.stringify(remote.project));
+        if ("error" in parsed) throw new Error(`Dự án online không hợp lệ: ${parsed.error}`);
+        const current = loadStoredProject();
+        const hasCurrent = !!current && (current.ir.tasks.length > 0 || (current.ir.members?.length ?? 0) > 0 || !!current.dateInputs.start);
+        const alreadyLinked = loadLink()?.id === id;
+        if (hasCurrent && !alreadyLinked && !window.confirm(`Mở dự án "${parsed.project.ir.project_name}" từ link? Dự án đang có trên máy này sẽ được thay thế.`)) return;
+        appliedCloud.current = true;
+        setCloudLink({ id, version: remote.version, savedAt: remote.updated_at });
+        cloudVersion.current = remote.version;
+        storeLink({ id, version: remote.version, savedAt: remote.updated_at });
+        applySavedProject(parsed.project, "Đã mở dự án từ link chia sẻ.");
+        setCloudMessage("Đã tải dự án online");
+      } catch (error) {
+        if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+        setFileMessage({ tone: "error", text: error instanceof Error ? error.message : "Không mở được dự án online." });
+      } finally { if (alive) setCloudReady(true); }
+    }).catch(() => { if (alive) { setCloudStatus({ enabled: false, storage: null, google_client_id: null }); setCloudReady(true); } });
+    return () => { alive = false; };
+    // Chỉ kiểm tra link một lần khi trang mở.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!cloudAuth) return;
+    let alive = true;
+    void cloudApi.me(cloudAuth.token).then(() => { if (alive) void refreshMyProjects(); }).catch((error) => {
+      if (!alive) return;
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); setCloudMessage("Phiên đăng nhập hết hạn. Hãy đăng nhập lại."); }
+      else setCloudMessage(error instanceof Error ? error.message : "Không kiểm tra được tài khoản.");
+    });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudAuth]);
+
+  useEffect(() => {
+    if (initialInstance.current === instance) return;
+    initialInstance.current = instance;
+    if (appliedCloud.current) { appliedCloud.current = false; return; }
+    setCloudLink(null); storeLink(null); showLinkInAddressBar(null);
+    setCloudMessage("Chưa lưu online"); lastCloudKey.current = "";
+  }, [instance]);
+
+  useEffect(() => {
+    if (!cloudReady || !cloudStatus?.enabled || !cloudLink) return;
+    const timer = window.setTimeout(async () => {
+      const current = snapshot();
+      const key = contentKey(current);
+      if (!current.ir.tasks.length && !current.ir.members?.length) return;
+      if (key === lastCloudKey.current) return;
+      setCloudMessage("Đang lưu online…");
+      try {
+        const saved = await cloudApi.save(cloudLink.id, current, cloudVersion.current, cloudAuth?.token);
+        cloudVersion.current = saved.version;
+        lastCloudKey.current = key;
+        const updated = { ...cloudLink, version: saved.version, savedAt: saved.updated_at };
+        setCloudLink(updated); storeLink(updated);
+        setCloudMessage(`Đã lưu online lúc ${new Date(saved.updated_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`);
+        setCloudConflict(false);
+      } catch (error) {
+        if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); setCloudMessage("Phiên đăng nhập hết hạn. Hãy đăng nhập lại."); }
+        else if (error instanceof CloudError && error.status === 409) { setCloudConflict(true); setCloudMessage("Có bản mới hơn trên mạng. Chọn cách xử lý bên dưới."); }
+        else setCloudMessage(error instanceof Error ? error.message : "Chưa lưu được online.");
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudReady, cloudStatus, cloudLink, cloudAuth, project, dateInputs, asOfInput, entries, plans, workspace, setupMethod, selectedPreset, taskStepConfirmed, teamStepConfirmed, dateStepConfirmed]);
+
+  useEffect(() => {
+    if (cloudAuth || !cloudStatus?.google_client_id || !googleButton.current) return;
+    let active = true;
+    void loadGoogleIdentity().then((google) => {
+      if (!active || !googleButton.current || !cloudStatus.google_client_id) return;
+      google.initialize({ client_id: cloudStatus.google_client_id, callback: async ({ credential }) => {
+        try { const auth = await cloudApi.login(credential); storeAuth(auth); setCloudAuth(auth); }
+        catch (error) { setCloudMessage(error instanceof Error ? error.message : "Đăng nhập Google chưa thành công."); }
+      } });
+      google.renderButton(googleButton.current, { theme: "outline", size: "large", text: "signin_with", shape: "pill", locale: "vi" });
+    }).catch((error) => setCloudMessage(error instanceof Error ? error.message : "Không tải được Google."));
+    return () => { active = false; };
+  }, [cloudAuth, cloudStatus]);
+
   useEffect(() => {
     // Tự lưu sau mỗi thay đổi; gom các thay đổi liên tiếp để không ghi bộ nhớ quá thường xuyên.
     const timer = window.setTimeout(() => {
@@ -548,6 +681,80 @@ export default function App() {
     setFileMessage({ tone: "success", text: `Đã xuất ${link.download}.` });
   }
 
+  async function createCloudLink() {
+    setCloudBusy(true);
+    try {
+      const created = await cloudApi.create(snapshot(), cloudAuth?.token);
+      const link = { id: created.id, version: created.version, savedAt: created.updated_at };
+      setCloudLink(link); storeLink(link); cloudVersion.current = created.version;
+      lastCloudKey.current = contentKey(snapshot()); showLinkInAddressBar(created.id);
+      setCloudMessage("Đã lưu online"); setCloudConflict(false);
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+      setCloudMessage(error instanceof Error ? error.message : "Chưa tạo được link chia sẻ.");
+    } finally { setCloudBusy(false); }
+  }
+
+  async function reloadCloudVersion() {
+    if (!cloudLink) return;
+    setCloudBusy(true);
+    try {
+      const remote = await cloudApi.load(cloudLink.id, cloudAuth?.token);
+      const parsed = parseSnapshot(JSON.stringify(remote.project));
+      if ("error" in parsed) throw new Error(parsed.error);
+      appliedCloud.current = true;
+      cloudVersion.current = remote.version;
+      const link = { id: cloudLink.id, version: remote.version, savedAt: remote.updated_at };
+      setCloudLink(link); storeLink(link); lastCloudKey.current = contentKey(parsed.project);
+      applySavedProject(parsed.project, "Đã tải bản mới nhất từ online."); setCloudConflict(false); setCloudMessage("Đã tải bản mới nhất");
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+      setCloudMessage(error instanceof Error ? error.message : "Không tải được bản mới nhất.");
+    }
+    finally { setCloudBusy(false); }
+  }
+
+  async function forceCloudSave() {
+    if (!cloudLink) return;
+    setCloudBusy(true);
+    try {
+      const saved = await cloudApi.save(cloudLink.id, snapshot(), cloudVersion.current, cloudAuth?.token, true);
+      cloudVersion.current = saved.version;
+      const updated = { ...cloudLink, version: saved.version, savedAt: saved.updated_at };
+      setCloudLink(updated); storeLink(updated); lastCloudKey.current = contentKey(snapshot());
+      setCloudConflict(false); setCloudMessage("Đã giữ bản của bạn và lưu online");
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+      setCloudMessage(error instanceof Error ? error.message : "Chưa lưu được bản của bạn.");
+    } finally { setCloudBusy(false); }
+  }
+
+  async function refreshMyProjects() {
+    if (!cloudAuth) return;
+    try { setMyProjects(await cloudApi.mine(cloudAuth.token)); }
+    catch (error) {
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); setCloudMessage("Phiên đăng nhập hết hạn. Hãy đăng nhập lại."); }
+      else setCloudMessage(error instanceof Error ? error.message : "Không tải được danh sách dự án.");
+    }
+  }
+
+  async function removeMyProject(id: string) {
+    if (!cloudAuth || !window.confirm("Xoá hẳn dự án online này? Người có link sẽ không mở được nữa.")) return;
+    try {
+      await cloudApi.remove(id, cloudAuth.token);
+      setMyProjects((items) => items.filter((item) => item.id !== id));
+      if (cloudLink?.id === id) { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); }
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+      setCloudMessage(error instanceof Error ? error.message : "Không xoá được dự án.");
+    }
+  }
+
+  function logoutGoogle() {
+    void loadGoogleIdentity().then((google) => google.disableAutoSelect()).catch(() => undefined);
+    storeAuth(null); setCloudAuth(null); setMyProjects([]);
+  }
+
   async function importProject(file?: File) {
     if (!file) return;
     setFileMessage(null);
@@ -557,33 +764,7 @@ export default function App() {
       return;
     }
     if (!confirmReplace()) return;
-    const saved = parsed.project;
-    assistant.cancelRequest();
-    editVersion.current += 1;
-    cancelScheduling();
-    setProject((current) => projectStateFrom(saved, current.instance + 1));
-    setSelectedPreset(saved.selectedPreset);
-    setSetupMethod(saved.setupMethod);
-    setTaskStepConfirmed(saved.steps.tasks);
-    setTeamStepConfirmed(saved.steps.team);
-    setDateStepConfirmed(saved.steps.dates);
-    setHasPlanningResult(false);
-    dispatchPlan({ type: "restore", state: { ...saved.plans, proposal: null } });
-    setFeedback(null);
-    setProgressFeedback(null);
-    setFileMessage(null);
-    setEditing(null);
-    setDateInputs(saved.dateInputs);
-    setAsOfInput(saved.asOfInput);
-    setEntries(new Map(saved.entries));
-    const taskIds = new Set(saved.ir.tasks.map((task) => task.id));
-    const orphanDeps = saved.ir.tasks.flatMap((task) =>
-      task.dependencies.filter((depId) => !taskIds.has(depId)).map((depId) => `${task.id} → ${depId}`),
-    );
-    setFileMessage(orphanDeps.length > 0
-      ? { tone: "error", text: `Đã mở dự án "${saved.ir.project_name}", nhưng phát hiện phụ thuộc không tồn tại (${orphanDeps.join(", ")}). Hãy kiểm tra lại trước khi lập lịch.` }
-      : { tone: "success", text: `Đã mở dự án "${saved.ir.project_name}".` });
-    goTo(saved.workspace);
+    applySavedProject(parsed.project, `Đã mở dự án "${parsed.project.ir.project_name}".`);
   }
 
   useEffect(() => {
@@ -1185,6 +1366,37 @@ export default function App() {
                 title="Tải dự án xuống thành file JSON để mở lại hoặc gửi cho nhóm">
                 <FileDown size={15} aria-hidden="true" /> Xuất file
               </button>
+              <details className="cloud-share" onToggle={(event) => { if (event.currentTarget.open) void refreshMyProjects(); }}>
+                <summary className="button quiet bar-button"><CloudOff size={15} aria-hidden="true" /> Chia sẻ</summary>
+                <section className="cloud-note" aria-label="Lưu online và chia sẻ">
+                  <h2>Lưu online &amp; chia sẻ</h2>
+                  {!cloudStatus?.enabled ? <p>Lưu online chưa bật. Dự án vẫn lưu trên trình duyệt này; muốn gửi cho bạn thì dùng Xuất file.</p> : <>
+                    {!cloudLink ? <>
+                      <button type="button" className="button" disabled={cloudBusy || !ir.tasks.length} onClick={() => void createCloudLink()}>
+                        {cloudBusy ? "Đang tạo…" : "Tạo link chia sẻ"}
+                      </button>
+                      <small>Ai có link đều xem và sửa được.</small>
+                    </> : <>
+                      <label className="cloud-link-label">Link dự án
+                        <input readOnly value={shareUrl(cloudLink.id)} onFocus={(event) => event.currentTarget.select()} />
+                      </label>
+                      <div className="cloud-actions">
+                        <button type="button" className="button" onClick={() => void navigator.clipboard?.writeText(shareUrl(cloudLink.id)).then(() => setCloudMessage("Đã chép link"), () => setCloudMessage("Không chép được link. Hãy chọn và sao chép trong ô link."))}>Chép link</button>
+                        <button type="button" className="button quiet" onClick={() => { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); lastCloudKey.current = ""; setCloudMessage("Đã ngừng đồng bộ trên máy này"); }}>Ngừng đồng bộ trên máy này</button>
+                      </div>
+                      <p className="cloud-save-state" role="status">{cloudMessage}</p>
+                      {cloudConflict && <div className="cloud-conflict"><button type="button" className="button" disabled={cloudBusy} onClick={() => void reloadCloudVersion()}>Tải bản mới nhất</button><button type="button" className="button quiet" disabled={cloudBusy} onClick={() => void forceCloudSave()}>Giữ bản của tôi</button></div>}
+                    </>}
+                    {cloudStatus.google_client_id && <div className="cloud-account">
+                      <h3>Tài khoản</h3>
+                      {cloudAuth ? <div className="cloud-user"><img src={cloudAuth.user.picture} alt="" /><span>{cloudAuth.user.name}</span><button type="button" className="text-link" onClick={logoutGoogle}>Đăng xuất</button></div>
+                        : <div ref={googleButton} className="google-button" aria-label="Đăng nhập bằng Google" />}
+                      {cloudAuth && <><h3>Dự án của tôi</h3><div className="cloud-mine">{myProjects.length ? myProjects.map((item) => <div key={item.id} className="cloud-mine-row"><button type="button" className="text-link" onClick={() => { window.location.href = shareUrl(item.id); }}>{item.name || "Dự án chưa đặt tên"}</button><small>{item.tasks} việc · {item.members} thành viên</small><button type="button" className="text-link is-danger" onClick={() => void removeMyProject(item.id)}>Xoá</button></div>) : <p>Chưa có dự án nào do bạn tạo.</p>}</div></>}
+                    </div>}
+                  </>}
+                  {cloudStatus?.enabled && !cloudLink && <p className="cloud-save-state" role="status">{cloudMessage}</p>}
+                </section>
+              </details>
               <button type="button" className="button quiet bar-button" onClick={() => importInput.current?.click()}
                 title="Mở một dự án đã xuất trước đó">
                 <FileUp size={15} aria-hidden="true" /> Mở file
