@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { BrandLogo } from "./BrandLogo";
 import { ArrowDown, ArrowRight, CalendarDays, ChartGantt, Check, CheckCircle2, CircleDashed, CircleHelp, CloudOff, FileDown, FileUp, Image, Info, Layers3, LayoutGrid, List, ListTodo, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Settings2, Sparkles, Upload, UsersRound } from "lucide-react";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { dateAtOffset, formatDate, isCalendarDate, parseDateInput, todayIso } from "./calendar";
@@ -1085,7 +1086,7 @@ export default function App() {
       <p role="status" className="sr-only">{announcement}</p>
       <aside className="app-rail">
         <div className="brand">
-          <span className="brand-mark"><Layers3 size={18} aria-hidden="true" /></span>
+          <span className="brand-mark"><BrandLogo /></span>
           <span className="brand-name font-semibold">ConstraintLens</span>
           <button type="button" className="sidebar-toggle" aria-label={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
             aria-expanded={!sidebarCollapsed} aria-controls="workspace-nav" title={sidebarCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
