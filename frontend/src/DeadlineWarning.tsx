@@ -36,14 +36,14 @@ export function DeadlineWarning({
         {onFindRescue && (
           <button type="button" className="button" disabled={rescueLoading} onClick={onFindRescue}>
             {rescueLoading ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
-            {rescueLoading ? "Đang tìm phương án cứu hạn…" : "Tìm phương án cứu hạn (CP-SAT)"}
+            {rescueLoading ? "Đang tìm phương án cứu hạn…" : "Tìm cách cứu hạn"}
           </button>
         )}
       </div>
       {rescueError && <p className="date-error" role="alert">{rescueError}</p>}
       {rescueOptions && rescueOptions.length > 0 && (
         <div className="rescue-options" role="region" aria-label="Phương án cứu trễ hạn đề xuất">
-          <p className="rescue-options-title">Top {rescueOptions.length} phương án cứu hạn từ CP-SAT:</p>
+          <p className="rescue-options-title">Top {rescueOptions.length} cách cứu hạn máy tìm được:</p>
           <ul className="rescue-options-list">
             {rescueOptions.map((option) => (
               <li key={option.id} className="rescue-option-card">

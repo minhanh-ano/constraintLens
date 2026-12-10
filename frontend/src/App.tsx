@@ -1317,7 +1317,7 @@ export default function App() {
       }));
       const changedCount = response.changes.length;
       const summary = changedCount > 0
-        ? `CP-SAT đã phân công tối ưu ${changedCount} công việc · Dự kiến xong trong ${response.makespan} ngày · Độ chênh tải giữa các bạn: ${response.workload_spread} ngày.`
+        ? `Máy đã chia lại ${changedCount} công việc · Dự kiến xong trong ${response.makespan} ngày · Người nhiều nhất hơn người ít nhất ${response.workload_spread} ngày việc.`
         : `Phân công hiện tại đã tối ưu (${response.makespan} ngày · độ chênh tải ${response.workload_spread} ngày).`;
       setAutoAssignSummary({ message: summary, warnings: response.warnings });
     } catch (error) {
@@ -2049,7 +2049,7 @@ export default function App() {
                     <h3 id="calendar-heading" tabIndex={-1} className="section-title"><CalendarDays size={15} className="section-icon" aria-hidden="true" /> Thời gian &amp; lịch làm việc</h3>
                     <p className="helper mt-1">
                       {workCalendar.exclude_weekends
-                        ? "Đang bật nghỉ Thứ 7, Chủ nhật (CP-SAT tự động né ngày nghỉ và ngày bận cá nhân)."
+                        ? "Đang bật nghỉ Thứ 7, Chủ nhật (máy tự né ngày nghỉ và ngày bận riêng của từng bạn)."
                         : "Đang đếm cả Thứ 7 và Chủ nhật. Bạn có thể bật nghỉ cuối tuần hoặc thêm ngày lễ bên dưới."}
                     </p>
                   </div>
@@ -2226,8 +2226,8 @@ export default function App() {
                         onClick={() => void runAutoAssign(unassigned === 0)}>
                         {autoAssignBusy ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Wand2 size={14} aria-hidden="true" />}
                         {autoAssignBusy ? "Đang tối ưu phân công…"
-                          : unassigned > 0 ? `CP-SAT tự phân công (${unassigned} việc)`
-                            : "CP-SAT cân bằng tải"}
+                          : unassigned > 0 ? `Tự chia người cho ${unassigned} việc`
+                            : "Chia lại việc cho đều"}
                       </button>
                     )}
                     {unassigned > 0 && members.length === 1 && ir.tasks.some((task) => task.assignee_id == null && !lockedTasks.has(task.id)) && <button type="button" className="button"
