@@ -33,6 +33,7 @@ from project_draft import ProjectDraft
 from recovery_api import create_recovery_router
 from solver import RescheduleResult, ScheduleResult, SchedulingMode, reschedule_project, solve_schedule
 from validator import validate_ir, validate_progress
+from cloud_store import create_cloud_router_from_env
 from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
 from decision_trace import TraceStep, build_solve_trace, log_trace
 import time
@@ -320,6 +321,7 @@ async def suggest_planning_duration(payload: SuggestDurationRequest):
 
 
 app.include_router(planning_router)
+app.include_router(create_cloud_router_from_env())
 app.include_router(create_help_router(lambda: _get_gemini_api_key(), _draft_model))
 app.include_router(create_recovery_router(lambda: _get_gemini_api_key(), _draft_model))
 

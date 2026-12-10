@@ -1,4 +1,5 @@
 import { formatDate } from "./calendar";
+import { memberTone } from "./memberLook";
 import type { Suggestion, TeamHealth } from "./teamHealth";
 
 interface Props {
@@ -42,8 +43,8 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
           {unassigned.length ? `${unassigned.length} việc chưa ai nhận` : overloaded ? `${overloaded.member.name} đang quá tải` : loads.length ? "Chia khá đều" : "Chưa có thành viên"}
         </p>
         <ul className="load-bars" aria-label="Số ngày việc còn lại của từng bạn">
-          {loads.map((load, index) => (
-            <li key={load.member.id} data-note-tone={index % 6}>
+          {loads.map((load) => (
+            <li key={load.member.id} data-note-tone={memberTone(load.member, loads.map((item) => item.member))}>
               <span className="load-name">{load.member.name}</span>
               <span className="load-track" aria-hidden="true"><span style={{ width: `${(load.days / maxLoad) * 100}%` }} /></span>
               <span className="load-days">{load.days} ngày</span>

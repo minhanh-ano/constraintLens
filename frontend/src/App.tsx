@@ -26,8 +26,9 @@ import { AssistantChat } from "./AssistantChat";
 import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
+import { MemberFace } from "./memberLook";
 import { clearStoredProject, createSnapshot, exportFileName, loadStoredProject, parseSnapshot, storeProject, type SaveOutcome, type SavedProject } from "./persistence";
-import type { KanbanStatus, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
+import type { KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -865,6 +866,11 @@ export default function App() {
     }
   }
 
+  function changeMemberAvatar(id: string, avatar: MemberAvatar) {
+    // Đổi màu/hình chỉ là trang trí: không làm lịch đã tính bị coi là cũ.
+    changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, avatar } : member) }), false);
+  }
+
   function addMember(name: string) {
     let id: string;
     do {
@@ -1135,10 +1141,8 @@ export default function App() {
         {members.length > 0 && (
           <div className="rail-team" aria-label={`Nhóm ${members.length} người: ${members.map((member) => member.name).join(", ")}`}>
             <span className="rail-team-faces" aria-hidden="true">
-              {members.slice(0, 5).map((member, index) => (
-                <span key={member.id} className="rail-face" data-note-tone={index % 6} title={member.name}>
-                  {member.name.trim().charAt(0).toUpperCase() || "?"}
-                </span>
+              {members.slice(0, 5).map((member) => (
+                <MemberFace key={member.id} member={member} members={members} className="rail-face" title={member.name} />
               ))}
               {members.length > 5 && <span className="rail-face is-more">+{members.length - 5}</span>}
             </span>
@@ -1321,7 +1325,7 @@ export default function App() {
                   ? "Thêm ít nhất một người. Nếu làm một mình, chỉ cần nhập tên của bạn."
                   : `Đã thêm ${members.length} thành viên. Bạn có thể thêm người khác; nhấn tiếp theo khi danh sách đã đủ.`}</p>
               </div>
-              <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+              <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember} onAvatar={changeMemberAvatar}
                 onRename={(id, name) => {
                   if (members.find((member) => member.id === id)?.name === name) return;
                   changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
@@ -1388,7 +1392,7 @@ export default function App() {
                     <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên nhóm</h3>
                     <p className="helper mt-1">Thêm, đổi tên hoặc xóa thành viên chưa được phân công.</p>
                   </div>
-                  <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+                  <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember} onAvatar={changeMemberAvatar}
                     onRename={(id, name) => {
                       if (members.find((member) => member.id === id)?.name === name) return;
                       changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);

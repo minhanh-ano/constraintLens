@@ -34,3 +34,7 @@ frontend/dist/
 
 
 
+
+# Database SQLite khi chạy local (lưu online)
+constraintlens.db
+*.db-journal
