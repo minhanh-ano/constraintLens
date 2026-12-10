@@ -21,13 +21,13 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
   const toMeetDeadline = suggestions.filter((item) => item.group === "deadline");
   const toBalance = suggestions.filter((item) => item.group === "balance");
   const lateReason = verdict !== "late" || windowDays === null ? null
-    : lateCause === "chain" ? `Riêng ${chain.length > 1 ? `${chain.length} việc nối nhau` : "chuỗi việc"} đã cần ${chainDays} ngày làm, mà từ ngày bắt đầu tới hạn chỉ có ${windowDays} ngày. Chia lại việc không làm chuỗi này ngắn đi.`
-      : overloaded && estimated ? `${niceName(overloaded.member.name)} phải làm ${overloaded.days} ngày việc, mà tới hạn chỉ có ${windowDays} ngày.` : null;
+    : lateCause === "chain" ? `${chain.length > 1 ? `${chain.length} việc nối tiếp nhau` : "Việc này"} cộng lại đã mất ${chainDays} ngày, mà từ hôm bắt đầu đến hạn nộp chỉ có ${windowDays} ngày. Vì phải làm lần lượt nên đổi người làm cũng không nhanh hơn được.`
+      : overloaded && estimated ? `Riêng phần của ${niceName(overloaded.member.name)} đã mất ${overloaded.days} ngày, mà đến hạn nộp chỉ có ${windowDays} ngày.` : null;
   const renderList = (list: Suggestion[]) => (
     <ul>
       {list.map((suggestion) => (
         <li key={suggestion.text}>
-          <span>{suggestion.text}{suggestion.kind === "extend" && suggestion.deadline && <> (tới {formatDate(suggestion.deadline)})</>}</span>
+          <span>{suggestion.text}</span>
           {suggestion.kind === "shorten" && suggestion.taskId
             ? <button type="button" className="button" onClick={() => onOpenTask(suggestion.taskId!)}>Sửa việc</button>
             : <button type="button" className="button" onClick={() => onApply(suggestion)}>Làm luôn</button>}
@@ -47,17 +47,17 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
             : verdict === "ok" ? `${estimated ? "Có thể kịp" : "Kịp"}, dư ${slack} ngày` : verdict === "nodeadline" ? "Chưa đặt hạn nộp" : "Chưa đủ thông tin"}
         </p>
         <p className="health-detail">
-          {finishDate ? <>{estimated ? "Sớm nhất xong " : "Theo lịch, xong "}<b>{formatDate(finishDate)}</b>{deadline && <>, hạn nộp <b>{formatDate(deadline)}</b></>}.</>
+          {finishDate ? <>{estimated ? "Nhanh nhất cũng phải " : "Theo lịch, nhóm xong vào "}<b>{formatDate(finishDate)}</b>{estimated ? " mới xong" : ""}{deadline && <>{verdict === "late" ? ", mà hạn nộp là " : ", hạn nộp là "}<b>{formatDate(deadline)}</b></>}.</>
             : "Chọn ngày bắt đầu để biết khi nào xong."}
-          {estimated && finishDate && " Đây là ước tính, bấm tính lịch để biết chắc."}
+          {estimated && finishDate && " Đây mới là ước tính, tính lịch để biết chắc nhé."}
         </p>
         {estimated && finishDate && <button type="button" className="health-link" onClick={onCompute}>{computeLabel}</button>}
       </article>
 
       <article className={`health-card health-load ${overloaded || unassigned.length ? "is-warn" : ""}`}>
-        <p className="health-question">Ai đang ôm nhiều việc?</p>
+        <p className="health-question">Việc đã chia đều chưa?</p>
         <p className="health-answer">
-          {overloaded ? `${niceName(overloaded.member.name)} đang quá tải` : unassigned.length ? `Còn ${unassigned.length} việc chưa ai nhận` : loads.length ? "Chia khá đều" : "Chưa có thành viên"}
+          {overloaded ? `${niceName(overloaded.member.name)} đang ôm nhiều quá` : unassigned.length ? `Còn ${unassigned.length} việc chưa ai nhận` : loads.length ? "Chia khá đều" : "Chưa có thành viên"}
         </p>
         <ul className="load-bars" aria-label="Số ngày việc còn lại của từng bạn">
           {loads.map((load) => (
@@ -79,7 +79,7 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
 
       <article className={`health-card health-chain ${verdict === "late" ? "is-warn" : ""}`}>
         <p className="health-question">Việc nào quyết định ngày xong?</p>
-        <p className="health-answer">{chain.length ? `${chain.length} việc nối nhau` : doneCount === totalCount ? "Xong hết rồi 🎉" : "Chưa có"}</p>
+        <p className="health-answer">{chain.length ? `${chain.length} việc nối tiếp nhau` : doneCount === totalCount ? "Xong hết rồi 🎉" : "Chưa có"}</p>
         {chain.length > 0 && (
           <ol className="chain-list">
             {chain.map((task) => (
@@ -87,7 +87,7 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
             ))}
           </ol>
         )}
-        <p className="health-detail">Mấy việc này chậm một ngày là cả nhóm xong trễ một ngày.</p>
+        <p className="health-detail">Một việc ở đây chậm 1 ngày thì cả nhóm cũng xong trễ 1 ngày.</p>
       </article>
 
       {suggestions.length > 0 && (
@@ -97,7 +97,7 @@ export function TeamHealthPanel({ health, hasTasks, doneCount, totalCount, onApp
           {toMeetDeadline.length > 0 && renderList(toMeetDeadline)}
           {toBalance.length > 0 && (
             <>
-              {verdict === "late" && toMeetDeadline.length > 0 && <p className="health-subhead">Cho đều việc trong nhóm (chưa đủ để kịp hạn)</p>}
+              {verdict === "late" && toMeetDeadline.length > 0 && <p className="health-subhead">Cho việc chia đều hơn (nhưng chưa giúp kịp hạn)</p>}
               {renderList(toBalance)}
             </>
           )}
