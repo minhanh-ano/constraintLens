@@ -55,7 +55,7 @@ export function DateField({
     : "Mình chưa hiểu ngày này. Gõ theo kiểu ngày/tháng/năm, ví dụ 1/1/2027.";
   else if (date && date < min) error = minMessage ?? "Chọn ngày từ " + formatDate(min) + " trở đi.";
   else if (date && date > max) error = "Chọn ngày đến " + formatDate(max) + ".";
-  const showError = touched && !!error;
+  const showError = (touched || (!!date && (date < min || date > max))) && !!error;
   const description = showError ? [describedBy, inputError].filter(Boolean).join(" ") : describedBy;
   const clampDate = (iso: string) => iso < min ? min : iso > max ? max : iso;
 

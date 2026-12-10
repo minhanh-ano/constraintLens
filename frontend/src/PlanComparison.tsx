@@ -34,41 +34,41 @@ function ComparisonSummary({ comparison, labels }: {
 }) {
   const { previousFinish, revisedFinish, finishDelta, deadline, remainingHorizon } = comparison;
   const dates = [[labels.previous, previousFinish], [labels.revised, revisedFinish]] as const;
-  const tone = finishDelta === null || finishDelta === 0 ? "text-zinc-200" : finishDelta > 0 ? "text-amber-200" : "text-emerald-300";
+  const tone = finishDelta === null || finishDelta === 0 ? "text-[var(--ink)]" : finishDelta > 0 ? "text-amber-200" : "text-emerald-300";
   return (
     <div className="space-y-2">
       <dl className="metric-strip">
         {dates.map(([label, finish]) => (
           <div key={label}>
-            <dt className="text-xs text-zinc-400">{label}</dt>
+            <dt className="text-xs text-[var(--pencil)]">{label}</dt>
             <dd className="text-sm font-semibold tabular-nums">{finish.finalDate ? formatDate(finish.finalDate) : "Chưa có dữ liệu"}</dd>
-            <dd className="text-[11px] text-zinc-400">{finish.actual ? "Ngày hoàn thành thực tế" : "Ngày làm việc cuối"}</dd>
+            <dd className="text-[11px] text-[var(--pencil)]">{finish.actual ? "Ngày hoàn thành thực tế" : "Ngày làm việc cuối"}</dd>
           </div>
         ))}
         <div>
-          <dt className="text-xs text-zinc-400">Thay đổi ngày kết thúc</dt>
+          <dt className="text-xs text-[var(--pencil)]">Thay đổi ngày kết thúc</dt>
           <dd className={`mt-0.5 text-sm font-semibold ${tone}`}>{dayChange(finishDelta)}</dd>
-          {remainingHorizon !== null && <dd className="text-[11px] text-zinc-400">Khoảng lịch còn lại · {remainingHorizon} ngày</dd>}
+          {remainingHorizon !== null && <dd className="text-[11px] text-[var(--pencil)]">Khoảng lịch còn lại · {remainingHorizon} ngày</dd>}
         </div>
         <div>
           <dt>Công việc thay đổi</dt>
           <dd className="text-sm font-semibold tabular-nums">{comparison.tasks.filter(hasTaskChange).length} / {comparison.tasks.length}</dd>
-          <dd className="text-[11px] text-zinc-400">{comparison.movedCount} đổi khoảng lịch</dd>
+          <dd className="text-[11px] text-[var(--pencil)]">{comparison.movedCount} đổi khoảng lịch</dd>
         </div>
       </dl>
       {deadline ? (
         <div className="notice flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="font-semibold">Hạn mục tiêu {formatDate(deadline.target)}</span>
-          <span className="text-zinc-400">{labels.previous} · {deadlineLabel(deadline.previous)}</span>
+          <span className="text-[var(--pencil)]">{labels.previous} · {deadlineLabel(deadline.previous)}</span>
           <span className={`badge ${deadline.revised?.status === "late" ? "badge-warning" : deadline.revised ? "badge-success" : ""}`}>
             {labels.revised} · {deadlineLabel(deadline.revised)}
           </span>
-          {deadline.latenessDelta !== null && <span className="text-zinc-400">
+          {deadline.latenessDelta !== null && <span className="text-[var(--pencil)]">
             Chênh lệch số ngày trễ · {signed(deadline.latenessDelta)} ngày
           </span>}
         </div>
-      ) : <p className="text-xs text-zinc-400">Chưa đặt hạn mục tiêu cho lịch so sánh.</p>}
-      <p className="text-xs text-zinc-300">
+      ) : <p className="text-xs text-[var(--pencil)]">Chưa đặt hạn mục tiêu cho lịch so sánh.</p>}
+      <p className="text-xs text-[var(--ink)]">
         {comparison.movedCount} công việc đổi lịch · {comparison.unchangedCount} giữ nguyên lịch · {comparison.confirmedCount} đã xác nhận hoàn thành
         {comparison.newlyConfirmedCount > 0 && ` (${comparison.newlyConfirmedCount} mới)`}
       </p>
@@ -110,7 +110,7 @@ function ComparisonDetails({ comparison, labels }: {
           ))}
         </div>
       </div>
-      {rows.length === 0 ? <p className="notice text-zinc-400" role="status">
+      {rows.length === 0 ? <p className="notice text-[var(--pencil)]" role="status">
         {filter === "changed" ? "Không có công việc thay đổi." : filter === "completed" ? "Chưa có công việc đã xác nhận hoàn thành." : "Không có công việc để so sánh."}
       </p> : (
         <div className="panel overflow-x-auto" role="region" aria-label="Bảng thay đổi công việc" tabIndex={0}>
@@ -122,20 +122,20 @@ function ComparisonDetails({ comparison, labels }: {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800 border-t border-zinc-800">
+            <tbody className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
               {rows.map((task) => (
                 <tr key={task.id}>
                   <th scope="row" className="px-3 py-2 font-medium">
-                    <span className="mr-1.5 font-mono text-zinc-400">{task.id}</span>{task.revised?.name ?? task.previous?.name}
+                    <span className="mr-1.5 font-mono text-[var(--pencil)]">{task.id}</span>{task.revised?.name ?? task.previous?.name}
                   </th>
-                  <td className="whitespace-nowrap px-3 py-2 text-zinc-300">{taskTiming(task.previous)}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 ${task.confirmed ? "text-emerald-300" : "text-zinc-300"}`}>{taskTiming(task.revised)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-zinc-300">
+                  <td className="whitespace-nowrap px-3 py-2 text-[var(--ink)]">{taskTiming(task.previous)}</td>
+                  <td className={`whitespace-nowrap px-3 py-2 ${task.confirmed ? "text-emerald-300" : "text-[var(--ink)]"}`}>{taskTiming(task.revised)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-[var(--ink)]">
                     {task.startDelta !== null && task.finishDelta !== null ? (
                       <>Bắt đầu {signed(task.startDelta)}<br />Kết thúc {signed(task.finishDelta)}</>
                     ) : "—"}
                   </td>
-                  <td className="px-3 py-2 text-zinc-300">{taskClassifications(task)}</td>
+                  <td className="px-3 py-2 text-[var(--ink)]">{taskClassifications(task)}</td>
                 </tr>
               ))}
             </tbody>
@@ -151,7 +151,7 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
   const pair = comparisonPair(plans, reference);
   if (!pair) return <div className="empty-state">
     <GitCompareArrows size={18} aria-hidden="true" />
-    <div><p className="font-medium text-zinc-100">Chưa có hai lịch để so sánh</p><p>Gửi báo cáo tiến độ và đề xuất lịch mới để so sánh và giải thích thay đổi.</p></div>
+    <div><p className="font-medium text-[var(--ink)]">Chưa có hai lịch để so sánh</p><p>Gửi báo cáo tiến độ và đề xuất lịch mới để so sánh và giải thích thay đổi.</p></div>
   </div>;
   const comparison = comparePlans(pair.previous, pair.revised);
   const labels = LABELS[pair.mode];
@@ -160,14 +160,14 @@ export function PlanComparison({ plans, proposalExplanation }: { plans: PlanStat
     <section id="schedule-comparison" aria-labelledby="comparison-heading" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Heading id="comparison-heading" className="text-sm font-semibold text-zinc-100">So sánh lịch</Heading>
-          <p className="mt-0.5 text-xs text-zinc-400">
+          <Heading id="comparison-heading" className="text-sm font-semibold text-[var(--ink)]">So sánh lịch</Heading>
+          <p className="mt-0.5 text-xs text-[var(--pencil)]">
             {labels.previous} → {labels.revised} · CP-SAT {pair.revised.status}
             {pair.revised.status === "FEASIBLE" && " (chưa chứng minh tối ưu)"}
           </p>
         </div>
         {pair.mode !== "proposal" && plans.baseline && plans.baseline !== plans.previous && (
-          <label className="flex items-center gap-2 text-xs text-zinc-400">Mốc so sánh
+          <label className="flex items-center gap-2 text-xs text-[var(--pencil)]">Mốc so sánh
             <select className="control" value={reference} onChange={(event) => setReference(event.target.value as ComparisonReference)}>
               <option value="previous">Lịch trước đó</option>
               <option value="baseline">Lịch gốc</option>

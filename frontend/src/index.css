@@ -159,7 +159,7 @@
   .project-journey-action:hover { text-decoration: underline; }
   .project-journey-track { height: 0.25rem; overflow: hidden; border-radius: 999px; background: #e9edf2; }
   .project-journey-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--teal), #2f9e62); transition: width 220ms ease; }
-  .workspace { max-width: var(--page-width); margin-inline: auto; padding: 1.75rem var(--page-gutter) 4rem; }
+  .workspace { max-width: var(--page-width); margin-inline: auto; padding: 1.75rem var(--page-gutter) 5.5rem; }
   .workspace-view > * + * { margin-top: 1.75rem; }
   .workspace-view:not([hidden]) { animation: workspace-enter 420ms var(--motion-smooth) both; }
   .page-heading, .section-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; }
@@ -718,13 +718,15 @@
   .save-status.is-error { color: var(--danger); }
   .bar-button { min-height: 2.25rem; padding-inline: 0.55rem; color: var(--muted); font-size: 0.8125rem; }
   .bar-button:hover:not(:disabled) { color: var(--text); }
-  .file-message { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: var(--page-width); margin: 0 auto 0.5rem; margin-inline: var(--page-gutter); }
+  .file-message { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
   @media (max-width: 1535px) {
     .project-counts > span:not(.save-status) { display: none; }
   }
-  @media (max-width: 1099px) {
+  @media (max-width: 1360px) {
     .project-bar-inner { grid-template-columns: minmax(0, 1fr) auto; }
-    .project-journey { grid-column: 1 / -1; grid-row: 2; padding-left: 0; border-left: 0; }
+    .project-journey { grid-column: 1 / -1; grid-row: 2; padding-left: 0; border-left: 0; padding-top: 0.35rem; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 1099px) {
     .bar-button { font-size: 0; gap: 0; }
     .bar-button svg { width: 17px; height: 17px; }
   }
@@ -855,7 +857,7 @@
   .workspace-step { border-color: var(--line-strong); color: var(--pencil); }
 
   .project-bar { background: rgb(239 233 220 / 0.94); border-color: var(--line); }
-  .project-title { font-size: 1.125rem; font-weight: 800; max-width: 22rem; }
+  .project-title { font-size: 1.125rem; font-weight: 800; max-width: clamp(10rem, 18vw, 16rem); }
   .project-journey { border-color: var(--line-strong); }
   .project-journey-action { border: 0; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; padding-inline: 0.85rem; }
   .project-journey-action:hover { background: var(--accent-hover); color: #fff; }
@@ -1006,9 +1008,16 @@
 }
 @layer components {
   .kanban-card, .kanban-card[data-status] { border-left: 0; }
-  .kanban-card-footer { flex-wrap: nowrap; }
-  .kanban-card-footer .kanban-assignee-select { max-width: 7rem; text-overflow: ellipsis; }
-  .kanban-card-footer .move-select { flex: none; width: 7.5rem; max-width: none; }
+  .kanban-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.85rem, 1.5vw, 1.5rem);
+    padding-inline: 0.25rem;
+  }
+  .kanban-column, .kanban-column ul, .kanban-card { min-width: 0; max-width: 100%; }
+  .kanban-card-footer { flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
+  .kanban-card-footer .kanban-assignee { flex: 1 1 8rem; min-width: 0; }
+  .kanban-card-footer .kanban-assignee-select { flex: 1 1 auto; width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .kanban-card-footer .move-select { flex: 0 1 auto; width: auto; min-width: 4.5rem; max-width: 6.5rem; }
 }
 @layer components {
   .decision-trace { margin: 0.25rem 0 0.5rem; padding: 0.85rem 1rem; border-radius: 12px; background: var(--inset); }
@@ -1025,10 +1034,10 @@
   @media (max-width: 899px) { .decision-trace-steps { grid-template-columns: 1fr; } }
 }
 @layer components {
-  .assistant-fab { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 60; display: inline-flex; align-items: center; gap: 0.5rem;
-    padding: 0.8rem 1.1rem; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.55); }
+  .assistant-fab { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.65rem 0.95rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: 0.875rem; font-weight: 700; box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.55); }
   .assistant-fab:hover { background: var(--accent-hover); }
-  .assistant-panel { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 60; display: flex; flex-direction: column; width: min(24rem, calc(100vw - 2rem));
+  .assistant-panel { position: fixed; right: 1rem; bottom: 1rem; left: auto; z-index: 60; display: flex; flex-direction: column; width: min(24rem, calc(100vw - 2rem)); max-width: calc(100vw - 1rem);
     height: min(34rem, calc(100dvh - 6rem)); border-radius: 16px; background: var(--paper-note); box-shadow: 0 24px 48px -16px rgb(40 30 10 / 0.5); overflow: hidden; }
   .assistant-head { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0.75rem 0.75rem 1rem; background: var(--note-0); }
   .assistant-messages { flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem; overflow-y: auto; }
@@ -1043,7 +1052,7 @@
   .assistant-starters { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 0.9rem 0.6rem; }
   .assistant-starters button { padding: 0.35rem 0.7rem; border-radius: 999px; background: var(--note-3); font-size: 0.8125rem; font-weight: 600; }
   .assistant-form { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--line); }
-  .assistant-form .control { flex: 1; }
+  .assistant-form .control { flex: 1; min-width: 0; }
 }
 @layer components {
   /* Biểu đồ lịch: thanh màu theo bạn làm, ghi tên ngay trên thanh, việc gấp viền đỏ. */
@@ -1055,6 +1064,8 @@
   .gantt-bar[data-note-tone="4"] { background: var(--note-4); }
   .gantt-bar[data-note-tone="5"] { background: var(--note-5); }
   .gantt-bar.is-critical { border: 2px solid var(--pin); }
+  .gantt-bar-previous { background: rgb(43 42 51 / 0.14); border: 1.5px dashed rgb(43 42 51 / 0.55); }
+  .gantt-bar-revised { background: #0b6e60; border: 1px solid #085247; }
   .gantt-bar-label { padding-inline: 0.4rem; overflow: hidden; color: var(--ink); font-size: 0.6875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
   .gantt-critical-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 5px; background: var(--pin); color: #fff; font-size: 0.625rem; font-weight: 700; vertical-align: middle; }
 }
@@ -1064,8 +1075,21 @@
     .kanban-columns { grid-template-columns: 1fr; gap: 1.25rem; }
     .project-title { max-width: none; white-space: normal; font-size: 1rem; }
     .project-bar-inner { grid-template-columns: minmax(0, 1fr) auto; }
+    .project-bar-actions .guide-trigger { font-size: 0; gap: 0; width: 2.5rem; padding: 0; }
+    .project-bar-actions .guide-trigger svg { width: 17px; height: 17px; }
+    .project-journey { flex-wrap: wrap; gap: 0.45rem 0.75rem; }
+    .project-journey-copy { flex: 1 1 12rem; }
+    .project-journey-copy strong, .project-journey-copy > span { white-space: normal; }
     .assistant-fab span { display: none; }
-    .assistant-fab { padding: 0.9rem; }
+    .assistant-fab { padding: 0.85rem; }
+  }
+  @media (max-width: 520px) {
+    .project-bar-inner { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
+    .project-title { grid-column: 1 / -1; }
+    .project-bar-actions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; }
+    .project-journey { grid-row: 3; }
+    .assistant-panel { inset: auto 0.5rem 0.5rem 0.5rem; width: auto; max-width: none; height: min(32rem, calc(100dvh - 5rem)); }
+    .guide-dialog { inset: 0.5rem 0.5rem auto 0.5rem; width: auto; max-width: calc(100vw - 1rem); }
   }
 }
 @layer components {
@@ -1082,8 +1106,8 @@
   .kanban-quick-move:hover { background: var(--accent-hover); }
   .kanban-quick-move.is-finish { background: #2f6b2f; }
   .kanban-quick-move.is-finish:hover { background: #24552a; }
-  .kanban-card-footer .move-select { width: 5.75rem; padding-inline: 0.45rem 1.4rem; color: var(--pencil); }
-  .kanban-card-footer .kanban-assignee { flex: 1 1 0; }
+  .kanban-card-footer .move-select { width: auto; min-width: 4.5rem; max-width: 6.25rem; padding-inline: 0.45rem 1.4rem; color: var(--pencil); }
+  .kanban-card-footer .kanban-assignee { flex: 1 1 8.5rem; min-width: 0; }
 }
 @layer components {
   /* Bốn con số gom thành một dòng gọn dưới khối tổng quan. */
@@ -1149,6 +1173,16 @@
   .kanban-card.is-dragging { opacity: 0.45; transform: rotate(-3deg) scale(0.98); }
   .kanban-card.is-draggable:active { cursor: grabbing; animation: note-wiggle 0.3s ease; }
   .kanban-grip { flex: none; margin: 0.2rem -0.15rem 0 -0.3rem; color: rgb(0 0 0 / 0.28); }
+  .kanban-card-delete {
+    flex: none; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -0.2rem -0.3rem 0 0;
+    border-radius: 4px; color: rgb(0 0 0 / 0.42); background: transparent;
+  }
+  .kanban-card-delete:hover, .kanban-card-delete:focus-visible { color: var(--danger); background: rgb(255 255 255 / 0.65); }
+  .kanban-delete-confirm {
+    margin-top: 0.55rem; padding: 0.55rem 0.65rem; border-radius: 4px; border: 1px solid var(--danger-border);
+    background: rgb(255 255 255 / 0.9); font-size: 0.75rem; line-height: 1.45; color: var(--ink);
+  }
+  .kanban-delete-confirm .button { min-height: 1.85rem; padding: 0.2rem 0.55rem; font-size: 0.75rem; }
   .kanban-quick-move { border-radius: 3px; background: rgb(255 255 255 / 0.7); color: var(--ink); border: 1px solid rgb(0 0 0 / 0.16); box-shadow: none; }
   .kanban-quick-move:hover { background: #fff; }
   .kanban-quick-move.is-finish { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -1313,6 +1347,8 @@
   .setup-view .member-list > li { border: 0 !important; }
 
   .setup-view .setup-ready { text-align: center; justify-items: center; }
+  .setup-ready-stack { display: grid; gap: 1.25rem; max-width: 46rem; margin: 0.5rem auto 2rem; }
+  .setup-ready-stack .setup-flow-card { margin: 0; max-width: none; }
 
   /* Trang Tiến độ */
   #workspace-recovery > .page-heading { max-width: 64rem; margin-inline: auto; border: 0; }

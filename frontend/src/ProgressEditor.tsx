@@ -69,8 +69,8 @@ export function ProgressEditor(props: ProgressEditorProps) {
             <p id="remaining-duration-help">Ô “Còn lại thực tế”: việc đó còn cần bao nhiêu ngày nữa mới xong, tính từ ngày bắt đầu lịch mới.</p>
           </div>
           <div className="panel overflow-x-auto" role="region" aria-label="Tiến độ công việc" tabIndex={0}>
-            <table className="data-table w-full table-fixed text-left">
-              <colgroup><col /><col className="w-16 sm:w-24" /><col className="w-[23%]" /><col className="w-[29%]" /></colgroup>
+            <table className="data-table w-full min-w-[540px] table-fixed text-left">
+              <colgroup><col /><col className="w-24" /><col className="w-[23%]" /><col className="w-[29%]" /></colgroup>
               <thead className="table-head border-b border-zinc-800">
                 <tr>
                   <th scope="col" className="p-2">Công việc</th>

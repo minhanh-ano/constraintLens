@@ -335,8 +335,8 @@ export default function App() {
   const localErrors = [...dateErrors, ...schedulingErrors(ir)];
   const setupStage = ir.tasks.length === 0 ? setupMethod === "choose" ? "choose" : "tasks"
     : !taskStepConfirmed ? "tasks"
-      : members.length === 0 || !teamStepConfirmed ? "members"
-      : !dateStepConfirmed || !calendar.project_start_date || dateErrors.length ? "dates" : "ready";
+      : !teamStepConfirmed ? "members"
+      : !dateStepConfirmed ? "dates" : "ready";
   const setupDatesComplete = !!calendar.project_start_date && dateErrors.length === 0;
   const { accepted, proposal, confirmedProgress } = plans;
   const unassignedCount = ir.tasks.filter((task) => task.assignee_id == null).length;
@@ -349,6 +349,22 @@ export default function App() {
     : proposal?.source === "planning" && proposal.revision === plans.revision ? proposal.plan : null;
   const health = teamHealth(ir.tasks, members, calendar.project_start_date || null, calendar.target_deadline_date ?? null,
     healthPlan ? { finalDate: assessDeadline(healthPlan, "9999-12-31")?.finalDate ?? null, scheduled: healthPlan.scheduledTasks } : null);
+  const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
+  const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
+  const lockedTasks = new Set(completed.keys());
+  const confirmedAsOf = planningProgress?.progress_as_of_date ?? "";
+  const minimumAsOf = confirmedAsOf > calendar.project_start_date ? confirmedAsOf : calendar.project_start_date;
+  const validReportingDate = !!asOf && asOf >= minimumAsOf && asOf < "9999-12-31";
+  const todoReview = todoTasksDueForReview(accepted, ir.tasks, validReportingDate ? asOf : "");
+  const reviewedTodoTaskIds = asOf === confirmedAsOf ? confirmedProgress?.reviewedTodoTaskIds ?? [] : [];
+  const todoWasConfirmed = todoReview.length > 0 && todoReview.every(({ id }) => reviewedTodoTaskIds.includes(id));
+  const todoConfirmed = todoReview.length > 0 && (plans.todoConfirmed ?? todoWasConfirmed);
+  const draftProgress = collectTaskProgress(ir.tasks, entries, completed);
+  const planningNeedsReport = accepted !== null && (
+    !matchesReportedStatuses(ir.tasks, planningProgress) ||
+    hasProgressReportEdits(asOfInput, draftProgress, planningProgress) ||
+    todoConfirmed !== todoWasConfirmed
+  );
   const projectSteps = [
     { label: ir.tasks.length ? "Xem lại danh sách công việc" : "Tạo danh sách công việc",
       detail: taskStepConfirmed ? `Đã xác nhận danh sách gồm ${ir.tasks.length} công việc.`
@@ -362,7 +378,7 @@ export default function App() {
       done: taskStepConfirmed && ir.tasks.length > 0 },
     { label: "Thêm thành viên", detail: members.length === 0
       ? "Thêm những người sẽ phụ trách công việc. Bạn có thể thêm nhiều người trước khi tiếp tục."
-      : `Đã thêm ${members.length} ${members.length === 1 ? "thành viên" : "thành viên"}. Thêm người còn lại nếu cần, rồi chọn tiếp theo.`,
+      : `Đã thêm ${members.length} thành viên. Thêm người còn lại nếu cần, rồi chọn tiếp theo.`,
       done: members.length > 0 && teamStepConfirmed },
     { label: "Chọn ngày bắt đầu", detail: !setupDatesComplete
       ? "Chọn ngày bắt đầu để ConstraintLens có thể xếp lịch cho dự án."
@@ -372,11 +388,13 @@ export default function App() {
     { label: "Phân công công việc", detail: unassignedCount > 0
       ? `Còn ${unassignedCount} việc chưa có người phụ trách. Chọn người ngay trên từng thẻ ở bảng công việc.`
       : "Tất cả công việc đã có người phụ trách.", done: ir.tasks.length > 0 && unassignedCount === 0 },
-    { label: "Tính và áp dụng lịch", detail: proposal?.revision === plans.revision
-      ? "Đã có lịch đề xuất. Xem lại rồi chấp nhận để tiếp tục." : accepted && outdated
-        ? "Thông tin dự án đã thay đổi. Hãy tính lại để cập nhật lịch." : "Tính lịch ban đầu rồi xem và chấp nhận lịch đề xuất.",
-      done: accepted !== null && !outdated && proposal?.revision !== plans.revision },
-    { label: "Cập nhật tiến độ", detail: "Ghi nhận tình hình thực tế để theo dõi và điều chỉnh lịch.", done: confirmedProgress !== null },
+    { label: planningNeedsReport ? "Cập nhật báo cáo tiến độ" : "Tính và áp dụng lịch", detail: proposal?.revision === plans.revision
+      ? "Đã có lịch đề xuất. Xem lại rồi chấp nhận để tiếp tục." : planningNeedsReport
+        ? "Tiến độ công việc đã đổi. Vào trang Tiến độ để báo cáo rồi tính lại lịch."
+        : accepted && outdated
+          ? "Thông tin dự án đã thay đổi. Hãy tính lại để cập nhật lịch." : "Tính lịch ban đầu rồi xem và chấp nhận lịch đề xuất.",
+      done: accepted !== null && !outdated && !planningNeedsReport && proposal?.revision !== plans.revision },
+    { label: "Cập nhật tiến độ", detail: "Ghi nhận tình hình thực tế để theo dõi và điều chỉnh lịch.", done: confirmedProgress !== null && !planningNeedsReport },
   ];
   const nextStepIndex = projectSteps.findIndex((step) => !step.done);
   const completedProjectSteps = projectSteps.filter((step) => step.done).length;
@@ -436,7 +454,11 @@ export default function App() {
     else if (nextStepIndex === 2) advanceToPlanning();
     else if (nextStepIndex === 3) goTo("planning", "kanban-heading");
     else if (nextStepIndex === 4 && proposal?.revision === plans.revision) goTo(proposal.source === "progress" ? "recovery" : "planning", "schedule-proposal");
-    else if (nextStepIndex === 4) void validateProject(true);
+    else if (nextStepIndex === 4 && planningNeedsReport) goTo("recovery", "progress-heading");
+    else if (nextStepIndex === 4) {
+      if (workspace !== "planning") goTo("planning", "solve-heading");
+      void validateProject(true);
+    }
     else goTo("recovery", "progress-heading");
   }
   const journeyActionLabel = nextStepIndex < 0 ? "Mở theo dõi tiến độ"
@@ -448,23 +470,8 @@ export default function App() {
         : nextStepIndex === 2 ? setupDatesComplete ? "Tiếp theo: phân công" : "Chọn ngày bắt đầu"
           : nextStepIndex === 3 ? `Phân công ${unassignedCount} việc`
             : nextStepIndex === 4 && proposal?.revision === plans.revision ? "Xem lịch đề xuất"
-              : nextStepIndex === 4 ? "Tính lịch" : "Cập nhật tiến độ";
-  const statusChanges = hasUnscheduledStatusChanges(accepted, ir.tasks);
-  const completed = new Map((confirmedProgress?.completedTasks ?? accepted?.recovery?.completed_tasks ?? []).map((task) => [task.id, task]));
-  const lockedTasks = new Set(completed.keys());
-  const confirmedAsOf = planningProgress?.progress_as_of_date ?? "";
-  const minimumAsOf = confirmedAsOf > calendar.project_start_date ? confirmedAsOf : calendar.project_start_date;
-  const validReportingDate = !!asOf && asOf >= minimumAsOf && asOf < "9999-12-31";
-  const todoReview = todoTasksDueForReview(accepted, ir.tasks, validReportingDate ? asOf : "");
-  const reviewedTodoTaskIds = asOf === confirmedAsOf ? confirmedProgress?.reviewedTodoTaskIds ?? [] : [];
-  const todoWasConfirmed = todoReview.length > 0 && todoReview.every(({ id }) => reviewedTodoTaskIds.includes(id));
-  const todoConfirmed = todoReview.length > 0 && (plans.todoConfirmed ?? todoWasConfirmed);
-  const draftProgress = collectTaskProgress(ir.tasks, entries, completed);
-  const planningNeedsReport = accepted !== null && (
-    !matchesReportedStatuses(ir.tasks, planningProgress) ||
-    hasProgressReportEdits(asOfInput, draftProgress, planningProgress) ||
-    todoConfirmed !== todoWasConfirmed
-  );
+              : nextStepIndex === 4 && planningNeedsReport ? "Đến báo cáo tiến độ"
+                : nextStepIndex === 4 ? "Tính lịch" : "Cập nhật tiến độ";
   const hasCurrentProposal = proposal?.revision === plans.revision && !planningNeedsReport;
   const progressPhase = phase === "checkingProgress" || phase === "rescheduling" || phase === "preparingRecovery" ? phase : null;
   const planningPhase = progressPhase ? null : phase;
@@ -487,6 +494,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, dateInputs, asOfInput, entries, plans, workspace, setupMethod, selectedPreset, taskStepConfirmed, teamStepConfirmed, dateStepConfirmed]);
+
+  useEffect(() => {
+    if (fileMessage?.tone !== "success") return;
+    const timer = window.setTimeout(() => setFileMessage(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [fileMessage]);
 
   function exportProject() {
     const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: "application/json" });
@@ -577,7 +590,6 @@ export default function App() {
   function changeCalendar(field: keyof typeof EMPTY_DATES, value: string) {
     if (dateInputs[field] === value) return;
     changeProject((current) => current, false);
-    setDateStepConfirmed(false);
     setDateInputs((current) => ({ ...current, [field]: value }));
   }
 
@@ -818,7 +830,6 @@ export default function App() {
       id = `member-${nextMemberId.current++}`;
     } while (members.some((member) => member.id === id));
     changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name }] }));
-    setTeamStepConfirmed(false);
   }
 
   function updateTask(index: number, patch: Partial<Task>, affectsSchedule = true) {
@@ -1099,13 +1110,13 @@ export default function App() {
               <span style={{ width: `${projectProgressPercent}%` }} />
             </div>
           </div>
-          {fileMessage && <p className={`file-message notice ${fileMessage.tone}`} role={fileMessage.tone === "error" ? "alert" : "status"}>
-            {fileMessage.text}
-            <button type="button" className="text-link" onClick={() => setFileMessage(null)}>Đóng</button>
-          </p>}
         </header>
 
         <div className="workspace">
+          {fileMessage && <p className={`file-message notice ${fileMessage.tone}`} role={fileMessage.tone === "error" ? "alert" : "status"}>
+            <span>{fileMessage.text}</span>
+            <button type="button" className="text-link" onClick={() => setFileMessage(null)}>Đóng</button>
+          </p>}
           <section id="workspace-setup" aria-labelledby="setup-heading" hidden={workspace !== "setup"} className="workspace-view setup-view">
             <div className={`page-heading setup-page-heading ${setupStage === "choose" ? "sr-only" : ""}`}>
               <div>
@@ -1249,11 +1260,48 @@ export default function App() {
               </button>
             </section>}
 
-            {setupStage === "ready" && <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
-              <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
-              <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Giờ mình qua bảng việc, chọn ai làm việc nào, rồi để máy xếp lịch.</p></div>
-              <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
-            </section>}
+            {setupStage === "ready" && (
+              <div className="setup-ready-stack">
+                <section className="setup-flow-card setup-ready" aria-labelledby="setup-ready-heading">
+                  <span className="setup-ready-icon"><CheckCircle2 size={21} aria-hidden="true" /></span>
+                  <div><h3 id="setup-ready-heading">Xong phần chuẩn bị rồi!</h3><p className="helper">Bạn có thể qua bảng việc, hoặc chỉnh lại ngày và thành viên ngay bên dưới bất cứ lúc nào.</p></div>
+                  <button type="button" className="button primary" onClick={() => goTo("planning", "kanban-heading")}>Tiếp tục đến bảng việc <ArrowRight size={15} aria-hidden="true" /></button>
+                </section>
+
+                <section className="panel section-pad space-y-3" aria-labelledby="calendar-heading">
+                  <div>
+                    <h3 id="calendar-heading" tabIndex={-1} className="section-title"><CalendarDays size={15} className="section-icon" aria-hidden="true" /> Thời gian dự án</h3>
+                    <p className="helper mt-1">Chỉnh ngày bắt đầu hoặc hạn chót. Lịch đếm cả thứ Bảy và Chủ nhật.</p>
+                  </div>
+                  <div className="setup-calendar-fields">
+                    <DateField label="Ngày bắt đầu dự án" value={dateInputs.start} required
+                      min={accepted ? undefined : todayIso()} max={dateAtOffset(todayIso(), 5 * 365)}
+                      minMessage="Ngày này đã qua rồi. Chọn hôm nay hoặc một ngày sau nhé."
+                      onChange={(value) => changeCalendar("start", value)} />
+                    <DateField label="Hạn chót (tùy chọn)" value={dateInputs.deadline} min={calendar.project_start_date || todayIso()}
+                      max={dateAtOffset(calendar.project_start_date || todayIso(), 5 * 365)}
+                      minMessage="Hạn chót phải từ ngày bắt đầu trở đi."
+                      onChange={(value) => changeCalendar("deadline", value)} />
+                  </div>
+                </section>
+
+                <section className="panel section-pad space-y-3" aria-labelledby="setup-team-step-heading">
+                  <div>
+                    <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên nhóm</h3>
+                    <p className="helper mt-1">Thêm, đổi tên hoặc xóa thành viên chưa được phân công.</p>
+                  </div>
+                  <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
+                    onRename={(id, name) => {
+                      if (members.find((member) => member.id === id)?.name === name) return;
+                      changeProject((current) => ({ ...current, members: current.members?.map((member) => member.id === id ? { ...member, name } : member) }), false);
+                    }}
+                    onRemove={(id) => {
+                      if (ir.tasks.some((task) => task.assignee_id === id)) return;
+                      changeProject((current) => ({ ...current, members: current.members?.filter((member) => member.id !== id) }));
+                    }} />
+                </section>
+              </div>
+            )}
 
             {setupStage === "tasks" && assistant.step === "review" && assistant.draft && (
               <DraftEditor result={assistant.draft} confirming={assistant.phase === "confirming"} error={assistant.error}
@@ -1355,7 +1403,8 @@ export default function App() {
                   {unassigned > 0 && <span className="badge badge-warning">{unassigned} chưa phân công</span>}
                 </div>
                 <TaskTable tasks={ir.tasks} members={members} lockedTasks={lockedTasks} onEdit={openTaskEditor} onAdd={() => openTaskEditor("new")}
-                  onAssign={(index, assignee_id) => updateTask(index, { assignee_id })} />
+                  onAssign={(index, assignee_id) => updateTask(index, { assignee_id })}
+                  onRemove={removeTask} canRemove={(index) => !completed.has(ir.tasks[index].id) && !protectTaskIdentity(ir.tasks[index])} />
               </section>
             )}
             {planningView === "timeline" && (
@@ -1388,7 +1437,8 @@ export default function App() {
                   <SectionTitle id="solve-heading" icon={ChartGantt}>Lập lịch</SectionTitle>
                   <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     <p className="helper">Bắt đầu: {calendar.project_start_date ? formatDate(calendar.project_start_date) : "Chưa chọn"} · Hạn: {calendar.target_deadline_date ? formatDate(calendar.target_deadline_date) : "Chưa đặt"}</p>
-                    <button className="text-link" onClick={() => goTo("setup", "calendar-heading")}>Chỉnh ngày</button>
+                    <button type="button" className="text-link" onClick={() => goTo("setup", "calendar-heading")}>Chỉnh ngày</button>
+                    <button type="button" className="text-link" onClick={() => goTo("setup", "setup-team-step-heading")}>Chỉnh thành viên</button>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

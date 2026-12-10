@@ -75,9 +75,9 @@ export function Schedule({ plan, members, deadline }: {
         {recovery && ` · Khoảng lịch còn lại: ${recovery.remaining_horizon_days} ngày`}
       </p>
       {recovery?.remaining_horizon_days === 0 && <p className="notice success">Không còn công việc cần lập lịch.</p>}
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-300" aria-label="Chú giải biểu đồ">
-        <li className="flex items-center gap-1.5"><span className="gantt-bar h-2.5 w-4 rounded-sm border" aria-hidden="true" /> Mỗi màu là một bạn</li>
-        {critical.size > 0 && <li className="flex items-center gap-1.5"><span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" aria-hidden="true" /> Việc gấp</li>}
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--ink)]" aria-label="Chú giải biểu đồ">
+        <li className="flex items-center gap-1.5"><span className="gantt-bar h-2.5 w-4 rounded-sm border" data-note-tone="1" aria-hidden="true" /> Mỗi màu là một bạn</li>
+        {critical.size > 0 && <li className="flex items-center gap-1.5"><span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" data-note-tone="0" aria-hidden="true" /> Việc gấp</li>}
         {queueWait > 0 && <li className="flex items-center gap-1.5"><span className="gantt-wait h-2.5 w-4 rounded-sm" aria-hidden="true" /> Thời gian chờ</li>}
         {!!recovery?.completed_tasks.length && <li className="flex items-center gap-1.5"><span className="mx-1 size-2 rotate-45 bg-emerald-400" aria-hidden="true" /> Hoàn thành thực tế</li>}
         {deadlineBoundary !== null && deadline !== null && <li className="flex items-center gap-1.5"><span className="mx-1 h-3 border-l border-dashed border-amber-400" aria-hidden="true" /> Hết hạn ngày {formatDate(deadline)}</li>}
