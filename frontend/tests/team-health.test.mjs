@@ -32,3 +32,11 @@ test("TH3: có lịch thì dùng ngày xong thật và chuỗi theo lịch; vi�
   assert.deepEqual(health.chain.map((t) => t.id), ["T1", "T2"]);
   assert.equal(health.suggestions[0].kind, "assign");
 });
+
+test("TH-cân: gợi ý chuyển việc trên chuỗi làm hai người cân nhau nhất, không phải việc đầu chuỗi", () => {
+  // An ôm 1+2+5 = 8 ngày nối nhau, Bình 0: chuyển việc 5 ngày (gần nửa chênh lệch) chứ không phải việc 1 ngày đầu chuỗi.
+  const tasks = [task("T1", 1), task("T2", 2, ["T1"]), task("T3", 5, ["T2"]), task("T4", 1, [], "M2")];
+  const health = teamHealth(tasks, members, "2027-01-01", "2027-02-01", null);
+  const move = health.suggestions.find((s) => s.kind === "reassign");
+  assert.equal(move?.taskId, "T3");
+});

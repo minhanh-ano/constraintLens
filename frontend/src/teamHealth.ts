@@ -123,9 +123,13 @@ export function teamHealth(
     suggestions.push({ kind: "assign", text: `Giao ${unassigned.length} việc chưa ai nhận cho ${lightest.member.name}`, memberId: lightest.member.id });
   }
   if (overloaded && lightest) {
-    // Ưu tiên chuyển việc nằm trên chuỗi quyết định ngày xong, rồi tới việc ngắn nhất của người bận nhất.
+    // Ưu tiên chuyển việc nằm trên chuỗi quyết định ngày xong. Trong số đó chọn việc làm hai người
+    // cân nhau nhất (gần nửa khoảng chênh), hòa thì chọn việc dài hơn. Không có thì lấy việc ngắn nhất.
     const own = tasks.filter((task) => open(task) && taskAssigneeIds(task).length === 1 && task.assignee_id === overloaded.member.id && task.status !== "Doing");
-    const pick = own.find((task) => chain.includes(task)) ?? [...own].sort((a, b) => a.duration - b.duration)[0];
+    const half = (overloaded.days - lightest.days) / 2;
+    const balance = (task: Task) => Math.abs(task.duration - half);
+    const onChain = own.filter((task) => chain.includes(task)).sort((a, b) => balance(a) - balance(b) || b.duration - a.duration);
+    const pick = onChain[0] ?? [...own].sort((a, b) => a.duration - b.duration)[0];
     if (pick && pick.duration < overloaded.days - lightest.days) {
       suggestions.push({ kind: "reassign", text: `Chuyển "${pick.name}" từ ${overloaded.member.name} sang ${lightest.member.name}`, taskId: pick.id, memberId: lightest.member.id });
     }

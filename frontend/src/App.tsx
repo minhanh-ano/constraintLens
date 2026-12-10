@@ -28,6 +28,7 @@ import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
+import { DEMO_TEMPLATE, TemplateCard, buildDemoProject, templateCover } from "./templateLibrary";
 import { MemberFace } from "./memberLook";
 import { AiSparkIcon, ChecklistIcon, DoneCheckIcon, TemplateStackIcon } from "./MethodIcons";
 import { AvatarPicker } from "./AvatarPicker";
@@ -69,10 +70,7 @@ const PROJECT_COVERS: { id: ProjectCover; name: string; image: string }[] = [
 ];
 
 function presetCover(preset: string): ProjectCover {
-  if (preset.includes("Kịch bản 2")) return "sunset";
-  if (preset.includes("Kịch bản 3")) return "aurora";
-  if (preset.includes("Kịch bản 4")) return "mountains";
-  return "desk";
+  return templateCover(preset);
 }
 
 interface Feedback {
@@ -1050,38 +1048,15 @@ export default function App() {
   }
 
   function tryDemoProject() {
-    const name = Object.keys(presets)[0];
+    const name = presets[DEMO_TEMPLATE] ? DEMO_TEMPLATE : Object.keys(presets)[0];
     if (!name || !confirmReplace()) return;
     assistant.cancelRequest();
-    const demoProfiles = [
-      { name: "An", skills: ["Design", "Frontend"] },
-      { name: "Bình", skills: ["Backend", "Design"] },
-      { name: "Chi", skills: ["Backend", "Frontend"] },
-      { name: "Dũng", skills: ["Testing", "QA"] },
-    ];
-    const members = demoProfiles.map((member, index) => ({
-      id: `M${index + 1}`,
-      name: member.name,
-      skills: member.skills,
-      unavailable_ranges: [],
-    }));
-    const base = presets[name];
-    const demo: SchedulingIR = {
-      ...base,
-      members,
-      work_calendar: { exclude_weekends: false, holidays: [] },
-      tasks: base.tasks.map((task, index) => ({
-        ...task,
-        assignee_id: members[index % members.length].id,
-        required_skills: task.kanban_stage === "Design" ? ["Design"]
-          : task.kanban_stage === "Testing" ? ["Testing"]
-            : task.name.includes("Frontend") ? ["Frontend"] : ["Backend"],
-      })),
-    };
+    const demo = buildDemoProject(presets[name]);
     const iso = (day: Date) => `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}/${day.getFullYear()}`;
     const today = new Date();
     const deadline = new Date(today);
-    deadline.setDate(today.getDate() + 42);
+    // Bốn tuần: đủ kịp nếu chia việc khéo, nhưng sát để thấy rõ chuỗi việc quyết định ngày xong.
+    deadline.setDate(today.getDate() + 27);
     setSetupMethod("template");
     loadProject(demo, name, true);
     setDateInputs({ start: iso(today), deadline: iso(deadline) });
@@ -1894,7 +1869,7 @@ export default function App() {
                   <p className="welcome-lead">Ghi các việc cần làm, chọn ai làm. Máy xếp lịch cho cả nhóm và báo trước nếu sắp trễ, kèm cách sửa.</p>
                   {Object.keys(presets).length > 0 && (
                     <button type="button" className="demo-project-button" onClick={tryDemoProject}>
-                      <span><strong>Xem thử với dự án mẫu</strong><small>Có sẵn 4 bạn, việc đã chia, bấm là thấy bảng ngay</small></span>
+                      <span><strong>Xem thử với dự án mẫu</strong><small>Đồ án môn học của nhóm 4 bạn, việc đã chia, bấm là thấy bảng</small></span>
                       <ArrowRight size={18} aria-hidden="true" />
                     </button>
                   )}
@@ -1935,8 +1910,8 @@ export default function App() {
               <div className="setup-flow-topline">
                 <div>
                   <span className="setup-flow-step">Bước 1 trên 3: công việc</span>
-                  <h3 id="source-heading">{setupMethod === "ai" ? "Mô tả dự án để AI gợi ý" : setupMethod === "manual" ? "Thêm công việc đầu tiên" : "Chọn một mẫu để bắt đầu"}</h3>
-                  <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Chọn mẫu gần với dự án của bạn nhất; có thể sửa lại sau."}</p>
+                  <h3 id="source-heading">{setupMethod === "ai" ? "Mô tả dự án để AI gợi ý" : setupMethod === "manual" ? "Thêm công việc đầu tiên" : "Nhóm bạn đang làm gì?"}</h3>
+                  <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Mỗi mẫu đã chia sẵn các giai đoạn và thứ tự làm. Chọn cái gần nhất, rồi sửa cho giống nhóm mình."}</p>
                 </div>
                 <button type="button" className="button quiet" onClick={() => { assistant.cancelRequest(); setSetupMethod("choose"); }}>Đổi cách bắt đầu</button>
               </div>
@@ -1967,23 +1942,11 @@ export default function App() {
                 </div>}
               </div>}
               {setupMethod === "template" && (Object.keys(presets).length ? (
-                <div className="template-card-grid">
-                  {Object.entries(presets).map(([name], index) => {
-                    const templateInfo = [
-                      { title: "Quản lý dự án", description: "Sắp xếp công việc theo thứ tự cần hoàn thành." },
-                      { title: "Tìm điểm nghẽn", description: "Xem khi nào một khâu có thể làm chậm cả nhóm." },
-                      { title: "Kiểm tra dữ liệu", description: "Thử cách ứng dụng xử lý các công việc phụ thuộc." },
-                      { title: "Dự án nhiều luồng", description: "Lập lịch cho nhiều nhóm việc diễn ra song song." },
-                    ][index % 4];
-                    return <button key={name} type="button" className={`template-card template-card-${index % 4}`}
-                      onClick={() => choosePreset(name)} aria-label={`Dùng mẫu ${templateInfo.title}: ${name}`}>
-                      <span className="template-card-top"><span className="template-card-icon"><TemplateStackIcon /></span><ArrowRight size={16} aria-hidden="true" /></span>
-                      <span className="template-card-title">{templateInfo.title}</span>
-                      <span className="template-card-description">{templateInfo.description}</span>
-                      {selectedPreset === name && <span className="template-selected"><Check size={12} aria-hidden="true" /> Đang dùng</span>}
-                      <span className="template-preview" aria-hidden="true"><i /><i /><i /><i /></span>
-                    </button>;
-                  })}
+                <div className="template-library">
+                  {Object.entries(presets).map(([name, preset], index) => (
+                    <TemplateCard key={name} name={name} ir={preset} index={index}
+                      selected={selectedPreset === name} onChoose={() => choosePreset(name)} />
+                  ))}
                 </div>
               ) : presetError ? (
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
