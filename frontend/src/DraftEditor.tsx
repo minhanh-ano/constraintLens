@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { LoaderCircle, Plus, Sparkles } from "lucide-react";
+import { LoaderCircle, Plus } from "lucide-react";
+import { InkSpark } from "./inkIcons";
 import { draftReady, draftTaskForEditor } from "./draft";
 import { confirmDraftSuggestions, editPlanningTask, hasDraftSuggestions, removePlanningTask } from "./planning";
 import { TaskDialog } from "./ProjectEditor";
@@ -58,7 +59,7 @@ export function DraftEditor({ result, confirming, error, blocked, onChange, onCo
       <div className="section-bar">
         <div className="min-w-0">
           <h3 id="draft-heading" tabIndex={-1} className="section-title">
-            <Sparkles size={16} className="section-icon" aria-hidden="true" /> Bản nháp Gemini
+            <InkSpark size={18} className="section-icon" /> Bản nháp Gemini
           </h3>
           <p className="mt-1 break-words font-medium">{draft.project_name}</p>
           <p className="helper mt-1">{sourceLabel(sources.project_name)} · {draft.tasks.length} công việc</p>

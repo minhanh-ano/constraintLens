@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, FlaskConical, LoaderCircle, RotateCcw } from "lucide-react";
+import { InkFlask } from "./inkIcons";
 import { formatDate } from "./calendar";
 import { comparePlans } from "./comparison";
 import { ComparisonTimeline } from "./ComparisonTimeline";
@@ -105,7 +106,7 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
       <div className="section-bar">
         <div>
           <h3 id="whatif-heading" tabIndex={-1} className="section-title">
-            <FlaskConical size={16} className="section-icon" aria-hidden="true" /> Mô phỏng “Nếu–Thì” (What-If Sandbox)
+            <InkFlask size={18} className="section-icon" /> Mô phỏng “Nếu–Thì” (What-If Sandbox)
           </h3>
           <p className="helper mt-1">
             Thử các kịch bản giả định trên bản nháp tách biệt. Dự án thật của bạn chỉ thay đổi khi bạn bấm <strong>Áp dụng kịch bản</strong>.
