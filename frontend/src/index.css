@@ -1050,7 +1050,8 @@
   .setup-method-card:nth-child(2) { background: var(--note-1); transform: rotate(0.7deg); }
   .setup-method-card:nth-child(3) { background: var(--note-3); transform: rotate(-0.4deg); }
   .setup-method-card:hover { transform: rotate(0deg) translateY(-3px); border: 0; box-shadow: 0 16px 20px -12px rgb(70 50 10 / 0.5); }
-  .setup-method-card > span:first-child, .setup-method-card svg:first-child { background: rgb(255 255 255 / 0.55); }
+  /* Chỉ svg nằm trực tiếp trong thẻ mới có nền: svg nằm trong vòng tròn icon mà có nền thì lộ ra một ô vuông trắng. */
+  .setup-method-card > span:first-child, .setup-method-card > svg:first-child { background: rgb(255 255 255 / 0.55); }
   .setup-method-card p { color: rgb(0 0 0 / 0.66); }
   @media (prefers-reduced-motion: reduce) { .setup-method-card, .setup-method-card:nth-child(n) { transform: none; } }
 }
