@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UsersRound, X } from "lucide-react";
+import { InkPeople } from "./inkIcons";
 import { HelpButton } from "./ApplicationGuide";
 import { formatAssignees, matchesMemberFilter, normalizeAssigneePatch, taskAssigneeIds } from "./assignees";
 import { AvatarPicker } from "./AvatarPicker";
@@ -114,7 +115,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
   return (
     <section aria-labelledby="members-heading" className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <h3 id="members-heading" className="section-title"><UsersRound size={15} className="section-icon" aria-hidden="true" /> Thành viên</h3>
+        <h3 id="members-heading" className="section-title"><InkPeople size={18} className="section-icon" /> Thành viên</h3>
         <span className="badge tabular-nums">{members.length}</span>
       </div>
       {members.length === 0 && <p className="text-xs text-zinc-400">Thêm tên các bạn trong nhóm, mỗi bạn sẽ có một màu giấy note riêng.</p>}
