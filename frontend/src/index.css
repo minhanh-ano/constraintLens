@@ -2237,3 +2237,23 @@
 @layer components {
   .pnote.is-done .pnote-name { padding-right: 3.75rem; }
 }
+/* Icon nhỏ nét mực (inkIcons.tsx) ở tiêu đề mục và nút chọn chế độ xem: cùng kiểu icon thanh bên. */
+@layer components {
+  .ink-icon { flex: none; overflow: visible; color: var(--ink); }
+  .ink-icon * { transform-box: fill-box; transform-origin: center; }
+  .section-title .ink-icon.section-icon, .ink-icon.section-icon { color: var(--ink); width: 21px; height: 21px; }
+  :is(button, a, .view-tab):hover .ink-wiggle { animation: ink-wiggle 0.7s ease-in-out; }
+  :is(button, a, .view-tab):hover .ink-slide { animation: ink-slide 0.8s ease-in-out; }
+  :is(button, a, .view-tab):hover .ink-slide.s2 { animation-delay: 0.08s; }
+  :is(button, a, .view-tab):hover .ink-slide.s3 { animation-delay: 0.16s; }
+  :is(button, a, .view-tab):hover .ink-bubble { animation: ink-bubble 0.9s ease-in-out; }
+  :is(button, a, .view-tab):hover .ink-draw { stroke-dasharray: 14; animation: ink-draw 0.8s ease-out; }
+  :is(button, a, .view-tab):hover .ink-sand { animation: ink-wiggle 0.8s ease-in-out; }
+  @keyframes ink-wiggle { 0%, 100% { rotate: 0deg; } 35% { rotate: -9deg; } 70% { rotate: 6deg; } }
+  @keyframes ink-slide { 0%, 100% { translate: 0 0; } 50% { translate: 2px 0; } }
+  @keyframes ink-bubble { 0% { translate: 0 0; opacity: 1; } 100% { translate: 0 -4px; opacity: 0; } }
+  @keyframes ink-draw { 0% { stroke-dashoffset: 14; } 100% { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ink-icon * { animation: none !important; }
+  }
+}
