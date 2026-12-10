@@ -108,6 +108,12 @@ export function Schedule({
     workingDaysByTask.set(task.id, resolveWorkingDays(task, start, mergedMembersMap, workCalendar));
   }
 
+  // Chú thích ngày nghỉ phải khớp cài đặt: dự án làm cả T7/CN thì không được gọi cuối tuần là ngày nghỉ.
+  const weekendsOff = Boolean(workCalendar?.exclude_weekends);
+  const offDayLegend = weekendsOff ? "Nghỉ cuối tuần / Lễ / Bận riêng" : "Nghỉ lễ / Bận riêng";
+  const offDayExamples = weekendsOff ? "T7/CN, lễ, hoặc ngày bận riêng" : "lễ hoặc ngày bận riêng";
+  const workingWeekendNote = weekendsOff ? "" : " Dự án này làm cả T7/CN nên cột cuối tuần chỉ tô nhạt để dễ nhìn, vẫn được xếp việc.";
+
   // Danh sách từng ngày trong khung lịch (dùng cho chế độ "Chi tiết từng ngày" và "Lịch từng ngày theo thành viên").
   const dayColumns = Array.from({ length: endDay }, (_, day) => {
     const iso = dateAtOffset(start, day);
@@ -227,7 +233,7 @@ export function Schedule({
         {critical.size > 0 && <li className="flex items-center gap-1.5"><span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" data-note-tone="0" aria-hidden="true" /> Việc gấp</li>}
         {queueWait > 0 && <li className="flex items-center gap-1.5"><span className="gantt-wait h-2.5 w-4 rounded-sm" aria-hidden="true" /> Thời gian chờ</li>}
         {viewMode !== "overview" && (
-          <li className="flex items-center gap-1.5"><span className="gantt-day-skip-swatch" aria-hidden="true" /> Nghỉ cuối tuần / Lễ / Bận riêng</li>
+          <li className="flex items-center gap-1.5"><span className="gantt-day-skip-swatch" aria-hidden="true" /> {offDayLegend}</li>
         )}
         {!!recovery?.completed_tasks.length && <li className="flex items-center gap-1.5"><span className="mx-1 size-2 rotate-45 bg-emerald-400" aria-hidden="true" /> Hoàn thành thực tế</li>}
         {deadlineBoundary !== null && deadline !== null && <li className="flex items-center gap-1.5"><span className="mx-1 h-3 border-l border-dashed border-amber-400" aria-hidden="true" /> Hết hạn ngày {formatDate(deadline)}</li>}
@@ -242,7 +248,7 @@ export function Schedule({
       {viewMode === "daily" && (
         <>
           <p className="helper">
-            Hiển thị từng ngày cụ thể. Ô tô màu là ngày thực sự làm việc; ô nét đứt là ngày nghỉ (T7/CN, lễ, hoặc ngày bận riêng) máy tự bỏ qua. Cuộn ngang để xem toàn bộ lịch.
+            Hiển thị từng ngày cụ thể. Ô tô màu là ngày thực sự làm việc; ô nét đứt là ngày nghỉ ({offDayExamples}) máy tự bỏ qua.{workingWeekendNote} Cuộn ngang để xem toàn bộ lịch.
           </p>
           <div className="panel overflow-x-auto" role="region" aria-label="Biểu đồ Gantt" tabIndex={0}>
             <div className="daily-gantt" style={{ minWidth: dailyMinWidth }}>
