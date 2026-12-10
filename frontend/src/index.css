@@ -951,6 +951,64 @@
   .avatar[data-note-tone="3"] { background: var(--note-3); color: var(--ink); }
   .avatar[data-note-tone="4"] { background: var(--note-4); color: var(--ink); }
   .avatar[data-note-tone="5"] { background: var(--note-5); color: var(--ink); }
+  .avatar.has-image { overflow: hidden; padding: 0; }
+  .avatar.has-image img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .avatar.has-emoji { font-size: 1.05rem; line-height: 1; }
+  .avatar-large { width: 3.25rem; height: 3.25rem; flex: none; font-size: 1.45rem; }
+  .avatar-button { display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+  .avatar-button:focus-visible, .avatar-tone:focus-visible, .avatar-face-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .avatar-picker { position: absolute; z-index: 30; width: min(21rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid rgb(0 0 0 / 0.12); border-radius: 4px; background: var(--note-none); box-shadow: 0 2px 3px rgb(0 0 0 / 0.12), 0 14px 28px -12px rgb(40 30 10 / 0.45); transform: rotate(-0.45deg); }
+  .member-list > li { position: relative; }
+  .member-list { max-height: none; overflow: visible; }
+  .member-list .avatar-picker { top: 2.6rem; left: 0; }
+  .avatar-picker[data-note-tone="0"] { background: var(--note-0); }
+  .avatar-picker[data-note-tone="1"] { background: var(--note-1); }
+  .avatar-picker[data-note-tone="2"] { background: var(--note-2); }
+  .avatar-picker[data-note-tone="3"] { background: var(--note-3); }
+  .avatar-picker[data-note-tone="4"] { background: var(--note-4); }
+  .avatar-picker[data-note-tone="5"] { background: var(--note-5); }
+  .avatar-picker-head { display: flex; align-items: center; gap: 0.7rem; }
+  .avatar-picker-head p { display: grid; flex: 1; gap: 0.2rem; margin: 0; font-size: 0.78rem; }
+  .avatar-picker-head p b { font-size: 0.95rem; }
+  .avatar-picker-label { margin: 0.9rem 0 0.45rem; font-size: 0.78rem; font-weight: 700; }
+  .avatar-tones { display: flex; gap: 0.55rem; }
+  .avatar-tone { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgb(0 0 0 / 0.18); border-radius: 50%; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }
+  .avatar-tone[data-note-tone="0"] { background: var(--note-0); }
+  .avatar-tone[data-note-tone="1"] { background: var(--note-1); }
+  .avatar-tone[data-note-tone="2"] { background: var(--note-2); }
+  .avatar-tone[data-note-tone="3"] { background: var(--note-3); }
+  .avatar-tone[data-note-tone="4"] { background: var(--note-4); }
+  .avatar-tone[data-note-tone="5"] { background: var(--note-5); }
+  .avatar-faces { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .avatar-face-option { display: grid; min-width: 2rem; height: 2rem; place-items: center; padding: 0 0.25rem; border: 1px solid transparent; border-radius: 50%; background: rgb(255 255 255 / 0.58); font-size: 1.05rem; }
+  .avatar-face-option[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.72); }
+  .avatar-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.8rem; }
+  .avatar-upload small { flex-basis: 100%; font-size: 0.7rem; }
+  .rail-face.has-image { overflow: hidden; padding: 0; }
+  .rail-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+
+  .cloud-share { position: relative; }
+  .cloud-share > summary { list-style: none; cursor: pointer; }
+  .cloud-share > summary::-webkit-details-marker { display: none; }
+  .cloud-note { position: absolute; z-index: 50; top: calc(100% + 0.55rem); right: 0; display: grid; gap: 0.65rem; width: min(23rem, calc(100vw - 2rem)); padding: 1rem; border: 1px solid rgb(0 0 0 / 0.13); border-radius: 4px; background: var(--note-1); box-shadow: var(--note-shadow), 0 14px 24px -14px rgb(0 0 0 / 0.5); transform: rotate(-0.35deg); }
+  .cloud-note h2, .cloud-note h3, .cloud-note p { margin: 0; }
+  .cloud-note h2 { font-size: 1.05rem; }
+  .cloud-note h3 { margin-top: 0.3rem; font-size: 0.88rem; }
+  .cloud-note p, .cloud-note small { font-size: 0.78rem; }
+  .cloud-note > small { display: block; }
+  .cloud-link-label { display: grid; gap: 0.25rem; font-size: 0.75rem; font-weight: 700; }
+  .cloud-link-label input { width: 100%; min-width: 0; padding: 0.55rem; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 3px; background: rgb(255 255 255 / 0.65); font-size: 0.75rem; }
+  .cloud-actions, .cloud-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  .cloud-save-state { color: #334b36; font-weight: 600; }
+  .cloud-account { display: grid; gap: 0.45rem; padding-top: 0.6rem; border-top: 1px dashed rgb(0 0 0 / 0.2); }
+  .google-button { min-height: 2.5rem; }
+  .cloud-user { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; }
+  .cloud-user img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; }
+  .cloud-mine { display: grid; gap: 0.35rem; max-height: 12rem; overflow-y: auto; }
+  .cloud-mine-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.15rem 0.5rem; padding: 0.4rem; border-radius: 3px; background: rgb(255 255 255 / 0.4); }
+  .cloud-mine-row > button:first-child { justify-self: start; text-align: left; }
+  .cloud-mine-row small { grid-column: 1; }
+  .cloud-mine-row .is-danger { grid-column: 2; grid-row: 1 / span 2; color: var(--danger); }
 
   @media (prefers-reduced-motion: reduce) {
     .kanban-card, .kanban-card:nth-child(n), .template-card, .template-card.template-card-1, .template-card.template-card-2,
