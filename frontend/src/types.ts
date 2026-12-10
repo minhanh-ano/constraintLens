@@ -48,6 +48,8 @@ export interface Task {
   category?: string;
   status?: KanbanStatus;
   assignee_id?: string | null;
+  /** Danh sách tất cả thành viên cùng thực hiện công việc (khi gán từ 2 người trở lên cho việc khó) */
+  assignee_ids?: string[];
   required_skills?: string[];
 }
 
@@ -104,6 +106,10 @@ export interface ScheduledTask {
   start_day: number;
   end_day: number;
   assignee_id: string | null;
+  /** Danh sách tất cả thành viên cùng phụ trách công việc này */
+  assignee_ids?: string[];
+  /** Danh sách offset ngày làm việc thực tế trong [start_day, end_day), đã loại ngày nghỉ/PTO */
+  working_days?: number[];
   /** Ngày sớm nhất sau mốc lập lịch và khi mọi dependencies đã hoàn thành */
   earliest_ready_day: number;
   /** start_day - earliest_ready_day: số ngày thẻ phải chờ do nghẽn WIP hoặc thiếu người */
@@ -216,6 +222,7 @@ export interface CompletedTask {
   id: string;
   name: string;
   assignee_id: string;
+  assignee_ids?: string[];
   actual_finish_date: string;
   actual_end_day_exclusive: number;
   actual_end_date_exclusive: string;

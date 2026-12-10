@@ -1445,8 +1445,155 @@
   .data-table tbody tr.is-dimmed:hover,
   .gantt-row.is-dimmed:hover { opacity: 0.72; filter: none; }
 
+  .schedule-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem;
+  }
+  .schedule-view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .schedule-view-switch .button { min-height: 2.1rem; padding: 0.25rem 0.7rem; font-size: 0.78rem; }
+
   .schedule-export-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   .schedule-export-bar .button { min-height: 2.1rem; padding: 0.25rem 0.65rem; font-size: 0.78rem; }
+
+  /* Gantt chi tiết từng ngày & Lịch từng ngày theo thành viên */
+  .gantt-day-skip-swatch {
+    display: inline-block; width: 1rem; height: 0.65rem; border-radius: 3px;
+    border: 1px dashed var(--line-strong);
+    background: repeating-linear-gradient(-45deg, var(--inset), var(--inset) 3px, var(--raised) 3px, var(--raised) 6px);
+  }
+  .daily-collab-pill {
+    display: inline-flex; align-items: center; padding: 0.05rem 0.35rem; border-radius: 999px;
+    background: var(--accent-soft, #e4f3ef); color: var(--accent, #146c5c);
+    border: 1px solid rgb(20 108 92 / 0.25); font-size: 0.65rem; font-weight: 700; line-height: 1.3;
+  }
+  .daily-gantt { display: flex; flex-direction: column; }
+  .daily-gantt-row {
+    display: flex; align-items: stretch; border-bottom: 1px solid var(--line);
+    transition: opacity 180ms ease, filter 180ms ease;
+  }
+  .daily-gantt-row:last-child { border-bottom: 0; }
+  .daily-gantt-row.is-dimmed { opacity: 0.3; filter: grayscale(0.45); }
+  .daily-gantt-row.is-dimmed:hover { opacity: 0.75; filter: none; }
+  .daily-gantt-head { background: var(--inset); position: sticky; top: 0; z-index: 4; }
+  .daily-gantt-label {
+    flex: none; padding: 0.5rem 0.75rem; border-right: 1px solid var(--line-strong);
+    position: sticky; left: 0; z-index: 3; background: var(--paper-sheet);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .daily-gantt-head .daily-gantt-label {
+    background: var(--inset); font-size: 0.75rem; font-weight: 600; color: var(--pencil); z-index: 5;
+  }
+  .daily-gantt-cells { display: grid; flex: 1; }
+  .daily-gantt-dayhead {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem;
+    padding: 0.35rem 0.15rem; border-right: 1px solid var(--line); font-size: 0.68rem; line-height: 1.2;
+    color: var(--ink);
+  }
+  .daily-weekday { font-weight: 700; color: var(--pencil); font-size: 0.66rem; }
+  .daily-date { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; color: var(--ink); }
+  .daily-off-tag {
+    margin-top: 0.1rem; padding: 0 0.28rem; border-radius: 999px; font-size: 0.58rem; font-weight: 700;
+    background: rgb(43 42 51 / 0.1); color: var(--pencil);
+  }
+  .daily-gantt-cell {
+    position: relative; min-height: 3.1rem; border-right: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; padding: 0.25rem 0;
+  }
+  .daily-gantt-dayhead.is-weekend-soft,
+  .daily-gantt-cell.is-weekend-soft,
+  .member-matrix-dayhead.is-weekend-soft,
+  .member-matrix-cell.is-weekend-soft { background: rgb(43 42 51 / 0.03); }
+  .daily-gantt-dayhead.is-offday,
+  .daily-gantt-cell.is-offday,
+  .member-matrix-dayhead.is-offday,
+  .member-matrix-cell.is-offday {
+    background: repeating-linear-gradient(-45deg, rgb(43 42 51 / 0.035), rgb(43 42 51 / 0.035) 4px, rgb(43 42 51 / 0.075) 4px, rgb(43 42 51 / 0.075) 8px);
+  }
+  .daily-gantt-dayhead.is-deadline,
+  .daily-gantt-cell.is-deadline,
+  .member-matrix-dayhead.is-deadline,
+  .member-matrix-cell.is-deadline { border-right: 2px dashed #d97706; }
+  .daily-gantt-dayhead.is-replan,
+  .daily-gantt-cell.is-replan { border-left: 2px solid #0284c7; }
+
+  .daily-work-seg {
+    width: 100%; height: 1.65rem; display: flex; align-items: center; justify-content: center;
+    font-size: 0.65rem; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden;
+    border-top: 1px solid rgb(43 42 51 / 0.22); border-bottom: 1px solid rgb(43 42 51 / 0.22);
+    background: var(--note-0);
+  }
+  .daily-work-seg.is-start { border-left: 1px solid rgb(43 42 51 / 0.22); border-top-left-radius: 4px; border-bottom-left-radius: 4px; margin-left: 2px; }
+  .daily-work-seg.is-end { border-right: 1px solid rgb(43 42 51 / 0.22); border-top-right-radius: 4px; border-bottom-right-radius: 4px; margin-right: 2px; }
+  .daily-work-seg.is-critical { border-bottom: 2.5px solid var(--pin); }
+  .daily-work-seg[data-note-tone="0"], .member-matrix-avatar[data-note-tone="0"], .matrix-task-pill[data-note-tone="0"] { background: var(--note-0); }
+  .daily-work-seg[data-note-tone="1"], .member-matrix-avatar[data-note-tone="1"], .matrix-task-pill[data-note-tone="1"] { background: var(--note-1); }
+  .daily-work-seg[data-note-tone="2"], .member-matrix-avatar[data-note-tone="2"], .matrix-task-pill[data-note-tone="2"] { background: var(--note-2); }
+  .daily-work-seg[data-note-tone="3"], .member-matrix-avatar[data-note-tone="3"], .matrix-task-pill[data-note-tone="3"] { background: var(--note-3); }
+  .daily-work-seg[data-note-tone="4"], .member-matrix-avatar[data-note-tone="4"], .matrix-task-pill[data-note-tone="4"] { background: var(--note-4); }
+  .daily-work-seg[data-note-tone="5"], .member-matrix-avatar[data-note-tone="5"], .matrix-task-pill[data-note-tone="5"] { background: var(--note-5); }
+  .daily-work-seg[data-note-tone="none"] { background: var(--raised); }
+
+  .daily-skip-seg {
+    width: calc(100% - 4px); height: 1.35rem; display: flex; align-items: center; justify-content: center;
+    border: 1px dashed var(--line-strong); border-radius: 4px; font-size: 0.6rem; font-weight: 600;
+    color: var(--pencil); background: rgb(255 255 255 / 0.65);
+  }
+  .daily-wait-bar {
+    width: 100%; height: 0.85rem; background: rgb(43 42 51 / 0.12);
+    border-top: 1px dashed var(--line-strong); border-bottom: 1px dashed var(--line-strong);
+  }
+
+  /* Bảng ma trận Lịch từng ngày theo thành viên */
+  .member-matrix-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+  .member-matrix-table th, .member-matrix-table td {
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .member-matrix-sticky-col {
+    position: sticky; left: 0; z-index: 3; width: 176px; min-width: 176px; max-width: 196px;
+    padding: 0.55rem 0.7rem; background: var(--paper-sheet); border-right: 1px solid var(--line-strong) !important;
+    text-align: left;
+  }
+  thead .member-matrix-sticky-col { background: var(--inset); font-size: 0.75rem; font-weight: 600; color: var(--pencil); z-index: 4; }
+  .member-matrix-dayhead {
+    min-width: 88px; width: 88px; padding: 0.4rem 0.3rem; background: var(--inset);
+    text-align: center;
+  }
+  .member-matrix-dayhead .daily-weekday,
+  .member-matrix-dayhead .daily-date { display: block; }
+  .member-matrix-cell { min-width: 88px; width: 88px; padding: 0.35rem; text-align: center; }
+  .member-matrix-avatar {
+    width: 1.75rem; height: 1.75rem; flex: none; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; color: var(--ink); border: 1px solid rgb(43 42 51 / 0.22);
+  }
+  .matrix-task-pill {
+    text-align: left; padding: 0.28rem 0.35rem; border-radius: 5px;
+    border: 1px solid rgb(43 42 51 / 0.2); color: var(--ink);
+    box-shadow: 0 1px 0 rgb(43 42 51 / 0.08);
+  }
+  .matrix-task-pill.is-critical { border-bottom: 2.5px solid var(--pin); }
+  .matrix-task-pill.is-dimmed { opacity: 0.28; filter: grayscale(0.5); }
+  .matrix-task-name {
+    font-size: 0.66rem; line-height: 1.25; font-weight: 600;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .matrix-collab-badge {
+    padding: 0 0.25rem; border-radius: 999px; background: rgb(43 42 51 / 0.14);
+    font-size: 0.58rem; font-weight: 700;
+  }
+  .matrix-off-pill {
+    display: inline-flex; align-items: center; justify-content: center; margin-top: 0.35rem;
+    padding: 0.12rem 0.42rem; border-radius: 999px; font-size: 0.66rem; font-weight: 700;
+    background: rgb(43 42 51 / 0.08); color: var(--pencil);
+  }
+  .matrix-off-pill.is-pto { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+  .matrix-off-pill.is-holiday { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .matrix-free-dash { display: inline-block; margin-top: 0.45rem; color: var(--line-strong); font-size: 0.78rem; }
+
+  .kanban-assignee.is-multi {
+    cursor: pointer; max-width: 100%; overflow: hidden;
+  }
+  .kanban-assignee.is-multi:hover { border-color: var(--ink); }
 
   /* Phase 2 CP-SAT Power: Kỹ năng, ngày bận, lịch nghỉ, What-If Sandbox và Rescue Options. */
   .member-config-panel {

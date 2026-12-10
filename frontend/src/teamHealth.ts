@@ -2,6 +2,7 @@
 // 1) Có kịp hạn không?  2) Ai đang ôm nhiều việc nhất?  3) Việc nào đang quyết định ngày xong của cả nhóm?
 // Khi chưa có lịch, dùng ước tính chặn dưới (chuỗi việc nối nhau dài nhất, hoặc người nhiều việc nhất),
 // nên câu "trễ" là chắc chắn trễ, còn câu "kịp" luôn ghi rõ là ước tính.
+import { taskAssigneeIds } from "./assignees.ts";
 import { dateAtOffset, dayOffset } from "./calendar.ts";
 import type { ProjectMember, Task } from "./types.ts";
 
@@ -67,7 +68,7 @@ export function longestChain(tasks: Task[]): Task[] {
 
 export function memberLoads(tasks: Task[], members: ProjectMember[]): MemberLoad[] {
   return members.map((member) => {
-    const own = tasks.filter((task) => open(task) && task.assignee_id === member.id);
+    const own = tasks.filter((task) => open(task) && taskAssigneeIds(task).includes(member.id));
     return { member, days: own.reduce((sum, task) => sum + task.duration, 0), tasks: own.length };
   }).sort((a, b) => b.days - a.days);
 }
@@ -83,8 +84,13 @@ function chainFromPlan(tasks: Task[], plan: PlanInput): Task[] {
     if (!task || path.includes(task)) break;
     path.unshift(task);
     const start = current.start_day;
+    const taskIds = taskAssigneeIds(task);
     const nextId = task.dependencies.find((id) => slots.get(id)?.end_day === start)
-      ?? plan.scheduled.find((slot) => slot.end_day === start && byId.get(slot.id)?.assignee_id === task.assignee_id)?.id;
+      ?? plan.scheduled.find((slot) => {
+        if (slot.end_day !== start) return false;
+        const otherTask = byId.get(slot.id);
+        return otherTask ? taskAssigneeIds(otherTask).some((id) => taskIds.includes(id)) : false;
+      })?.id;
     current = nextId ? slots.get(nextId) : undefined;
   }
   return path.filter(open);
@@ -94,7 +100,7 @@ export function teamHealth(
   tasks: Task[], members: ProjectMember[], start: string | null, deadline: string | null, plan: PlanInput | null,
 ): TeamHealth {
   const loads = memberLoads(tasks, members);
-  const unassigned = tasks.filter((task) => open(task) && task.assignee_id == null);
+  const unassigned = tasks.filter((task) => open(task) && taskAssigneeIds(task).length === 0);
   const chain = plan?.scheduled.length ? chainFromPlan(tasks, plan) : longestChain(tasks);
   const chainDays = longestChain(tasks).reduce((sum, task) => sum + task.duration, 0);
   const busiest = loads[0]?.days ?? 0;
@@ -118,7 +124,7 @@ export function teamHealth(
   }
   if (overloaded && lightest) {
     // Ưu tiên chuyển việc nằm trên chuỗi quyết định ngày xong, rồi tới việc ngắn nhất của người bận nhất.
-    const own = tasks.filter((task) => open(task) && task.assignee_id === overloaded.member.id && task.status !== "Doing");
+    const own = tasks.filter((task) => open(task) && taskAssigneeIds(task).length === 1 && task.assignee_id === overloaded.member.id && task.status !== "Doing");
     const pick = own.find((task) => chain.includes(task)) ?? [...own].sort((a, b) => a.duration - b.duration)[0];
     if (pick && pick.duration < overloaded.days - lightest.days) {
       suggestions.push({ kind: "reassign", text: `Chuyển "${pick.name}" từ ${overloaded.member.name} sang ${lightest.member.name}`, taskId: pick.id, memberId: lightest.member.id });

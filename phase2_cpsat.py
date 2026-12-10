@@ -23,7 +23,9 @@ from project_calendar import CalendarFinish, ProjectCalendar, calendar_finish, e
 from solver import (
     ScheduleResult,
     ScheduledTask,
+    _members_blocked_offsets,
     compute_working_triples,
+    compute_working_triples_for_members,
     has_calendar_constraints,
     solve_schedule,
 )
@@ -132,8 +134,15 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
     locked_set = set(request.locked_task_ids)
     warnings: list[str] = []
 
+    member_map = {m.id: m for m in ir.members}
+    pinned_multi: dict[str, list[str]] = {}
     eligible_by_task: dict[str, list[ProjectMember]] = {}
     for task in ir.tasks:
+        eff = [mid for mid in task.effective_assignee_ids() if mid in member_map]
+        if len(eff) > 1:
+            # Công việc khó đã được gán nhiều thành viên cùng làm -> giữ nguyên nhóm cộng tác này.
+            pinned_multi[task.id] = eff
+            continue
         is_locked = task.id in locked_set or task.status in ("Doing", "Done")
         eligible_by_task[task.id] = _eligible_members_for_task(
             task, ir.members, is_locked, request.reassign_existing, warnings,
@@ -141,10 +150,20 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
 
     # Tính horizon và bảng (start, end, span) nếu có lịch làm việc thực tế
     pair_triples: dict[tuple[str, str], list[tuple[int, int, int]]] = {}
+    multi_triples: dict[str, list[tuple[int, int, int]]] = {}
     horizon = total_work_days
     if use_calendar and project_start is not None:
         horizon = 0
         for task in ir.tasks:
+            if task.id in pinned_multi:
+                team = [member_map[mid] for mid in pinned_multi[task.id]]
+                triples, max_e = compute_working_triples_for_members(
+                    ir, team, project_start, 0, task.duration, total_work_days,
+                )
+                multi_triples[task.id] = triples
+                if max_e > horizon:
+                    horizon = max_e
+                continue
             for member in eligible_by_task[task.id]:
                 triples, max_e = compute_working_triples(
                     ir, member, project_start, 0, task.duration, total_work_days,
@@ -164,6 +183,20 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
         e = model.NewIntVar(0, horizon, f"e_{task.id}")
         start_vars[task.id] = s
         end_vars[task.id] = e
+
+        if task.id in pinned_multi:
+            if use_calendar:
+                triples = multi_triples[task.id]
+                max_span = max(span for _, _, span in triples)
+                span_var = model.NewIntVar(task.duration, max_span, f"span_{task.id}")
+                model.AddAllowedAssignments([s, e, span_var], triples)
+                iv = model.NewIntervalVar(s, span_var, e, f"multi_{task.id}")
+            else:
+                model.Add(e == s + task.duration)
+                iv = model.NewIntervalVar(s, task.duration, e, f"multi_{task.id}")
+            for mid in pinned_multi[task.id]:
+                member_opt_intervals[mid].append(iv)
+            continue
 
         elig = eligible_by_task[task.id]
         choice_vars: list[cp_model.IntVar] = []
@@ -203,13 +236,17 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
     # Biến tải công việc từng thành viên để cân bằng tải
     load_vars: list[cp_model.IntVar] = []
     for member in ir.members:
+        fixed_load = sum(
+            task.duration for task in ir.tasks
+            if task.id in pinned_multi and member.id in pinned_multi[task.id]
+        )
         terms = [
             task.duration * assign_vars[(task.id, member.id)]
             for task in ir.tasks
             if (task.id, member.id) in assign_vars
         ]
         lv = model.NewIntVar(0, total_work_days, f"load_{member.id}")
-        model.Add(lv == (sum(terms) if terms else 0))
+        model.Add(lv == fixed_load + (sum(terms) if terms else 0))
         load_vars.append(lv)
 
     max_load = model.NewIntVar(0, total_work_days, "max_load")
@@ -241,20 +278,26 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
             errors=[f"CP-SAT không tìm được phương án phân công khả thi ({status_str})."],
         )
 
-    member_map = {m.id: m for m in ir.members}
     assignments: dict[str, str] = {}
+    task_assignees_map: dict[str, list[str]] = {}
     changes: list[AssignmentChange] = []
     task_start: dict[str, int] = {}
     task_end: dict[str, int] = {}
 
     for task in ir.tasks:
+        task_start[task.id] = solver.Value(start_vars[task.id])
+        task_end[task.id] = solver.Value(end_vars[task.id])
+        if task.id in pinned_multi:
+            team_ids = pinned_multi[task.id]
+            assignments[task.id] = team_ids[0]
+            task_assignees_map[task.id] = team_ids
+            continue
         chosen_id = next(
             m.id for m in eligible_by_task[task.id]
             if solver.Value(assign_vars[(task.id, m.id)]) == 1
         )
         assignments[task.id] = chosen_id
-        task_start[task.id] = solver.Value(start_vars[task.id])
-        task_end[task.id] = solver.Value(end_vars[task.id])
+        task_assignees_map[task.id] = [chosen_id]
         if chosen_id != task.assignee_id:
             member = member_map[chosen_id]
             matched = [s for s in task.required_skills if s.casefold() in {ms.casefold() for ms in member.skills}]
@@ -271,6 +314,13 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
     for task in ir.tasks:
         dep_end = max((task_end[d] for d in task.dependencies), default=0)
         s_val, e_val = task_start[task.id], task_end[task.id]
+        assigned_ids = task_assignees_map[task.id]
+        if use_calendar and project_start is not None:
+            assigned_members = [member_map[mid] for mid in assigned_ids if mid in member_map]
+            blocked = _members_blocked_offsets(ir, assigned_members, project_start, s_val, e_val)
+            work_days = [d for d in range(s_val, e_val) if d not in blocked]
+        else:
+            work_days = list(range(s_val, e_val))
         scheduled_tasks.append(ScheduledTask(
             id=task.id,
             name=task.name,
@@ -279,7 +329,9 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
             dependencies=list(task.dependencies),
             start_day=s_val,
             end_day=e_val,
-            assignee_id=assignments[task.id],
+            assignee_id=assigned_ids[0],
+            assignee_ids=assigned_ids,
+            working_days=work_days,
             earliest_ready_day=dep_end,
             queue_wait_days=max(0, s_val - dep_end),
         ))
@@ -289,8 +341,8 @@ def auto_assign_schedule(request: AutoAssignRequest) -> AutoAssignResponse:
         MemberLoadSummary(
             member_id=m.id,
             member_name=m.name,
-            total_days=sum(t.duration for t in ir.tasks if assignments[t.id] == m.id),
-            task_count=sum(1 for t in ir.tasks if assignments[t.id] == m.id),
+            total_days=sum(t.duration for t in ir.tasks if m.id in task_assignees_map[t.id]),
+            task_count=sum(1 for t in ir.tasks if m.id in task_assignees_map[t.id]),
         )
         for m in ir.members
     ]
@@ -385,6 +437,7 @@ def simulate_what_if(request: WhatIfRequest) -> WhatIfResponse:
             task.duration = max(1, task.duration + request.duration_deltas[task.id])
         if task.id in request.reassignments:
             task.assignee_id = request.reassignments[task.id]
+            task.assignee_ids = []
 
     if not sim_ir.tasks:
         empty_res = ScheduleResult(
@@ -407,7 +460,7 @@ def simulate_what_if(request: WhatIfRequest) -> WhatIfResponse:
         )
 
     # Nếu thêm người mới (hoặc có việc chưa gán) và bật auto_assign_extra -> chạy CP-SAT tự phân công lại
-    needs_auto = (bool(added_members) and request.auto_assign_extra) or any(t.assignee_id is None for t in sim_ir.tasks)
+    needs_auto = (bool(added_members) and request.auto_assign_extra) or any(not t.effective_assignee_ids() for t in sim_ir.tasks)
     if needs_auto and sim_ir.members:
         auto = auto_assign_schedule(AutoAssignRequest(
             ir=sim_ir,
@@ -417,7 +470,8 @@ def simulate_what_if(request: WhatIfRequest) -> WhatIfResponse:
         ))
         if auto.status in ("OPTIMAL", "FEASIBLE") and auto.result is not None:
             for task in sim_ir.tasks:
-                task.assignee_id = auto.assignments.get(task.id, task.assignee_id)
+                if len(task.effective_assignee_ids()) <= 1:
+                    task.assignee_id = auto.assignments.get(task.id, task.assignee_id)
             sim_res = auto.result
         else:
             sim_res = solve_schedule(
@@ -509,10 +563,12 @@ def _critical_task_ids(result: ScheduleResult) -> list[str]:
             continue
         seen.add(cur.id)
         critical.append(cur.id)
+        cur_assignees = set(cur.assignee_ids or ([cur.assignee_id] if cur.assignee_id else []))
         for other in result.scheduled_tasks:
             if other.end_day != cur.start_day or other.id in seen:
                 continue
-            if other.id in cur.dependencies or (other.assignee_id and other.assignee_id == cur.assignee_id):
+            other_assignees = set(other.assignee_ids or ([other.assignee_id] if other.assignee_id else []))
+            if other.id in cur.dependencies or bool(cur_assignees & other_assignees):
                 queue.append(other)
     return critical
 

@@ -64,11 +64,37 @@ class Task(BaseModel):
     )
     status: KanbanStatus = Field(default="To Do", description="Trạng thái Kanban hiện tại")
     assignee_id: str | None = Field(
-        default=None, description="ID thành viên do người dùng phân công; null nếu chưa phân công"
+        default=None, description="ID thành viên chính do người dùng phân công; null nếu chưa phân công"
+    )
+    assignee_ids: List[str] = Field(
+        default_factory=list,
+        description="Danh sách tất cả thành viên cùng thực hiện công việc (khi gán từ 2 người trở lên cho việc khó)",
     )
     required_skills: List[str] = Field(default_factory=list, description="Kỹ năng cần có để nhận công việc này")
     _canonicalize_dependencies = field_validator("dependencies")(canonical_dependency_ids)
     _canonicalize_skills = field_validator("required_skills")(canonical_tags)
+
+    @model_validator(mode="after")
+    def sync_assignees(self) -> "Task":
+        cleaned = list(dict.fromkeys(mid.strip() for mid in self.assignee_ids if mid and mid.strip()))
+        if self.assignee_id is not None:
+            lead = self.assignee_id.strip()
+            self.assignee_id = lead or None
+        if self.assignee_id and cleaned:
+            if self.assignee_id not in cleaned:
+                cleaned = [self.assignee_id, *cleaned]
+        elif not self.assignee_id and cleaned:
+            self.assignee_id = cleaned[0]
+        # Chỉ giữ danh sách assignee_ids khi có từ 2 người trở lên để tương thích tuyệt đối với code/test chỉ sửa assignee_id.
+        self.assignee_ids = cleaned if len(cleaned) > 1 else []
+        return self
+
+    def effective_assignee_ids(self) -> list[str]:
+        """Trả về toàn bộ ID thành viên phụ trách công việc này (không trùng, giữ người chính đầu tiên)."""
+        if self.assignee_ids:
+            ordered = [self.assignee_id, *self.assignee_ids] if self.assignee_id else list(self.assignee_ids)
+            return list(dict.fromkeys(mid for mid in ordered if mid))
+        return [self.assignee_id] if self.assignee_id else []
 
 
 # team_capacity, kanban_config và kanban_stage duy trì hợp đồng WIP hiện tại.

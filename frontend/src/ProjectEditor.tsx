@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UserRound, UsersRound, X } from "lucide-react";
 import { HelpButton } from "./ApplicationGuide";
+import { formatAssignees, matchesMemberFilter, normalizeAssigneePatch, taskAssigneeIds } from "./assignees";
 import { formatDate, parseDateInput } from "./calendar";
 import type { EditableTask } from "./draft";
 import type { DateRange, KanbanStatus, ProjectMember, Task, TaskDurationSuggestion } from "./types";
@@ -48,7 +49,7 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
   const [ptoEnd, setPtoEnd] = useState("");
   const [ptoNote, setPtoNote] = useState("");
   const [ptoError, setPtoError] = useState("");
-  const assigned = tasks.filter((task) => task.assignee_id === removing);
+  const assigned = tasks.filter((task) => removing !== null && taskAssigneeIds(task).includes(removing));
   const addInput = useRef<HTMLInputElement>(null);
 
   const hasDuplicateName = (candidate: string, ignoreId?: string) => {
@@ -407,11 +408,11 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
             const columnTasks = tasks.map((task, index) => ({ task, index }))
               .filter(({ task }) => {
                 if ((task.status ?? "To Do") !== status) return false;
-                if (memberFilter === "unassigned" && task.assignee_id != null) return false;
-                if (memberFilter && memberFilter !== "unassigned" && task.assignee_id !== memberFilter) return false;
+                if (!matchesMemberFilter(task, memberFilter)) return false;
                 if (!query) return true;
-                const member = members.find((item) => item.id === task.assignee_id);
-                return `${task.id} ${task.name} ${taskCategory(task)} ${member?.name ?? ""}`.toLocaleLowerCase("vi").includes(query);
+                const memberMap = new Map(members.map((m) => [m.id, m.name]));
+                const names = formatAssignees(taskAssigneeIds(task), memberMap, "");
+                return `${task.id} ${task.name} ${taskCategory(task)} ${names}`.toLocaleLowerCase("vi").includes(query);
               });
             return (
               <section key={status} aria-label={STATUS_LABELS[status]} data-status={status}
@@ -440,7 +441,11 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 )}
                 <ul className="space-y-2">
                   {columnTasks.map(({ task, index }) => {
-                    const member = members.find((item) => item.id === task.assignee_id);
+                    const assignedIds = taskAssigneeIds(task);
+                    const memberMap = new Map(members.map((m) => [m.id, m.name]));
+                    const member = members.find((item) => item.id === assignedIds[0]);
+                    const isMultiAssignee = assignedIds.length > 1;
+                    const assigneeSummary = formatAssignees(assignedIds, memberMap);
                     const locked = lockedTasks.has(task.id);
                     const memberIndex = member ? members.indexOf(member) : -1;
                     const tone = memberIndex >= 0 ? String(memberIndex % NOTE_TONES) : "none";
@@ -509,7 +514,21 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                           );
                         })()}
                         <div className="kanban-card-footer" data-status-index={index}>
-                          {onAssign && !locked ? (
+                          {isMultiAssignee ? (
+                            !locked ? (
+                              <button type="button" className="kanban-assignee has-assignee is-multi"
+                                onClick={() => onEdit(index)}
+                                title={`Cùng thực hiện (${assignedIds.length} người): ${assigneeSummary}. Bấm để sửa người làm.`}>
+                                <span className="avatar" aria-hidden="true"><UsersRound size={12} /></span>
+                                <span className="kanban-assignee-name">{assigneeSummary}</span>
+                              </button>
+                            ) : (
+                              <span className="kanban-assignee has-assignee is-multi" title={assigneeSummary}>
+                                <span className="avatar" aria-hidden="true"><UsersRound size={12} /></span>
+                                <span className="kanban-assignee-name">{assigneeSummary}</span>
+                              </span>
+                            )
+                          ) : onAssign && !locked ? (
                             <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
                               <span className="avatar" aria-hidden="true">{member?.name.trim().slice(0, 1).toLocaleUpperCase("vi") ?? <UserRound size={13} />}</span>
                               <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
@@ -574,7 +593,8 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
       {contextMenu && (() => {
         const task = tasks[contextMenu.index];
         if (!task) return null;
-        const member = members.find((item) => item.id === task.assignee_id);
+        const memberMap = new Map(members.map((m) => [m.id, m.name]));
+        const assigneeText = formatAssignees(taskAssigneeIds(task), memberMap);
         const prerequisiteNames = task.dependencies.map((id) => {
           const prerequisite = tasks.find((item) => item.id === id);
           return prerequisite ? `${id}: ${prerequisite.name}` : id;
@@ -600,7 +620,7 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                 <div><dt>Trạng thái</dt><dd>{task.status ?? "To Do"}</dd></div>
                 <div><dt>Nhóm</dt><dd>{taskCategory(task)}</dd></div>
                 <div><dt>Thời lượng</dt><dd>{task.duration} ngày</dd></div>
-                <div><dt>Phụ trách</dt><dd>{member?.name ?? "Chưa phân công"}</dd></div>
+                <div><dt>Phụ trách</dt><dd>{assigneeText}</dd></div>
                 <div><dt>Tiên quyết</dt><dd>{prerequisiteNames.length ? prerequisiteNames.join(", ") : "Không có"}</dd></div>
               </dl>
               <div className="task-context-actions">
@@ -638,11 +658,8 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
   pinned?: ReadonlySet<string>;
 }) {
   const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
-  const visibleTasks = tasks.map((task, index) => ({ task, index })).filter(({ task }) => {
-    if (memberFilter === "unassigned") return task.assignee_id == null;
-    if (memberFilter) return task.assignee_id === memberFilter;
-    return true;
-  });
+  const visibleTasks = tasks.map((task, index) => ({ task, index })).filter(({ task }) => matchesMemberFilter(task, memberFilter));
+  const memberById = new Map(members.map((m) => [m.id, m.name]));
   return (
     <div className="panel overflow-hidden">
       <div className="relative overflow-x-auto" role="region" aria-label="Bảng công việc" tabIndex={0}>
@@ -713,7 +730,20 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
                   )}
                 </td>
                 <td className="w-40 px-3 py-2">
-                  <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                  {taskAssigneeIds(task).length > 1 ? (
+                    <div className="space-y-1">
+                      <span className="badge badge-accent inline-flex items-center gap-1" title={formatAssignees(taskAssigneeIds(task), memberById)}>
+                        <UsersRound size={12} aria-hidden="true" /> {formatAssignees(taskAssigneeIds(task), memberById)}
+                      </span>
+                      {!locked && (
+                        <div>
+                          <button type="button" className="text-link text-[11px]" onClick={() => onEdit(index)}>Đổi người làm</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   <span className={`badge ${task.status === "Done" ? "badge-success" : task.status === "Doing" ? "badge-accent" : ""}`}>{task.status ?? "To Do"}</span>
@@ -927,14 +957,55 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
               Xác nhận thời lượng này
             </label>
           )}
-          {!draftReview && <fieldset className="section-rule grid gap-3 min-[440px]:grid-cols-2">
+          {!draftReview && <fieldset className="section-rule space-y-3">
             <legend className="eyebrow pr-2">{planningOnly ? "Phân công" : "Phân công và tiến độ"}</legend>
-            <label className="field">Người phụ trách
-              <AssigneeSelect members={members} task={fields} onChange={(id) => setFields({ ...fields, assignee_id: id })} />
-            </label>
-            {!planningOnly && <label className="field">Trạng thái
-              <StatusSelect task={fields} onChange={(status) => setFields({ ...fields, status })} />
-            </label>}
+            <div className="grid gap-3 min-[440px]:grid-cols-2">
+              <label className="field">Người phụ trách chính
+                <AssigneeSelect members={members} task={fields} onChange={(id) => {
+                  const currentIds = taskAssigneeIds(fields);
+                  if (!id) {
+                    setFields({ ...fields, assignee_id: null, assignee_ids: [] });
+                    return;
+                  }
+                  const others = currentIds.filter((mid) => mid !== fields.assignee_id && mid !== id);
+                  const patch = normalizeAssigneePatch([id, ...others]);
+                  setFields({ ...fields, ...patch });
+                }} />
+              </label>
+              {!planningOnly && <label className="field">Trạng thái
+                <StatusSelect task={fields} onChange={(status) => setFields({ ...fields, status })} />
+              </label>}
+            </div>
+            {members.length > 1 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[var(--ink)]">
+                  Cùng thực hiện <span className="font-normal text-[var(--ink-soft)]">(chọn thêm nhiều người nếu đây là công việc khó)</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhiều thành viên cùng thực hiện">
+                  {members.map((member) => {
+                    const currentIds = taskAssigneeIds(fields);
+                    const isPrimary = fields.assignee_id === member.id;
+                    const selected = currentIds.includes(member.id);
+                    return (
+                      <button key={member.id} type="button" className="filter-chip" aria-pressed={selected}
+                        onClick={() => {
+                          const nextIds = selected
+                            ? currentIds.filter((mid) => mid !== member.id)
+                            : [...currentIds, member.id];
+                          setFields({ ...fields, ...normalizeAssigneePatch(nextIds) });
+                        }}>
+                        {member.name}{isPrimary ? " (Chính)" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+                {taskAssigneeIds(fields).length > 1 && (
+                  <p className="helper">
+                    CP-SAT sẽ xếp thời gian sao cho cả {taskAssigneeIds(fields).length} bạn cùng rảnh và không ai bị trùng việc khác trong thời gian làm việc này.
+                  </p>
+                )}
+              </div>
+            )}
           </fieldset>}
           <fieldset className="section-rule">
             <legend className="eyebrow pr-2">Công việc tiên quyết</legend>

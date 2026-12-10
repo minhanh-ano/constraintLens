@@ -15,7 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from models import SchedulingIR
-from solver import ScheduleResult, _member_blocked_offsets, has_calendar_constraints
+from solver import ScheduleResult, _members_blocked_offsets, has_calendar_constraints
 
 logger = logging.getLogger("constraintlens.trace")
 if not logger.handlers:
@@ -48,9 +48,10 @@ def verify_schedule(ir: SchedulingIR, result: ScheduleResult, project_start_date
             if task.status != "Done":
                 problems.append(f"Việc {task_id} không có trong lịch.")
             continue
+        item_assignees = item.assignee_ids or ([item.assignee_id] if item.assignee_id else [])
         if use_calendar and project_start_date is not None:
-            member = member_map.get(item.assignee_id or "")
-            blocked = _member_blocked_offsets(ir, member, project_start_date, item.start_day, item.end_day)
+            assigned_members = [member_map[mid] for mid in item_assignees if mid in member_map]
+            blocked = _members_blocked_offsets(ir, assigned_members, project_start_date, item.start_day, item.end_day)
             work_days = sum(1 for d in range(item.start_day, item.end_day) if d not in blocked)
             if work_days != item.duration or item.start_day in blocked or (item.end_day - 1) in blocked:
                 problems.append(f"Việc {task_id} có {work_days} ngày làm việc thực tế, không khớp thời lượng {item.duration} hoặc rơi vào ngày nghỉ.")
@@ -62,8 +63,9 @@ def verify_schedule(ir: SchedulingIR, result: ScheduleResult, project_start_date
                 problems.append(f"Việc {task_id} bắt đầu trước khi {dep} xong.")
     by_member: dict[str, list] = {}
     for item in result.scheduled_tasks:
-        if item.assignee_id:
-            by_member.setdefault(item.assignee_id, []).append(item)
+        item_assignees = item.assignee_ids or ([item.assignee_id] if item.assignee_id else [])
+        for member_id in item_assignees:
+            by_member.setdefault(member_id, []).append(item)
     for member_id, items in by_member.items():
         items.sort(key=lambda x: x.start_day)
         for a, b in zip(items, items[1:]):

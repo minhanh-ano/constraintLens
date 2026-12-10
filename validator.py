@@ -96,14 +96,17 @@ def validate_ir(
         member_ids.add(member.id)
 
     for task in tasks:
-        if task.assignee_id is None:
+        assigned_ids = task.effective_assignee_ids()
+        if not assigned_ids:
             if require_assignments:
                 errors.append(f"Task '{task.id}' chưa được phân công. Hãy chọn một thành viên cho task này.")
-        elif task.assignee_id not in member_ids:
-            errors.append(
-                f"Task '{task.id}' được giao cho ID '{task.assignee_id}' không có trong danh sách thành viên. "
-                "Hãy chọn một thành viên hiện có hoặc thêm người phụ trách vào danh sách thành viên."
-            )
+        else:
+            for member_id in assigned_ids:
+                if member_id not in member_ids:
+                    errors.append(
+                        f"Task '{task.id}' được giao cho ID '{member_id}' không có trong danh sách thành viên. "
+                        "Hãy chọn một thành viên hiện có hoặc thêm người phụ trách vào danh sách thành viên."
+                    )
 
     # =========================================================================
     # CHỐT CHẶN 2: Kiểm tra Tính toàn vẹn cột Kanban & WIP Limits (Kanban Integrity)
