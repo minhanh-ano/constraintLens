@@ -23,7 +23,7 @@ export function AssistantChat({ ask, onAction }: {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { from: "bot", text: "Chào bạn! Hỏi mình bằng câu thường nhé, ví dụ \"Ai làm API Backend Auth?\"." },
+    { from: "bot", text: "Chào bạn! Hỏi mình bằng câu thường nhé, ví dụ \"Ai đang ôm nhiều việc?\" hay \"Nhóm có kịp hạn không?\"." },
   ]);
   const list = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
