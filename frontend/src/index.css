@@ -1901,3 +1901,14 @@
     .pen-wordmark-pen svg { width: 5.25rem; }
   }
 }
+
+  /* Tài khoản ở góc trên: nút Google khi chưa đăng nhập, mảnh giấy tên khi đã đăng nhập */
+  .bar-google { display: flex; align-items: center; min-height: 32px; margin-left: 0.25rem; }
+  .account-chip { display: inline-flex; align-items: center; gap: 0.45rem; height: 2.4rem; padding: 0 0.75rem 0 0.3rem; margin-left: 0.25rem;
+    border-radius: 999px; background: var(--note-0); color: var(--ink); font: 600 0.85rem Lexend, system-ui, sans-serif; cursor: pointer; list-style: none;
+    box-shadow: var(--note-shadow); transform: rotate(-1deg); transition: transform 0.15s; }
+  .account-chip::-webkit-details-marker { display: none; }
+  .account-chip:hover, .account-menu[open] > .account-chip { transform: rotate(0deg) translateY(-1px); }
+  .account-chip img, .account-chip .avatar { width: 1.85rem; height: 1.85rem; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85); }
+  .account-note { background: var(--note-0); }
+  .cloud-login-hint { padding-top: 0.6rem; border-top: 1.5px dashed rgb(0 0 0 / 0.2); }
