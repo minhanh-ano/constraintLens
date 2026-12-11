@@ -83,25 +83,27 @@ def compute_working_triples_for_members(
     cần `duration` ngày làm việc thực tế mà tất cả thành viên được gán đều có mặt
     (tự động né cuối tuần / ngày lễ / ngày bận cá nhân của từng thành viên).
     """
-    # Ước lượng khoảng quét an toàn đủ chứa toàn bộ ngày làm việc + ngày nghỉ/bận
-    pto_days = sum(
+    # Ước lượng khoảng quét an toàn đủ chứa toàn bộ ngày làm việc + ngày nghỉ/bận của MỌI thành viên
+    # (tránh việc thành viên không có PTO bị cắt miền sớm trước khi việc tiên quyết của người có PTO xong).
+    all_project_pto_days = sum(
         max(0, (r.end_date - r.start_date).days + 1)
-        for member in members
-        for r in member.unavailable_ranges
+        for m in ir.members
+        for r in m.unavailable_ranges
     )
-    weekend_pad = (total_work_days // 5 + 2) * 2 if ir.work_calendar.exclude_weekends else 0
-    scan_span = total_work_days + weekend_pad + len(ir.work_calendar.holidays) + pto_days + 14
+    needed_slots = total_work_days + all_project_pto_days
+    weekend_pad = (needed_slots // 5 + 2) * 2 if ir.work_calendar.exclude_weekends else 0
+    scan_span = needed_slots + weekend_pad + len(ir.work_calendar.holidays) + all_project_pto_days + 14
     scan_end = boundary + scan_span
 
     while True:
         blocked = _members_blocked_offsets(ir, members, project_start_date, boundary, scan_end)
         work_days = [d for d in range(boundary, scan_end) if d not in blocked]
-        if len(work_days) >= total_work_days:
+        if len(work_days) >= needed_slots:
             break
-        scan_end += max(30, total_work_days)
+        scan_end += max(30, needed_slots)
 
-    # Dùng tổng số ngày làm việc của toàn dự án làm giới hạn trên cho ngày bắt đầu
-    limit_count = min(len(work_days), total_work_days)
+    # Đảm bảo miền ngày bắt đầu phủ đủ cả độ trễ do PTO của các thành viên khác trong dự án
+    limit_count = min(len(work_days), needed_slots)
     triples: list[tuple[int, int, int]] = []
     max_end = boundary + duration
     for idx in range(limit_count):

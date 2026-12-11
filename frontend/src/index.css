@@ -2086,10 +2086,13 @@
     .view-switcher > button { justify-content: center; white-space: nowrap; }
   }
   @media (max-width: 520px) {
-    /* Thanh dự án: tất cả nút gọn trong một hàng thay vì nút Chia sẻ rơi xuống dòng riêng. */
-    .app-shell .project-bar .project-bar-actions { justify-content: space-between; flex-wrap: nowrap; gap: 0.35rem; }
+    /* Thanh dự án: gọn trong viewport mobile (390px), tự xuống dòng an toàn nếu thiếu chỗ. */
+    .app-shell .project-bar .project-bar-actions { justify-content: flex-end; flex-wrap: wrap; gap: 0.3rem; }
     .app-shell .project-bar .project-counts { margin-right: auto; }
-    .app-shell .project-bar .bar-share { padding: 0 0.7rem; white-space: nowrap; flex-shrink: 0; }
+    .app-shell .project-bar .bar-group { height: 2.25rem; }
+    .app-shell .project-bar .bar-group .button,
+    .app-shell .project-bar .bar-group .guide-trigger { width: 1.9rem; height: 1.9rem; }
+    .app-shell .project-bar .bar-share { height: 2.25rem; padding: 0 0.65rem; font-size: 0.78rem; white-space: nowrap; flex-shrink: 0; }
     /* Bảng mini ở màn chào: chừa chỗ để ô "Có kịp hạn không?" không che tờ note hồng. */
     .welcome-board { min-height: 23rem; }
     .mini-note { width: 10.25rem; }

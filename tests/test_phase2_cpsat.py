@@ -282,6 +282,30 @@ class Phase2WhatIfAndRescueTests(unittest.TestCase):
         bad_res = client.post("/api/recovery/explain", json=bad_payload)
         self.assertEqual(bad_res.status_code, 422)
 
+    def test_downstream_member_without_pto_remains_feasible_after_staggered_upstream_pto(self):
+        # Regression test: M1+M2 có nhiều ngày bận/lễ/cuối tuần liên tiếp đẩy T2 sang tuần sau;
+        # M3 (không có PTO) làm T4 phụ thuộc T2 vẫn phải có đủ miền ngày để giải OPTIMAL.
+        ir = SchedulingIR(
+            project_name="Staggered PTO Horizon",
+            team_capacity=3,
+            kanban_config=KanbanConfig(stages=["Coding", "Testing"], wip_limits={"Coding": 2, "Testing": 2}),
+            members=[
+                ProjectMember(id="M1", name="An", unavailable_ranges=[DateRange(start_date=date(2026, 12, 15), end_date=date(2026, 12, 16))]),
+                ProjectMember(id="M2", name="Bình", unavailable_ranges=[DateRange(start_date=date(2026, 12, 17), end_date=date(2026, 12, 17))]),
+                ProjectMember(id="M3", name="Chi"),
+            ],
+            work_calendar=WorkCalendarConfig(exclude_weekends=True, holidays=[date(2026, 12, 18)]),
+            tasks=[
+                Task(id="T2", name="Core", duration=3, dependencies=[], kanban_stage="Coding", assignee_id="M1", assignee_ids=["M1", "M2"]),
+                Task(id="T3", name="Helper", duration=2, dependencies=[], kanban_stage="Coding", assignee_id="M2"),
+                Task(id="T4", name="QA", duration=2, dependencies=["T2", "T3"], kanban_stage="Testing", assignee_id="M3"),
+            ],
+        )
+        start = date(2026, 12, 14)
+        res = solve_schedule(ir, scheduling_mode="member", project_start_date=start)
+        self.assertEqual(res.status, "OPTIMAL")
+        self.assertEqual(verify_schedule(ir, res, project_start_date=start), [])
+
 
 if __name__ == "__main__":
     unittest.main()

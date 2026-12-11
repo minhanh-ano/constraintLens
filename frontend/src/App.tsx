@@ -711,6 +711,7 @@ export default function App() {
     const result = undoHistory(history, currentEditSnapshot());
     if (!result) return;
     setHistory(result.stack);
+    setFileMessage(null);
     applyEditSnapshot(result.value);
   }
 
@@ -718,6 +719,7 @@ export default function App() {
     const result = redoHistory(history, currentEditSnapshot());
     if (!result) return;
     setHistory(result.stack);
+    setFileMessage(null);
     applyEditSnapshot(result.value);
   }
 
