@@ -14,7 +14,10 @@ Cung cấp các API:
   - POST /api/reschedule : Lập lại lịch theo tiến độ cuối ngày đã xác nhận
 """
 
+import json
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any, Optional
 
@@ -497,4 +500,53 @@ def ai_what_if_natural_language(payload: WhatIfNLRequest):
 def ai_weekly_report(payload: WeeklyReportRequest):
     """Giai đoạn 3 AI: Tổng hợp báo cáo tiến độ tuần / tin nhắn gửi nhóm từ dữ kiện CP-SAT."""
     return generate_weekly_report(payload, api_key=_get_gemini_api_key())
+
+
+class WebhookReminderRequest(BaseModel):
+    webhook_url: str = Field(min_length=10, max_length=500, description="Discord Webhook URL")
+    message: str = Field(min_length=1, max_length=2000, description="Nội dung tin nhắn nhắc việc")
+    project_name: str = Field(default="", max_length=180)
+
+
+class WebhookReminderResponse(BaseModel):
+    sent: bool
+    detail: str
+
+
+@app.post("/api/reminders/webhook", response_model=WebhookReminderResponse)
+def send_reminder_webhook(payload: WebhookReminderRequest):
+    """Gửi tin nhắn nhắc việc sang Discord Webhook do người dùng cấu hình."""
+    url = payload.webhook_url.strip()
+    allowed_prefixes = (
+        "https://discord.com/api/webhooks/",
+        "https://discordapp.com/api/webhooks/",
+    )
+    if not url.startswith(allowed_prefixes):
+        raise HTTPException(
+            status_code=400,
+            detail="Hiện chỉ hỗ trợ Discord Webhook hợp lệ bắt đầu bằng https://discord.com/api/webhooks/.",
+        )
+    content = payload.message.strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Nội dung nhắc việc không được để trống.")
+    body = json.dumps({"content": content[:1900]}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "ConstraintLens-Reminder/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if 200 <= resp.status < 300:
+                return WebhookReminderResponse(sent=True, detail="Đã gửi tin nhắn nhắc việc sang Discord thành công.")
+            raise HTTPException(status_code=502, detail=f"Discord phản hồi mã lỗi {resp.status}.")
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Discord từ chối webhook (mã {exc.code}). Kiểm tra lại đường dẫn webhook nhé.")
+    except urllib.error.URLError:
+        raise HTTPException(status_code=502, detail="Không kết nối được tới Discord. Kiểm tra mạng hoặc thử lại sau.")
+
 

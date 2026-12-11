@@ -63,7 +63,7 @@ export function WeeklyReportDialog({ projectName, onGenerate, onClose }: WeeklyR
               <Sparkles size={17} aria-hidden="true" /> Báo cáo gửi nhóm — {projectName}
             </h2>
             <p className="helper mt-0.5">
-              Tổng hợp trực tiếp từ lịch CP-SAT hiện tại (không tự bịa ngày). Bạn có thể chỉnh sửa lại trước khi sao chép gửi nhóm.
+              Tổng hợp trực tiếp từ lịch máy tối ưu hiện tại (không tự bịa ngày). Bạn có thể chỉnh sửa lại trước khi sao chép gửi nhóm.
             </p>
           </div>
           <button type="button" className="button quiet icon-button" aria-label="Đóng hộp thoại báo cáo" onClick={() => dialog.current?.close()}>
@@ -80,7 +80,7 @@ export function WeeklyReportDialog({ projectName, onGenerate, onClose }: WeeklyR
           <button type="button" role="tab" aria-selected={tone === "report"}
             className={`button ${tone === "report" ? "primary" : ""}`}
             onClick={() => setTone("report")}>
-            Báo cáo tuần chi tiết (Markdown)
+            Bản báo cáo đầy đủ
           </button>
         </div>
 
@@ -115,7 +115,7 @@ export function WeeklyReportDialog({ projectName, onGenerate, onClose }: WeeklyR
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="helper">
-                Nguồn: {report.source === "gemini" ? "AI Gemini + dữ kiện CP-SAT" : "Tổng hợp trực tiếp từ dữ kiện CP-SAT"}
+                Nguồn: {report.source === "gemini" ? "AI Gemini + dữ kiện máy tối ưu" : "Tổng hợp trực tiếp từ dữ kiện máy tối ưu"}
               </span>
               <div className="flex gap-2">
                 <button type="button" className="button" onClick={() => dialog.current?.close()}>Đóng</button>

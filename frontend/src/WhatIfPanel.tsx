@@ -132,7 +132,7 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onAskNL, 
       <div className="section-bar">
         <div>
           <h3 id="whatif-heading" tabIndex={-1} className="section-title">
-            <InkFlask size={18} className="section-icon" /> Mô phỏng “Nếu–Thì” (What-If Sandbox)
+            <InkFlask size={18} className="section-icon" /> Thử kịch bản “Nếu–Thì”
           </h3>
           <p className="helper mt-1">
             Thử các kịch bản giả định trên bản nháp tách biệt. Dự án thật của bạn chỉ thay đổi khi bạn bấm <strong>Áp dụng kịch bản</strong>.
@@ -151,20 +151,20 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onAskNL, 
         <div className="phase3-ai-box space-y-2" role="region" aria-label="Hỏi kịch bản Nếu–Thì bằng tiếng Việt">
           <p className="text-xs font-semibold text-[var(--ink)]">
             <Sparkles size={13} className="mr-1 inline" aria-hidden="true" />
-            Hỏi nhanh bằng tiếng Việt — AI dịch tham số &amp; chạy CP-SAT thật
+            Hỏi nhanh bằng tiếng Việt — AI tự điều chỉnh &amp; chạy máy tối ưu
           </p>
           <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void runNLSimulation(); }}>
             <input
               className="control min-w-[220px] flex-1"
               maxLength={400}
               placeholder="VD: Nếu thêm 1 bạn Backend và rút ngắn T3 2 ngày thì có kịp hạn không?"
-              aria-label="Câu hỏi mô phỏng Nếu–Thì bằng tiếng Việt"
+              aria-label="Câu hỏi thử kịch bản Nếu–Thì bằng tiếng Việt"
               value={nlQuestion}
               onChange={(event) => setNlQuestion(event.target.value)}
             />
             <button type="submit" className="button primary" disabled={nlLoading || nlQuestion.trim().length < 3}>
               {nlLoading ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
-              {nlLoading ? "Đang chạy CP-SAT…" : "Hỏi & chạy CP-SAT"}
+              {nlLoading ? "Đang tính lịch…" : "Hỏi & thử kịch bản"}
             </button>
           </form>
           <div className="flex flex-wrap gap-1.5">

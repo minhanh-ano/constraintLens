@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { BrandLogo } from "./BrandLogo";
 import { PenWordmark } from "./PenWordmark";
 import { NAV_ICONS } from "./navIcons";
-import { ArrowDown, ArrowRight, Check, ChevronsLeft, ChevronsRight, CircleHelp, Cloud, CloudOff, Copy, FileDown, FileUp, Flame, FolderKanban, Image, Info, Link2, ListTodo, LoaderCircle, LogOut, Pencil, Play, Plus, Redo2, Search, Share2, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Bell, Check, ChevronsLeft, ChevronsRight, CircleHelp, Cloud, CloudOff, Compass, Copy, FileDown, FileUp, Flame, FolderKanban, History, Image, Info, Link2, ListTodo, LoaderCircle, LogOut, Pencil, Play, Plus, Redo2, Search, Share2, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
 import { InkBoard, InkCalendar, InkCompare, InkFlask, InkGantt, InkList, InkPeople, InkSchedule } from "./inkIcons";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { taskAssigneeIds } from "./assignees";
@@ -31,6 +31,10 @@ import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectE
 import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
 import { WeeklyReportDialog } from "./WeeklyReportDialog";
+import { ActivityLogDialog } from "./ActivityLogDialog";
+import { ReminderDialog } from "./ReminderDialog";
+import { OnboardingTour, hasSeenTour } from "./OnboardingTour";
+import { computeUpcomingReminders, localTodayIso } from "./reminders";
 import { DEMO_TEMPLATE, TemplateCard, buildDemoProject, templateCover } from "./templateLibrary";
 import { MemberFace } from "./memberLook";
 import { AiSparkIcon, ChecklistIcon, DoneCheckIcon, TemplateStackIcon } from "./MethodIcons";
@@ -38,7 +42,7 @@ import { AvatarPicker } from "./AvatarPicker";
 import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
 import { clearProjectLibrary, createSnapshot, deleteLibraryProject, duplicateLibraryProject, exportFileName, loadProjectLibrary, makeProjectId, parseSnapshot, storeProjectLibrary, upsertLibraryProject, type ProjectLibrary, type SaveOutcome, type SavedProject } from "./persistence";
-import type { AutoAssignResponse, KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, ProjectMember, RescueOption, RescueResponse, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, StandupProgressResponse, StandupTaskUpdate, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskDurationSuggestion, ValidateResponse, WeeklyReportResponse, WhatIfNLResponse, WhatIfRequest, WhatIfResponse, WorkCalendarConfig, Workspace } from "./types";
+import type { ActivityEntry, AutoAssignResponse, KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, ProjectMember, ReminderSettings, RescueOption, RescueResponse, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, StandupProgressResponse, StandupTaskUpdate, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskDurationSuggestion, ValidateResponse, WeeklyReportResponse, WhatIfNLResponse, WhatIfRequest, WhatIfResponse, WorkCalendarConfig, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -329,6 +333,85 @@ export default function App() {
   }
 
   const [weeklyReportOpen, setWeeklyReportOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(() => typeof window !== "undefined" && !hasSeenTour());
+  const [actorName, setActorName] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem("constraintlens.actor.v1") || "";
+    } catch {
+      return "";
+    }
+  });
+  const currentActor = actorName || cloudAuth?.user.name || members[0]?.name || "Tôi";
+  const reminderSettings: ReminderSettings = ir.reminder_settings ?? {
+    lead_days: 2,
+    browser_enabled: false,
+    discord_webhook_url: "",
+  };
+  const upcomingReminders = computeUpcomingReminders(
+    ir,
+    plans.accepted,
+    reminderSettings.lead_days,
+    localTodayIso(),
+    calendar.target_deadline_date || null,
+  );
+  const notifiedKeyRef = useRef("");
+
+  function changeActorName(nextName: string) {
+    setActorName(nextName);
+    try {
+      globalThis.localStorage?.setItem("constraintlens.actor.v1", nextName);
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn localStorage
+    }
+  }
+
+  function appendActivityEntry(log: ActivityEntry[] | undefined, action: string): ActivityEntry[] {
+    const entry: ActivityEntry = {
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      actor: currentActor,
+      action,
+      created_at: new Date().toISOString(),
+    };
+    return [entry, ...(log ?? [])].slice(0, 100);
+  }
+
+  function recordActivityOnly(action: string) {
+    setProject((current) => ({
+      ...current,
+      ir: { ...current.ir, activity_log: appendActivityEntry(current.ir.activity_log, action) },
+      dirty: true,
+    }));
+  }
+
+  function updateReminderSettings(patch: Partial<ReminderSettings>) {
+    setProject((current) => ({
+      ...current,
+      ir: {
+        ...current.ir,
+        reminder_settings: {
+          ...(current.ir.reminder_settings ?? { lead_days: 2, browser_enabled: false, discord_webhook_url: "" }),
+          ...patch,
+        },
+      },
+      dirty: true,
+    }));
+  }
+
+  useEffect(() => {
+    if (!reminderSettings.browser_enabled || upcomingReminders.length === 0) return;
+    if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
+    const key = `${activeProjectId}:${localTodayIso()}:${upcomingReminders.map((r) => r.id).join(",")}`;
+    if (notifiedKeyRef.current === key) return;
+    notifiedKeyRef.current = key;
+    const first = upcomingReminders[0];
+    new Notification(`Nhắc việc · ${ir.project_name}`, {
+      body: upcomingReminders.length > 1
+        ? `${first.title}: ${first.detail} (+${upcomingReminders.length - 1} mốc khác)`
+        : `${first.title}: ${first.detail}`,
+    });
+  }, [activeProjectId, ir.project_name, reminderSettings.browser_enabled, upcomingReminders]);
 
   function askAssistant(message: string) {
     const start = accepted?.calendar.project_start_date;
@@ -990,12 +1073,15 @@ export default function App() {
     setRescueError("");
   }
 
-  function changeProject(update: (current: SchedulingIR) => SchedulingIR, affectsSchedule = true) {
+  function changeProject(update: (current: SchedulingIR) => SchedulingIR, affectsSchedule = true, logAction?: string) {
     setHistory((current) => pushHistory(current, currentEditSnapshot()));
     editVersion.current += 1;
     invalidateProposal();
     setProject((current) => {
-      const next = update(current.ir);
+      const updatedIr = update(current.ir);
+      const next = logAction
+        ? { ...updatedIr, activity_log: appendActivityEntry(updatedIr.activity_log, logAction) }
+        : updatedIr;
       // Giữ mã đã dùng kể cả khi công việc không còn trong danh sách hiện tại.
       const newIds = next.tasks.map(({ id }) => id).filter((id) => !current.usedTaskIds.has(id));
       return {
@@ -1260,7 +1346,11 @@ export default function App() {
     } while (members.some((member) => member.id === id));
     // Tên người Việt luôn viết hoa chữ đầu mỗi từ: "bình an" -> "Bình An" (giữ nguyên các chữ khác).
     const tidy = niceName(name);
-    changeProject((current) => ({ ...current, members: [...(current.members ?? []), { id, name: tidy, skills: [], unavailable_ranges: [] }] }));
+    changeProject(
+      (current) => ({ ...current, members: [...(current.members ?? []), { id, name: tidy, skills: [], unavailable_ranges: [] }] }),
+      true,
+      `Thêm thành viên "${tidy}" vào nhóm`,
+    );
   }
 
   function updateMember(id: string, patch: Partial<ProjectMember>) {
@@ -1486,6 +1576,16 @@ export default function App() {
     if (patch.status && patch.status !== (task.status ?? "To Do")) {
       setEntries((current) => { const next = new Map(current); next.delete(task.id); return next; });
     }
+    const memberMap = new Map(members.map((m) => [m.id, m.name]));
+    const logParts: string[] = [];
+    if (patch.status && patch.status !== (task.status ?? "To Do")) {
+      const label = patch.status === "Done" ? "Xong" : patch.status === "Doing" ? "Đang làm" : "Cần làm";
+      logParts.push(`Chuyển "${task.id} ${task.name}" sang ${label}`);
+    }
+    if ("assignee_id" in patch && (patch.assignee_id ?? null) !== (task.assignee_id ?? null)) {
+      const nextName = patch.assignee_id ? (memberMap.get(patch.assignee_id) ?? patch.assignee_id) : "Chưa phân công";
+      logParts.push(`Giao "${task.id} ${task.name}" cho ${nextName}`);
+    }
     changeProject((current) => {
       const target = current.tasks[index];
       if (!target) return current;
@@ -1506,7 +1606,7 @@ export default function App() {
         ...current,
         tasks: current.tasks.map((item, taskIndex) => taskIndex === index ? { ...item, ...patch } : item),
       };
-    }, affectsSchedule);
+    }, affectsSchedule, logParts.join(" · ") || undefined);
   }
 
   function protectTaskIdentity(task: Task) {
@@ -1521,7 +1621,11 @@ export default function App() {
       return `Mã ${updated.id} đã từng được dùng trong dự án. Hãy chọn mã khác.`;
     }
     if (editing === "new") {
-      changeProject((current) => ({ ...current, tasks: [...current.tasks, updated] }));
+      changeProject(
+        (current) => ({ ...current, tasks: [...current.tasks, updated] }),
+        true,
+        `Thêm công việc "${updated.id} · ${updated.name}" (${updated.duration} ngày)`,
+      );
       return;
     }
     if (!original || completed.has(original.id) || (updated.id !== original.id && protectTaskIdentity(original))) return;
@@ -1531,7 +1635,11 @@ export default function App() {
       JSON.stringify(taskAssigneeIds(updated)) !== JSON.stringify(taskAssigneeIds(original)) ||
       JSON.stringify(updated.required_skills ?? []) !== JSON.stringify(original.required_skills ?? []) ||
       JSON.stringify(updated.dependencies) !== JSON.stringify(original.dependencies);
-    if (!affectsSchedule && (updated.status ?? "To Do") === (original.status ?? "To Do")) return;
+    const detailsChanged = (updated.notes ?? "") !== (original.notes ?? "") ||
+      JSON.stringify(updated.links ?? []) !== JSON.stringify(original.links ?? []) ||
+      JSON.stringify(updated.checklist ?? []) !== JSON.stringify(original.checklist ?? []) ||
+      JSON.stringify(updated.comments ?? []) !== JSON.stringify(original.comments ?? []);
+    if (!affectsSchedule && !detailsChanged && (updated.status ?? "To Do") === (original.status ?? "To Do")) return;
 
     const sameStatus = (updated.status ?? "To Do") === (original.status ?? "To Do");
     if (!sameStatus || original.id !== updated.id) setEntries((current) => {
@@ -1541,6 +1649,16 @@ export default function App() {
       if (previous !== undefined && sameStatus) next.set(updated.id, previous);
       return next;
     });
+    const detailNotes: string[] = [];
+    if ((updated.comments?.length ?? 0) > (original.comments?.length ?? 0)) detailNotes.push("thêm bình luận");
+    if (JSON.stringify(updated.checklist ?? []) !== JSON.stringify(original.checklist ?? [])) detailNotes.push("cập nhật checklist");
+    if (JSON.stringify(updated.links ?? []) !== JSON.stringify(original.links ?? [])) detailNotes.push("cập nhật link tài liệu");
+    if ((updated.notes ?? "") !== (original.notes ?? "")) detailNotes.push("sửa ghi chú");
+    const actionLabel = affectsSchedule
+      ? `Chỉnh sửa công việc "${updated.id} · ${updated.name}"`
+      : detailNotes.length
+        ? `Cập nhật "${updated.id} · ${updated.name}" (${detailNotes.join(", ")})`
+        : `Đổi trạng thái "${updated.id} · ${updated.name}"`;
     changeProject((current) => {
       const renamed = original.id !== updated.id && !current.tasks.some((task, index) => index !== editing && task.id === original.id);
       const tasks = current.tasks.map((task, index) => {
@@ -1549,7 +1667,7 @@ export default function App() {
         return { ...next, dependencies: next.dependencies.map((id) => id === original.id ? updated.id : id) };
       });
       return { ...current, tasks };
-    }, affectsSchedule);
+    }, affectsSchedule, actionLabel);
   }
 
   function removeTask(index: number) {
@@ -1565,7 +1683,7 @@ export default function App() {
         dependencies: task.dependencies.filter((dependency) => dependency !== id),
       }));
       return { ...current, tasks };
-    });
+    }, true, `Xóa công việc "${task.id} · ${task.name}"`);
     if (ir.tasks.length === 1) {
       setTaskStepConfirmed(false);
       setTeamStepConfirmed(false);
@@ -1668,6 +1786,7 @@ export default function App() {
               if (activeRequest.current || !canAccept) return;
               dispatchPlan({ type: "accept" });
               editVersion.current += 1;
+              recordActivityOnly(`Chấp nhận lịch dự án (xong ngày ${proposal.plan.calendar.final_work_date ? formatDate(proposal.plan.calendar.final_work_date) : "chưa rõ"})`);
               const message = { message: "Đã chấp nhận lịch.", errors: [] };
               setFeedback(fromProgress ? null : message);
               setProgressFeedback(fromProgress ? message : null);
@@ -1861,6 +1980,22 @@ export default function App() {
               <button type="button" className="button quiet bar-button" onClick={redo} disabled={history.future.length === 0}
                 aria-label="Làm lại" title="Làm lại (Ctrl+Y)">
                 <Redo2 size={15} aria-hidden="true" />
+              </button>
+              </div>
+              <div className="bar-group" role="group" aria-label="Cộng tác và nhắc việc">
+              <button type="button" className="button quiet bar-button reminder-bar-button" onClick={() => setReminderOpen(true)}
+                aria-label={`Nhắc việc tự động${upcomingReminders.length ? ` (${upcomingReminders.length} mốc sắp tới)` : ""}`}
+                title="Nhắc việc tự động qua trình duyệt, Zalo, Email, Discord">
+                <Bell size={15} aria-hidden="true" />
+                {upcomingReminders.length > 0 && <span className="reminder-badge">{upcomingReminders.length}</span>}
+              </button>
+              <button type="button" className="button quiet bar-button" onClick={() => setActivityOpen(true)}
+                aria-label="Lịch sử thay đổi của nhóm" title="Lịch sử thay đổi (ai vừa đổi gì)">
+                <History size={15} aria-hidden="true" />
+              </button>
+              <button type="button" className="button quiet bar-button" onClick={() => setTourOpen(true)}
+                aria-label="Tour hướng dẫn 5 bước" title="Xem lại tour hướng dẫn 5 bước">
+                <Compass size={15} aria-hidden="true" />
               </button>
               </div>
               <div className="bar-group" role="group" aria-label="File dự án">
@@ -2197,7 +2332,7 @@ export default function App() {
                 <section className="panel section-pad space-y-3" aria-labelledby="setup-team-step-heading">
                   <div>
                     <h3 id="setup-team-step-heading" tabIndex={-1} className="section-title"><InkPeople size={18} className="section-icon" /> Thành viên, kỹ năng &amp; ngày bận</h3>
-                    <p className="helper mt-1">Bấm icon lịch trên mỗi thành viên để gắn kỹ năng (Frontend, Backend, Design, QA…) và khai báo ngày bận riêng.</p>
+                    <p className="helper mt-1">Bấm nút <strong>Kỹ năng &amp; ngày bận</strong> trên mỗi thành viên để gắn vai trò (Frontend, Backend, Design, QA…) và khai báo ngày bận riêng.</p>
                   </div>
                   <Members key={instance} members={members} tasks={ir.tasks} onAdd={addMember}
                     onUpdateMember={updateMember} onAvatar={changeMemberAvatar}
@@ -2270,7 +2405,7 @@ export default function App() {
                 <button type="button" aria-pressed={planningView === "timeline"} className="view-tab"
                   onClick={() => setPlanningView("timeline")}><InkGantt size={20} /> Lịch</button>
                 <button type="button" aria-pressed={planningView === "whatif"} className="view-tab"
-                  onClick={() => setPlanningView("whatif")}><InkFlask size={20} /> Mô phỏng Nếu–Thì</button>
+                  onClick={() => setPlanningView("whatif")}><InkFlask size={20} /> Thử kịch bản</button>
               </div>
               {planningView === "board" && (
                 <label className="board-search">
@@ -2514,7 +2649,7 @@ export default function App() {
         </div>
       </main>
       {editedTask && (
-        <TaskDialog task={editedTask} tasks={ir.tasks} members={members} projectName={ir.project_name}
+        <TaskDialog task={editedTask} tasks={ir.tasks} members={members} currentActor={currentActor} projectName={ir.project_name}
           onSuggestDuration={(input) => post<TaskDurationSuggestion>("/api/planning/duration", input)}
           onBreakdownTask={(input: TaskBreakdownRequest) => post<TaskBreakdownResponse>("/api/ai/breakdown", input)}
           onReplaceWithSubtasks={typeof editing === "number" && !protectTaskIdentity(editedTask)
@@ -2530,6 +2665,46 @@ export default function App() {
           projectName={ir.project_name}
           onGenerate={generateWeeklyReport}
           onClose={() => setWeeklyReportOpen(false)}
+        />
+      )}
+      {reminderOpen && (
+        <ReminderDialog
+          projectName={ir.project_name}
+          hasAcceptedPlan={Boolean(accepted)}
+          items={upcomingReminders}
+          settings={reminderSettings}
+          onUpdateSettings={updateReminderSettings}
+          onSendWebhook={(webhook_url, message) =>
+            post<{ sent: boolean; detail: string }>("/api/reminders/webhook", {
+              webhook_url,
+              message,
+              project_name: ir.project_name,
+            })}
+          onClose={() => setReminderOpen(false)}
+        />
+      )}
+      {activityOpen && (
+        <ActivityLogDialog
+          entries={ir.activity_log ?? []}
+          members={members}
+          currentActor={currentActor}
+          onChangeActor={changeActorName}
+          onClear={() => setProject((current) => ({ ...current, ir: { ...current.ir, activity_log: [] }, dirty: true }))}
+          onClose={() => setActivityOpen(false)}
+        />
+      )}
+      {tourOpen && (
+        <OnboardingTour
+          onJump={(target) => {
+            if (target === "setup") goTo("setup", "setup-team-step-heading");
+            else if (target === "board") goToBoard();
+            else if (target === "timeline") goToTimeline();
+            else {
+              setPlanningView("whatif");
+              goTo("planning", "whatif-heading");
+            }
+          }}
+          onClose={() => setTourOpen(false)}
         />
       )}
     </div>
