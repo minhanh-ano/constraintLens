@@ -8,7 +8,7 @@ import { AvatarPicker } from "./AvatarPicker";
 import { formatDate, parseDateInput } from "./calendar";
 import type { EditableTask } from "./draft";
 import { MemberFace, memberTone } from "./memberLook";
-import type { DateRange, KanbanStatus, MemberAvatar, ProjectMember, Task, TaskDurationSuggestion } from "./types";
+import type { DateRange, KanbanStatus, MemberAvatar, ProjectMember, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskDurationSuggestion } from "./types";
 
 const SKILL_PRESETS = ["Design", "Frontend", "Backend", "Testing", "QA", "DevOps"] as const;
 
@@ -781,7 +781,7 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
   );
 }
 
-export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], draftReview, planningOnly, lockId, projectName, onSuggestDuration, onSave, onRemove, onClose }: {
+export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], draftReview, planningOnly, lockId, projectName, onSuggestDuration, onBreakdownTask, onReplaceWithSubtasks, onSave, onRemove, onClose }: {
   task: T;
   tasks: T[];
   members?: ProjectMember[];
@@ -790,6 +790,8 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   lockId?: boolean;
   projectName?: string;
   onSuggestDuration?: (input: { project_name: string; task_name: string; category: string; prerequisites: string[] }) => Promise<TaskDurationSuggestion>;
+  onBreakdownTask?: (input: TaskBreakdownRequest) => Promise<TaskBreakdownResponse>;
+  onReplaceWithSubtasks?: (subtasks: SubtaskDraft[]) => void;
   onSave: (updated: T, review: { duration: boolean; dependencies: boolean }) => string | void;
   onRemove?: () => void;
   onClose: () => void;
@@ -804,6 +806,10 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   const [durationSuggestion, setDurationSuggestion] = useState<TaskDurationSuggestion | null>(null);
   const [suggestionLoading, setSuggestionLoading] = useState(false);
   const [suggestionError, setSuggestionError] = useState("");
+  const [breakdown, setBreakdown] = useState<TaskBreakdownResponse | null>(null);
+  const [breakdownDrafts, setBreakdownDrafts] = useState<SubtaskDraft[]>([]);
+  const [breakdownLoading, setBreakdownLoading] = useState(false);
+  const [breakdownError, setBreakdownError] = useState("");
   const dependencies = new Map(tasks.filter((item) => item !== task).map((item) => [item.id, item.name]));
   const dependencyOptions = new Set([...dependencies.keys(), ...fields.dependencies]);
   const sharesId = tasks.some((item) => item !== task && item.id === task.id);
@@ -823,6 +829,36 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   function validationProps(field: NonNullable<typeof error>["field"]) {
     return { name: field, "aria-invalid": error?.field === field || undefined,
       "aria-describedby": error?.field === field ? "task-field-error" : undefined };
+  }
+
+  async function runBreakdown() {
+    if (!onBreakdownTask || breakdownLoading) return;
+    const trimmedName = fields.name.trim();
+    if (!trimmedName) {
+      setBreakdownError("Nhập tên công việc trước khi nhờ AI gợi ý kỹ năng và chia nhỏ việc.");
+      return;
+    }
+    setBreakdownLoading(true);
+    setBreakdownError("");
+    setBreakdown(null);
+    try {
+      const parsedDays = Number(duration.trim());
+      const availableSkills = [...new Set(members.flatMap((m) => m.skills ?? []))];
+      const res = await onBreakdownTask({
+        task_name: trimmedName,
+        duration: Number.isInteger(parsedDays) && parsedDays >= 1 ? parsedDays : 3,
+        category: taskCategory(fields).trim() || "Coding",
+        project_name: projectName?.trim() || "Dự án mới",
+        available_skills: availableSkills,
+        existing_task_names: tasks.filter((t) => t !== task).map((t) => t.name).filter(Boolean),
+      });
+      setBreakdown(res);
+      setBreakdownDrafts(res.subtasks);
+    } catch (failure) {
+      setBreakdownError(failure instanceof Error ? failure.message : "Chưa lấy được gợi ý chia nhỏ việc.");
+    } finally {
+      setBreakdownLoading(false);
+    }
   }
 
   async function suggestDuration() {
@@ -946,7 +982,16 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
           </label>
           {!draftReview && (
             <fieldset className="space-y-1.5">
-              <legend className="text-xs font-semibold text-[var(--ink)]">Kỹ năng cần có (tùy chọn, dùng cho tự động phân công)</legend>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <legend className="text-xs font-semibold text-[var(--ink)]">Kỹ năng cần có (tùy chọn, dùng cho tự động phân công)</legend>
+                {onBreakdownTask && (
+                  <button type="button" className="button quiet text-xs" disabled={breakdownLoading || !fields.name.trim()}
+                    onClick={() => void runBreakdown()}>
+                    {breakdownLoading ? <LoaderCircle size={13} className="busy-icon" aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />}
+                    {breakdownLoading ? "Đang gợi ý…" : "AI gợi ý kỹ năng & chia nhỏ việc"}
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1">
                 {SKILL_PRESETS.map((skill) => {
                   const req = ("required_skills" in fields && Array.isArray(fields.required_skills) ? fields.required_skills : []) as string[];
@@ -962,6 +1007,58 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
                   );
                 })}
               </div>
+              {breakdownError && <p className="date-error" role="alert">{breakdownError}</p>}
+              {breakdown && (
+                <div className="phase3-ai-box space-y-2 mt-2" role="region" aria-label="Bản nháp gợi ý kỹ năng và chia nhỏ công việc">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-[var(--ink)]">
+                      <strong>Gợi ý kỹ năng:</strong> {breakdown.suggested_skills.join(", ") || "Không có"}
+                    </p>
+                    <button type="button" className="button text-xs"
+                      onClick={() => setFields({ ...fields, required_skills: breakdown.suggested_skills })}>
+                      Dùng kỹ năng này
+                    </button>
+                  </div>
+                  <p className="helper">{breakdown.reason}</p>
+                  {onReplaceWithSubtasks && breakdownDrafts.length > 0 && (
+                    <div className="space-y-1.5 border-t border-[var(--line)] pt-2">
+                      <p className="text-xs font-semibold text-[var(--ink)]">
+                        Bản nháp chia nhỏ ({breakdownDrafts.length} việc — sửa trực tiếp trước khi áp dụng):
+                      </p>
+                      <ul className="space-y-1.5">
+                        {breakdownDrafts.map((sub, idx) => (
+                          <li key={idx} className="flex flex-wrap items-center gap-1.5">
+                            <input className="control min-w-[160px] flex-1 text-xs" value={sub.name}
+                              aria-label={`Tên việc nhỏ ${idx + 1}`}
+                              onChange={(event) => setBreakdownDrafts((cur) => cur.map((item, i) => i === idx ? { ...item, name: event.target.value } : item))} />
+                            <input type="number" min={1} max={30} className="control w-16 text-xs tabular-nums" value={sub.duration}
+                              aria-label={`Số ngày việc nhỏ ${idx + 1}`}
+                              onChange={(event) => {
+                                const v = Math.max(1, Number(event.target.value) || 1);
+                                setBreakdownDrafts((cur) => cur.map((item, i) => i === idx ? { ...item, duration: v } : item));
+                              }} />
+                            <span className="text-[11px] text-[var(--pencil)]">ngày</span>
+                            {breakdownDrafts.length > 1 && (
+                              <button type="button" className="button quiet icon-button" aria-label={`Bỏ việc nhỏ ${idx + 1}`}
+                                onClick={() => setBreakdownDrafts((cur) => cur.filter((_, i) => i !== idx))}>
+                                <X size={13} aria-hidden="true" />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="flex flex-wrap justify-end gap-2 pt-1">
+                        <button type="button" className="button text-xs" onClick={() => { setBreakdown(null); setBreakdownDrafts([]); }}>Đóng nháp</button>
+                        <button type="button" className="button primary text-xs"
+                          disabled={breakdownDrafts.some((s) => !s.name.trim())}
+                          onClick={() => { onReplaceWithSubtasks(breakdownDrafts); dialog.current?.close(); }}>
+                          Thay bằng {breakdownDrafts.length} việc nhỏ
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </fieldset>
           )}
           {draftReview?.duration && (

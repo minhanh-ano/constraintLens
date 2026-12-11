@@ -437,3 +437,89 @@ export interface RescueResponse {
   options: RescueOption[];
 }
 
+// ============================================================================
+// 5. PHASE 3: AI BREAKDOWN, STANDUP PROGRESS, NATURAL-LANGUAGE WHAT-IF & REPORT
+// ============================================================================
+
+export type AISource = "gemini" | "rule";
+
+export interface SubtaskDraft {
+  name: string;
+  duration: number;
+  required_skills: string[];
+  depends_on_previous: boolean;
+}
+
+export interface TaskBreakdownRequest {
+  task_name: string;
+  duration: number;
+  category: string;
+  project_name: string;
+  available_skills: string[];
+  existing_task_names: string[];
+}
+
+export interface TaskBreakdownResponse {
+  suggested_skills: string[];
+  subtasks: SubtaskDraft[];
+  reason: string;
+  source: AISource;
+}
+
+export interface StandupTaskUpdate {
+  task_id: string;
+  task_name: string;
+  suggested_status: KanbanStatus;
+  actual_finish_date: string | null;
+  remaining_duration: number | null;
+  confidence: "high" | "medium";
+  evidence: string;
+}
+
+export interface StandupProgressRequest {
+  ir: SchedulingIR;
+  calendar: ProjectCalendar;
+  as_of_date: string;
+  note_text: string;
+  locked_task_ids: string[];
+}
+
+export interface StandupProgressResponse {
+  updates: StandupTaskUpdate[];
+  unmatched_notes: string[];
+  summary: string;
+  source: AISource;
+}
+
+export interface WhatIfNLRequest {
+  ir: SchedulingIR;
+  calendar: ProjectCalendar;
+  question: string;
+  time_limit_sec?: number;
+}
+
+export interface WhatIfNLResponse {
+  question: string;
+  interpreted_changes: string[];
+  explanation: string;
+  simulation: WhatIfResponse;
+  source: AISource;
+}
+
+export interface WeeklyReportRequest {
+  ir: SchedulingIR;
+  calendar: ProjectCalendar;
+  scheduled_tasks: ScheduledTask[];
+  completed_tasks: CompletedTask[];
+  tone: "messenger" | "report";
+}
+
+export interface WeeklyReportResponse {
+  title: string;
+  markdown: string;
+  highlights: string[];
+  risks: string[];
+  source: AISource;
+}
+
+

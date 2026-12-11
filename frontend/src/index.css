@@ -2397,6 +2397,11 @@
   .late-note .rescue-options-title { font-size: 0.875rem; }
   .late-note .rescue-option-card { border: 0; border-radius: 2px; background: #fff; box-shadow: 0 6px 10px -8px rgb(60 40 10 / 0.5); }
 
+  .phase3-ai-box {
+    padding: 0.75rem 0.9rem; border: 1px dashed var(--line-strong); border-radius: 8px;
+    background: var(--inset);
+  }
+
   @media (max-width: 640px) {
     .proposal.panel { padding: 1.5rem 1rem 1.25rem; }
     .proposal-actions { width: 100%; }

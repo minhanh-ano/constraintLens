@@ -30,6 +30,7 @@ import type { AssistantReply } from "./AssistantChat";
 import { Kanban, Members, TaskDialog, TaskTable, taskCategory } from "./ProjectEditor";
 import { Schedule } from "./Schedule";
 import { WhatIfPanel } from "./WhatIfPanel";
+import { WeeklyReportDialog } from "./WeeklyReportDialog";
 import { DEMO_TEMPLATE, TemplateCard, buildDemoProject, templateCover } from "./templateLibrary";
 import { MemberFace } from "./memberLook";
 import { AiSparkIcon, ChecklistIcon, DoneCheckIcon, TemplateStackIcon } from "./MethodIcons";
@@ -37,7 +38,7 @@ import { AvatarPicker } from "./AvatarPicker";
 import { CloudError, cloudApi, contentKey, linkedIdFromUrl, loadAuth, loadGoogleIdentity, loadLink, shareUrl, showLinkInAddressBar, storeAuth, storeLink, type CloudAuth, type CloudLink, type CloudStatus, type ProjectSummary } from "./cloud";
 import { emptyHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from "./history";
 import { clearProjectLibrary, createSnapshot, deleteLibraryProject, duplicateLibraryProject, exportFileName, loadProjectLibrary, makeProjectId, parseSnapshot, storeProjectLibrary, upsertLibraryProject, type ProjectLibrary, type SaveOutcome, type SavedProject } from "./persistence";
-import type { AutoAssignResponse, KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, ProjectMember, RescueOption, RescueResponse, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, Task, TaskDurationSuggestion, ValidateResponse, WhatIfRequest, WhatIfResponse, WorkCalendarConfig, Workspace } from "./types";
+import type { AutoAssignResponse, KanbanStatus, MemberAvatar, PresetsMap, ProgressSnapshot, ProjectCalendar, ProjectMember, RescueOption, RescueResponse, RescheduleRequest, RescheduleResult, SchedulingIR, SolveRequest, SolveResponse, StandupProgressResponse, StandupTaskUpdate, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskDurationSuggestion, ValidateResponse, WeeklyReportResponse, WhatIfNLResponse, WhatIfRequest, WhatIfResponse, WorkCalendarConfig, Workspace } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 
@@ -326,6 +327,8 @@ export default function App() {
       setWorkspace(view);
     }
   }
+
+  const [weeklyReportOpen, setWeeklyReportOpen] = useState(false);
 
   function askAssistant(message: string) {
     const start = accepted?.calendar.project_start_date;
@@ -1389,6 +1392,92 @@ export default function App() {
     setFileMessage({ tone: "success", text: `Đã áp dụng kịch bản mô phỏng (${summary}) Bấm Lập lịch lại để cập nhật lịch.` });
   }
 
+  function replaceTaskWithSubtasks(index: number, drafts: SubtaskDraft[]) {
+    const original = ir.tasks[index];
+    if (!original || completed.has(original.id) || drafts.length === 0) return;
+    changeProject((current) => {
+      const target = current.tasks[index];
+      if (!target) return current;
+      const taken = new Set([...usedTaskIds, ...current.tasks.map((t) => t.id)]);
+      let nextNum = current.tasks.length + 1;
+      const created: Task[] = [];
+      for (let i = 0; i < drafts.length; i += 1) {
+        const sub = drafts[i];
+        while (taken.has(`T${nextNum}`)) nextNum += 1;
+        const id = `T${nextNum}`;
+        taken.add(id);
+        const deps = i === 0 || !sub.depends_on_previous
+          ? [...target.dependencies]
+          : [created[i - 1].id];
+        created.push({
+          id,
+          name: sub.name.trim(),
+          duration: Math.max(1, sub.duration),
+          dependencies: deps,
+          kanban_stage: target.kanban_stage,
+          category: taskCategory(target),
+          status: "To Do",
+          assignee_id: target.assignee_id ?? null,
+          assignee_ids: target.assignee_ids ? [...target.assignee_ids] : [],
+          required_skills: sub.required_skills.length > 0 ? [...sub.required_skills] : [...(target.required_skills ?? [])],
+        });
+      }
+      const lastId = created[created.length - 1].id;
+      const replaced = [
+        ...current.tasks.slice(0, index),
+        ...created,
+        ...current.tasks.slice(index + 1),
+      ].map((t) => (
+        t.dependencies.includes(target.id)
+          ? { ...t, dependencies: [...new Set(t.dependencies.map((d) => d === target.id ? lastId : d))] }
+          : t
+      ));
+      return { ...current, tasks: replaced };
+    });
+    setFileMessage({ tone: "success", text: `Đã chia "${original.name}" thành ${drafts.length} việc nhỏ và nối lại các phụ thuộc.` });
+  }
+
+  function applyStandupUpdates(updates: StandupTaskUpdate[]) {
+    if (!updates.length) return;
+    const byId = new Map(updates.map((u) => [u.task_id, u]));
+    changeProject((current) => ({
+      ...current,
+      tasks: current.tasks.map((task) => {
+        const upd = byId.get(task.id);
+        if (!upd || completed.has(task.id)) return task;
+        return { ...task, status: upd.suggested_status };
+      }),
+    }), false);
+    setEntries((current) => {
+      const next = new Map(current);
+      for (const upd of updates) {
+        if (completed.has(upd.task_id)) continue;
+        if (upd.suggested_status === "Done" && upd.actual_finish_date) {
+          next.set(upd.task_id, formatDate(upd.actual_finish_date));
+        } else if (upd.suggested_status === "Doing" && upd.remaining_duration) {
+          next.set(upd.task_id, String(upd.remaining_duration));
+        }
+      }
+      return next;
+    });
+    setFileMessage({ tone: "success", text: `Đã điền nháp ${updates.length} cập nhật tiến độ từ ghi chú. Kiểm tra lại rồi bấm Xếp lại lịch nhé.` });
+  }
+
+  function generateWeeklyReport(tone: "messenger" | "report") {
+    const activePlan = proposal?.plan ?? accepted;
+    const safeCalendar: ProjectCalendar = {
+      project_start_date: calendar.project_start_date || activePlan?.calendar.project_start_date || todayIso(),
+      target_deadline_date: calendar.target_deadline_date || activePlan?.calendar.target_deadline_date || null,
+    };
+    return post<WeeklyReportResponse>("/api/ai/weekly-report", {
+      ir,
+      calendar: safeCalendar,
+      scheduled_tasks: activePlan?.scheduledTasks ?? [],
+      completed_tasks: activePlan?.recovery?.completed_tasks ?? [],
+      tone,
+    });
+  }
+
   function updateTask(index: number, patch: Partial<Task>, affectsSchedule = true) {
     const task = ir.tasks[index];
     if (completed.has(task.id)) return;
@@ -1592,6 +1681,7 @@ export default function App() {
           <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date}
             workCalendar={ir.work_calendar}
             projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
+            onOpenWeeklyReport={() => setWeeklyReportOpen(true)}
             onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
         </>}
       </section>
@@ -2299,6 +2389,7 @@ export default function App() {
                     <Schedule plan={accepted} members={members} deadline={acceptedDeadline ?? null}
                       workCalendar={ir.work_calendar}
                       projectName={ir.project_name} memberFilter={memberFilter} criticalOnly={criticalOnly}
+                      onOpenWeeklyReport={() => setWeeklyReportOpen(true)}
                       onExportNotice={(text) => setFileMessage({ tone: "success", text })} />
                   </section>
                 ) : !proposal && (
@@ -2315,6 +2406,7 @@ export default function App() {
                 calendar={calendar}
                 lockedTaskIds={lockedTasks}
                 onSimulate={(req: WhatIfRequest) => post<WhatIfResponse>("/api/what-if", req)}
+                onAskNL={(question: string) => post<WhatIfNLResponse>("/api/ai/what-if-nl", { ir, calendar, question })}
                 onApply={applyWhatIfScenario}
               />
             )}
@@ -2394,6 +2486,11 @@ export default function App() {
                 const index = ir.tasks.findIndex((task) => task.id === id);
                 if (index >= 0) updateTask(index, { status }, false);
               }}
+              onParseStandup={(note_text, as_of_date) => post<StandupProgressResponse>("/api/ai/standup-progress", {
+                ir, calendar, as_of_date, note_text, locked_task_ids: [...lockedTasks],
+              })}
+              onApplyStandup={applyStandupUpdates}
+              onOpenWeeklyReport={() => setWeeklyReportOpen(true)}
               onOpenSetup={() => goTo("setup", "source-heading")}
               onRequest={(solve) => void requestRecovery(solve)} />
             {accepted && (proposal?.source === "progress" || comparisonPair(plans)) && <section aria-labelledby="recovery-comparison-heading" className="space-y-3">
@@ -2410,10 +2507,21 @@ export default function App() {
       {editedTask && (
         <TaskDialog task={editedTask} tasks={ir.tasks} members={members} projectName={ir.project_name}
           onSuggestDuration={(input) => post<TaskDurationSuggestion>("/api/planning/duration", input)}
+          onBreakdownTask={(input: TaskBreakdownRequest) => post<TaskBreakdownResponse>("/api/ai/breakdown", input)}
+          onReplaceWithSubtasks={typeof editing === "number" && !protectTaskIdentity(editedTask)
+            ? (drafts) => replaceTaskWithSubtasks(editing, drafts)
+            : undefined}
           onSave={saveTask} planningOnly={workspace !== "recovery"}
           lockId={typeof editing === "number" && protectTaskIdentity(editedTask)}
           onRemove={typeof editing === "number" && !protectTaskIdentity(editedTask) ? () => removeTask(editing) : undefined}
           onClose={() => setEditing(null)} />
+      )}
+      {weeklyReportOpen && (
+        <WeeklyReportDialog
+          projectName={ir.project_name}
+          onGenerate={generateWeeklyReport}
+          onClose={() => setWeeklyReportOpen(false)}
+        />
       )}
     </div>
   );

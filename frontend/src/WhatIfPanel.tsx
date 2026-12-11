@@ -1,21 +1,22 @@
 import { useState } from "react";
-import { Check, FlaskConical, LoaderCircle, RotateCcw } from "lucide-react";
+import { Check, FlaskConical, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
 import { InkFlask } from "./inkIcons";
 import { formatDate } from "./calendar";
 import { comparePlans } from "./comparison";
 import { ComparisonTimeline } from "./ComparisonTimeline";
 import type { Plan } from "./plans";
-import type { ProjectCalendar, ProjectMember, SchedulingIR, WhatIfRequest, WhatIfResponse } from "./types";
+import type { ProjectCalendar, ProjectMember, SchedulingIR, WhatIfNLResponse, WhatIfRequest, WhatIfResponse } from "./types";
 
 interface WhatIfPanelProps {
   ir: SchedulingIR;
   calendar: ProjectCalendar;
   lockedTaskIds: ReadonlySet<string>;
   onSimulate: (request: WhatIfRequest) => Promise<WhatIfResponse>;
+  onAskNL?: (question: string) => Promise<WhatIfNLResponse>;
   onApply: (simulatedIr: SchedulingIR, summary: string) => void;
 }
 
-export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }: WhatIfPanelProps) {
+export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onAskNL, onApply }: WhatIfPanelProps) {
   const members = ir.members ?? [];
   const unlockedTasks = ir.tasks.filter((task) => !lockedTaskIds.has(task.id) && task.status !== "Done");
   const [extraCount, setExtraCount] = useState(0);
@@ -26,6 +27,9 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [simulation, setSimulation] = useState<WhatIfResponse | null>(null);
+  const [nlQuestion, setNlQuestion] = useState("");
+  const [nlLoading, setNlLoading] = useState(false);
+  const [nlResult, setNlResult] = useState<WhatIfNLResponse | null>(null);
 
   const canSimulate = !!calendar.project_start_date && ir.tasks.length > 0 && members.length > 0;
 
@@ -65,6 +69,26 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
     }
   }
 
+  async function runNLSimulation(customQuestion?: string) {
+    const q = (customQuestion ?? nlQuestion).trim();
+    if (!onAskNL || !canSimulate || nlLoading || q.length < 3) return;
+    if (customQuestion) setNlQuestion(customQuestion);
+    setNlLoading(true);
+    setError("");
+    try {
+      const response = await onAskNL(q);
+      setNlResult(response);
+      setSimulation(response.simulation);
+      if (response.simulation.errors.length > 0 && response.simulation.simulated_makespan === 0) {
+        setError(response.simulation.errors.join(" "));
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Chưa chạy được mô phỏng từ câu hỏi. Hãy thử lại.");
+    } finally {
+      setNlLoading(false);
+    }
+  }
+
   function resetControls() {
     setExtraCount(0);
     setTargetTaskId("");
@@ -72,6 +96,8 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
     setDroppedTaskId("");
     setWeekendMode("keep");
     setSimulation(null);
+    setNlQuestion("");
+    setNlResult(null);
     setError("");
   }
 
@@ -119,6 +145,50 @@ export function WhatIfPanel({ ir, calendar, lockedTaskIds, onSimulate, onApply }
 
       {!canSimulate && (
         <p className="notice warning">Cần có ít nhất 1 công việc, 1 thành viên và ngày bắt đầu dự án để chạy mô phỏng.</p>
+      )}
+
+      {onAskNL && canSimulate && (
+        <div className="phase3-ai-box space-y-2" role="region" aria-label="Hỏi kịch bản Nếu–Thì bằng tiếng Việt">
+          <p className="text-xs font-semibold text-[var(--ink)]">
+            <Sparkles size={13} className="mr-1 inline" aria-hidden="true" />
+            Hỏi nhanh bằng tiếng Việt — AI dịch tham số &amp; chạy CP-SAT thật
+          </p>
+          <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void runNLSimulation(); }}>
+            <input
+              className="control min-w-[220px] flex-1"
+              maxLength={400}
+              placeholder="VD: Nếu thêm 1 bạn Backend và rút ngắn T3 2 ngày thì có kịp hạn không?"
+              aria-label="Câu hỏi mô phỏng Nếu–Thì bằng tiếng Việt"
+              value={nlQuestion}
+              onChange={(event) => setNlQuestion(event.target.value)}
+            />
+            <button type="submit" className="button primary" disabled={nlLoading || nlQuestion.trim().length < 3}>
+              {nlLoading ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+              {nlLoading ? "Đang chạy CP-SAT…" : "Hỏi & chạy CP-SAT"}
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              "Nếu thêm 1 bạn Backend thì xong ngày nào?",
+              unlockedTasks[0] ? `Nếu rút ngắn ${unlockedTasks[0].id} 1 ngày thì sao?` : null,
+              ir.work_calendar?.exclude_weekends ? "Nếu làm cả cuối tuần thì rút được mấy ngày?" : "Nếu nghỉ Thứ 7 và Chủ nhật thì trễ bao nhiêu ngày?",
+            ].filter((x): x is string => Boolean(x)).map((sample) => (
+              <button key={sample} type="button" className="filter-chip" onClick={() => void runNLSimulation(sample)}>
+                {sample}
+              </button>
+            ))}
+          </div>
+          {nlResult && (
+            <div className="notice space-y-1" role="status">
+              <p className="text-xs font-semibold text-[var(--ink)]">{nlResult.explanation}</p>
+              {nlResult.interpreted_changes.length > 0 && (
+                <ul className="list-disc pl-4 text-xs text-[var(--pencil)]">
+                  {nlResult.interpreted_changes.map((line, idx) => <li key={idx}>{line}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <div className="whatif-grid">

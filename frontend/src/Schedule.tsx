@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sparkles } from "lucide-react";
 
 import { InkCalendar, InkCalendarAdd, InkGantt, InkImage, InkPeople, InkPrinter, InkSheet } from "./inkIcons";
 import {
@@ -30,6 +30,7 @@ export function Schedule({
   memberFilter = "",
   criticalOnly = false,
   onExportNotice,
+  onOpenWeeklyReport,
 }: {
   plan: Plan;
   members: ProjectMember[];
@@ -39,6 +40,7 @@ export function Schedule({
   memberFilter?: string;
   criticalOnly?: boolean;
   onExportNotice?: (message: string) => void;
+  onOpenWeeklyReport?: () => void;
 }) {
   const { calendar, recovery, scheduledTasks } = plan;
   const start = calendar.project_start_date;
@@ -230,6 +232,11 @@ export function Schedule({
             <button type="button" className="button quiet" onClick={() => runExport(handlePrintPdf)} disabled={visibleScheduled.length === 0}>
               <InkPrinter size={17} /> In / Lưu PDF
             </button>
+            {onOpenWeeklyReport && (
+              <button type="button" className="button quiet" onClick={() => runExport(onOpenWeeklyReport)}>
+                <Sparkles size={15} aria-hidden="true" /> Tạo báo cáo gửi nhóm (AI)
+              </button>
+            )}
           </div>
         </details>
       </div>
