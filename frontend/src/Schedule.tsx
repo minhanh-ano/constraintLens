@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ArrowUpDown, ChevronDown, Sparkles } from "lucide-react";
 
 import { InkCalendar, InkCalendarAdd, InkGantt, InkImage, InkPeople, InkPrinter, InkSheet } from "./inkIcons";
 import {
@@ -50,6 +50,7 @@ export function Schedule({
   const deadlineBoundary = deadline === null || deadline < start ? null : dayOffset(start, deadline) + 1;
   const endDay = Math.max(1, finish ?? 0, deadlineBoundary ?? 0, (replanningDay ?? 0) + 1);
   const [viewMode, setViewMode] = useState<ScheduleViewMode>(() => (endDay <= 60 ? "daily" : "overview"));
+  const [sortByStart, setSortByStart] = useState(true);
 
   const { ticks, width, position } = timelineAxis(start, endDay);
   const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
@@ -62,7 +63,6 @@ export function Schedule({
   const memberById = new Map(allMembers.map((member) => [member.id, member.name]));
   const memberTone = new Map(allMembers.map((member) => [member.id, resolveMemberTone(member, allMembers)]));
 
-  const queueWait = scheduledTasks.reduce((total, task) => total + task.queue_wait_days, 0);
   const daysLate = assessDeadline(plan, deadline)?.daysLate;
   const completionLabel = recovery?.remaining_horizon_days === 0 ? "Hoàn thành thực tế" : "Ngày làm việc cuối";
   // Việc "gấp" (đường găng): trễ một ngày là cả dự án trễ. Đi ngược từ việc kết thúc cuối cùng,
@@ -101,15 +101,65 @@ export function Schedule({
       style={{ left: position(replanningDay) }} />}
   </>;
 
-  const visibleCompleted = (recovery?.completed_tasks ?? []).filter((task) => matchesMemberFilter(task, memberFilter));
-  const visibleScheduled = scheduledTasks.filter((task) => matchesMemberFilter(task, memberFilter));
+  const filteredCompleted = (recovery?.completed_tasks ?? []).filter((task) => matchesMemberFilter(task, memberFilter));
+  const filteredScheduled = scheduledTasks.filter((task) => matchesMemberFilter(task, memberFilter));
+  const visibleCompleted = sortByStart
+    ? [...filteredCompleted].sort((a, b) => (a.actual_end_day_exclusive - b.actual_end_day_exclusive) || a.id.localeCompare(b.id))
+    : filteredCompleted;
+  const visibleScheduled = sortByStart
+    ? [...filteredScheduled].sort((a, b) => (a.start_day - b.start_day) || (a.end_day - b.end_day) || a.id.localeCompare(b.id))
+    : filteredScheduled;
   const filterMemberName = memberFilter && memberFilter !== "unassigned" ? memberById.get(memberFilter) : "";
 
-  // Tập ngày làm việc thực tế của từng task (đã loại T7/CN, ngày lễ, ngày bận cá nhân).
+  // Tập ngày làm việc thực tế của từng task (đã loại T7/CN, ngày lễ, ngày bận cá nhân)
+  // và số ngày thực sự phải chờ người làm rảnh (không tính nhầm ngày nghỉ/cuối tuần/bận riêng).
   const workingDaysByTask = new Map<string, Set<number>>();
+  const activeProjectDays = new Set<number>();
+  const busyWaitDaysByTask = new Map<string, number>();
+  const firstBusyWaitByTask = new Map<string, number>();
+  let totalBusyWait = 0;
   for (const task of scheduledTasks) {
-    workingDaysByTask.set(task.id, resolveWorkingDays(task, start, mergedMembersMap, workCalendar));
+    const workSet = resolveWorkingDays(task, start, mergedMembersMap, workCalendar);
+    workingDaysByTask.set(task.id, workSet);
+    for (const day of workSet) {
+      if (finish === null || day < finish) activeProjectDays.add(day);
+    }
+    const assignedMembers = taskAssigneeIds(task)
+      .map((id) => mergedMembersMap.get(id))
+      .filter((m): m is ProjectMember => Boolean(m));
+    let busyWait = 0;
+    let firstBusy: number | null = null;
+    for (let day = task.earliest_ready_day; day < task.start_day; day += 1) {
+      const iso = dateAtOffset(start, day);
+      if (getDayOffInfo(iso, assignedMembers, workCalendar) === null) {
+        busyWait += 1;
+        if (firstBusy === null) firstBusy = day;
+      }
+    }
+    busyWaitDaysByTask.set(task.id, busyWait);
+    if (firstBusy !== null) firstBusyWaitByTask.set(task.id, firstBusy);
+    totalBusyWait += busyWait;
   }
+
+  // Tóm tắt dễ hiểu bằng tiếng Việt đời thường cho người mới đọc lịch.
+  const projectOffDays = finish !== null ? Math.max(0, finish - activeProjectDays.size) : 0;
+  const criticalTasksOrdered = scheduledTasks
+    .filter((task) => critical.has(task.id))
+    .sort((a, b) => (a.start_day - b.start_day) || (a.end_day - b.end_day) || a.id.localeCompare(b.id));
+  const criticalChainText = criticalTasksOrdered.length > 5
+    ? `${criticalTasksOrdered.slice(0, 4).map((t) => `${t.id} (${t.name})`).join(" → ")} → … (+${criticalTasksOrdered.length - 4} việc)`
+    : criticalTasksOrdered.map((t) => `${t.id} (${t.name})`).join(" → ");
+  const waitingTasksOrdered = scheduledTasks
+    .filter((task) => (busyWaitDaysByTask.get(task.id) ?? 0) > 0)
+    .sort((a, b) => ((busyWaitDaysByTask.get(b.id) ?? 0) - (busyWaitDaysByTask.get(a.id) ?? 0)) || (a.start_day - b.start_day));
+  const waitSummaryItems = waitingTasksOrdered.slice(0, 3).map((task) => {
+    const who = formatAssignees(taskAssigneeIds(task), memberById);
+    const days = busyWaitDaysByTask.get(task.id) ?? 0;
+    return `${task.id} (chờ ${who} ${days} ngày)`;
+  });
+  const waitSummaryText = waitingTasksOrdered.length > 3
+    ? `${waitSummaryItems.join(", ")} và ${waitingTasksOrdered.length - 3} việc khác`
+    : waitSummaryItems.join(", ");
 
   // Chú thích ngày nghỉ phải khớp cài đặt: dự án làm cả T7/CN thì không được gọi cuối tuần là ngày nghỉ.
   const weekendsOff = Boolean(workCalendar?.exclude_weekends);
@@ -214,44 +264,103 @@ export function Schedule({
           </button>
         </div>
 
-        {/* Bốn cách xuất gom vào một menu để màn lịch bớt nút. Chọn xong thì menu tự đóng. */}
-        <details ref={exportMenu} className="schedule-export-menu">
-          <summary className="button" aria-label="Xuất lịch và báo cáo">
-            <InkSheet size={17} /> Xuất <ChevronDown size={15} aria-hidden="true" />
-          </summary>
-          <div className="schedule-export-panel" role="group" aria-label="Xuất lịch và báo cáo">
-            <button type="button" className="button quiet" onClick={() => runExport(handleExportIcs)} disabled={visibleScheduled.length === 0}>
-              <InkCalendarAdd size={17} /> Lịch cho Google/Apple Calendar (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
+        <div className="schedule-toolbar-right">
+          {viewMode !== "member-matrix" && visibleScheduled.length > 1 && (
+            <button
+              type="button"
+              className="button quiet"
+              aria-pressed={sortByStart}
+              onClick={() => setSortByStart((current) => !current)}
+              title={sortByStart
+                ? "Đang xếp việc làm trước lên trên theo dòng thời gian. Bấm để quay về thứ tự bảng công việc."
+                : "Đang hiện theo thứ tự bảng công việc. Bấm để xếp theo ngày bắt đầu từ trái qua phải."}
+            >
+              <ArrowUpDown size={14} aria-hidden="true" />
+              {sortByStart ? "Theo ngày bắt đầu" : "Theo thứ tự gốc"}
             </button>
-            <button type="button" className="button quiet" onClick={() => runExport(handleExportCsv)} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
-              <InkSheet size={17} /> Bảng tính Excel (.csv)
-            </button>
-            <button type="button" className="button quiet" onClick={() => runExport(handleExportPng)} disabled={visibleScheduled.length === 0}>
-              <InkImage size={17} /> Ảnh Gantt (.png)
-            </button>
-            <button type="button" className="button quiet" onClick={() => runExport(handlePrintPdf)} disabled={visibleScheduled.length === 0}>
-              <InkPrinter size={17} /> In / Lưu PDF
-            </button>
-            {onOpenWeeklyReport && (
-              <button type="button" className="button quiet" onClick={() => runExport(onOpenWeeklyReport)}>
-                <Sparkles size={15} aria-hidden="true" /> Tạo báo cáo gửi nhóm (AI)
+          )}
+
+          {/* Bốn cách xuất gom vào một menu để màn lịch bớt nút. Chọn xong thì menu tự đóng. */}
+          <details ref={exportMenu} className="schedule-export-menu">
+            <summary className="button" aria-label="Xuất lịch và báo cáo">
+              <InkSheet size={17} /> Xuất <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <div className="schedule-export-panel" role="group" aria-label="Xuất lịch và báo cáo">
+              <button type="button" className="button quiet" onClick={() => runExport(handleExportIcs)} disabled={visibleScheduled.length === 0}>
+                <InkCalendarAdd size={17} /> Lịch cho Google/Apple Calendar (.ics){filterMemberName ? ` · ${filterMemberName}` : ""}
               </button>
-            )}
-          </div>
-        </details>
+              <button type="button" className="button quiet" onClick={() => runExport(handleExportCsv)} disabled={visibleScheduled.length === 0 && visibleCompleted.length === 0}>
+                <InkSheet size={17} /> Bảng tính Excel (.csv)
+              </button>
+              <button type="button" className="button quiet" onClick={() => runExport(handleExportPng)} disabled={visibleScheduled.length === 0}>
+                <InkImage size={17} /> Ảnh Gantt (.png)
+              </button>
+              <button type="button" className="button quiet" onClick={() => runExport(handlePrintPdf)} disabled={visibleScheduled.length === 0}>
+                <InkPrinter size={17} /> In / Lưu PDF
+              </button>
+              {onOpenWeeklyReport && (
+                <button type="button" className="button quiet" onClick={() => runExport(onOpenWeeklyReport)}>
+                  <Sparkles size={15} aria-hidden="true" /> Tạo báo cáo gửi nhóm (AI)
+                </button>
+              )}
+            </div>
+          </details>
+        </div>
       </div>
 
-      <p className="helper">
-        Bắt đầu {formatDate(start)}. {queueWait > 0 ? `Có lúc việc phải chờ người làm rảnh, tổng cộng ${queueWait} ngày.` : "Không việc nào phải chờ người làm rảnh."}
-        {critical.size > 0 && ` Viền đỏ là ${critical.size} việc gấp: trễ một ngày là cả dự án trễ.`}
-        {recovery && ` · Khoảng lịch còn lại: ${recovery.remaining_horizon_days} ngày`}
-      </p>
-      {recovery?.remaining_horizon_days === 0 && <p className="notice success">Không còn công việc cần lập lịch.</p>}
+      {recovery?.remaining_horizon_days === 0 ? (
+        <p className="notice success">Không còn công việc cần lập lịch.</p>
+      ) : (
+        <div className="schedule-plain-summary" aria-label="Hiểu nhanh lịch này">
+          <div className="schedule-plain-summary-title">Hiểu nhanh lịch này</div>
+          <ul className="schedule-plain-summary-list">
+            <li>
+              <strong>Tổng thời gian:</strong> Dự án chạy từ <strong>{formatDate(start)}</strong>
+              {calendar.final_work_date ? <> đến <strong>{formatDate(calendar.final_work_date)}</strong></> : null}
+              {finish !== null && finish > 0 ? (
+                projectOffDays > 0
+                  ? <> — tổng <strong>{finish} ngày trên lịch</strong> (gồm {activeProjectDays.size} ngày nhóm thực sự làm việc và {projectOffDays} ngày nghỉ/bận máy tự bỏ qua).</>
+                  : <> — tổng <strong>{finish} ngày làm việc liên tục</strong> (không vướng ngày nghỉ).</>
+              ) : "."}
+              {recovery && (
+                <>
+                  {recovery.replanning_start_date ? ` Đang lập lại lịch từ ${formatDate(recovery.replanning_start_date)}` : " Đang lập lại lịch"}
+                  {` (${recovery.remaining_horizon_days} ngày còn lại).`}
+                </>
+              )}
+            </li>
+            {criticalTasksOrdered.length > 0 && (
+              <li>
+                <strong>Không thể trễ ({criticalTasksOrdered.length} việc viền đỏ):</strong> {criticalChainText}. Chỉ cần 1 việc trong chuỗi này chậm 1 ngày, ngày xong cả dự án sẽ bị lùi theo.
+              </li>
+            )}
+            <li>
+              {totalBusyWait > 0 ? (
+                <>
+                  <strong>Chờ người làm rảnh ({totalBusyWait} ngày làm việc):</strong> {waitSummaryText} — đã xong việc trước đó nhưng phải đợi người phụ trách rảnh tay mới bắt đầu được.
+                </>
+              ) : (
+                <>
+                  <strong>Nhịp làm việc mượt:</strong> Không có việc nào phải ngồi chờ người phụ trách rảnh.
+                </>
+              )}
+            </li>
+          </ul>
+        </div>
+      )}
 
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[var(--ink)]" aria-label="Chú giải biểu đồ">
         <li className="flex items-center gap-1.5"><span className="gantt-bar h-2.5 w-4 rounded-sm border" data-note-tone="1" aria-hidden="true" /> Mỗi màu là một bạn</li>
-        {critical.size > 0 && <li className="flex items-center gap-1.5"><span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" data-note-tone="0" aria-hidden="true" /> Việc gấp</li>}
-        {queueWait > 0 && <li className="flex items-center gap-1.5"><span className="gantt-wait h-2.5 w-4 rounded-sm" aria-hidden="true" /> Thời gian chờ</li>}
+        {critical.size > 0 && (
+          <li className="flex items-center gap-1.5" title="Nằm trên chuỗi quyết định ngày hoàn thành: trễ 1 ngày là cả dự án trễ">
+            <span className="gantt-bar is-critical h-2.5 w-4 rounded-sm border" data-note-tone="0" aria-hidden="true" /> Không thể trễ
+          </li>
+        )}
+        {totalBusyWait > 0 && (
+          <li className="flex items-center gap-1.5" title="Việc đã đủ điều kiện chạy nhưng người làm đang bận việc khác">
+            <span className="gantt-wait h-2.5 w-4 rounded-sm" aria-hidden="true" /> Chờ người làm rảnh
+          </li>
+        )}
         {viewMode !== "overview" && (
           <li className="flex items-center gap-1.5"><span className="gantt-day-skip-swatch" aria-hidden="true" /> {offDayLegend}</li>
         )}
@@ -325,12 +434,16 @@ export function Schedule({
                   .filter((m): m is ProjectMember => Boolean(m));
                 const memberText = formatAssignees(assignedIds, memberById);
                 const dates = `${formatDate(dateAtOffset(start, task.start_day))} – ${formatDate(dateAtOffset(start, task.end_day - 1))}`;
+                const calendarSpan = Math.max(0, task.end_day - task.start_day);
+                const offDaysInTask = Math.max(0, calendarSpan - task.duration);
                 const duration = recovery && plannedTask?.status === "Doing"
-                  ? `Còn ${task.duration} ngày làm việc`
-                  : `${task.duration} ngày làm việc`;
+                  ? `Còn ${task.duration} ngày làm`
+                  : `${task.duration} ngày làm`;
                 const isDimmed = criticalOnly && !critical.has(task.id);
                 const isCritical = critical.has(task.id);
                 const workSet = workingDaysByTask.get(task.id) ?? new Set<number>();
+                const busyWaitDays = busyWaitDaysByTask.get(task.id) ?? 0;
+                const firstBusyWait = firstBusyWaitByTask.get(task.id) ?? null;
                 const tone = memberTone.get(assignedIds[0] ?? "") ?? "none";
                 let workDayCounter = 0;
 
@@ -340,23 +453,33 @@ export function Schedule({
                       <div className="flex flex-wrap items-center gap-1 text-xs font-semibold">
                         <span className="font-mono text-[11px] text-zinc-400">{task.id}</span>
                         <span>{task.name}</span>
-                        {isCritical && <span className="gantt-critical-tag">Gấp</span>}
+                        {isCritical && (
+                          <span className="gantt-critical-tag" title="Nằm trên chuỗi quyết định ngày hoàn thành: trễ 1 ngày là cả dự án trễ">
+                            Không thể trễ
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-zinc-400">
                         {assignedIds.length > 1 && <span className="daily-collab-pill" title={`Cùng làm: ${memberText}`}>{assignedIds.length} người</span>}
                         <span className="break-words">{memberText}</span>
                       </div>
                       <div className="text-[11px] text-zinc-400">{dates} · {duration}</div>
+                      {offDaysInTask > 0 && (
+                        <div className="daily-span-note">
+                          Trải {calendarSpan} ngày (vướng {offDaysInTask} ngày nghỉ)
+                        </div>
+                      )}
                     </div>
 
                     <div className="daily-gantt-cells" style={{ gridTemplateColumns: `repeat(${endDay}, ${dailyCellWidth}px)` }}>
                       {dayColumns.map((col) => {
                         const inSpan = col.day >= task.start_day && col.day < task.end_day;
                         const isWorking = inSpan && workSet.has(col.day);
-                        const isWaiting = col.day >= task.earliest_ready_day && col.day < task.start_day;
+                        const offInfo = getDayOffInfo(col.iso, assignedMembers, workCalendar);
+                        const isWaiting = col.day >= task.earliest_ready_day && col.day < task.start_day && offInfo === null;
+                        const isFirstWait = isWaiting && col.day === firstBusyWait;
                         const prevWorking = isWorking && workSet.has(col.day - 1);
                         const nextWorking = isWorking && workSet.has(col.day + 1);
-                        const offInfo = getDayOffInfo(col.iso, assignedMembers, workCalendar);
                         if (isWorking) workDayCounter += 1;
                         const workIndex = workDayCounter;
 
@@ -368,9 +491,9 @@ export function Schedule({
                               : inSpan && offInfo
                                 ? `${task.id} ${task.name} · ${col.weekday}, ${formatDate(col.iso)}\n${offInfo.detail}`
                                 : isWaiting
-                                  ? `${task.id} đang chờ người làm rảnh (${col.weekday}, ${formatDate(col.iso)})`
+                                  ? `${task.id} đã đủ điều kiện từ ${formatDate(dateAtOffset(start, firstBusyWait ?? task.earliest_ready_day))}, đang chờ ${memberText} rảnh (${busyWaitDays} ngày làm việc)`
                                   : `${col.weekday}, ${formatDate(col.iso)}${offInfo ? ` · ${offInfo.detail}` : ""}`}>
-                            {isWaiting && <span className="daily-wait-bar" />}
+                            {isWaiting && <span className="daily-wait-bar">{isFirstWait ? "Chờ" : ""}</span>}
                             {isWorking && (
                               <span
                                 className={`daily-work-seg ${isCritical ? "is-critical" : ""} ${!prevWorking ? "is-start" : ""} ${!nextWorking ? "is-end" : ""}`}
@@ -544,29 +667,47 @@ export function Schedule({
                 const member = formatAssignees(assignedIds, memberById);
                 // Solver intervals are [start_day, end_day). Show the last occupied calendar date.
                 const dates = `${formatDate(dateAtOffset(start, task.start_day))} – ${formatDate(dateAtOffset(start, task.end_day - 1))}`;
+                const calendarSpan = Math.max(0, task.end_day - task.start_day);
+                const offDaysInTask = Math.max(0, calendarSpan - task.duration);
                 const duration = recovery && plannedTask?.status === "Doing"
-                  ? `Còn ${task.duration} ngày · Ước tính ban đầu: ${plannedTask.duration} ngày`
-                  : `Dự kiến ${task.duration} ngày`;
-                const timing = `${dates} · ${duration}`;
+                  ? `Còn ${task.duration} ngày làm · Ban đầu ${plannedTask.duration} ngày`
+                  : `${task.duration} ngày làm`;
+                const timing = offDaysInTask > 0
+                  ? `${dates} · ${duration} (trải ${calendarSpan} ngày, vướng ${offDaysInTask} ngày nghỉ)`
+                  : `${dates} · ${duration}`;
                 const isDimmed = criticalOnly && !critical.has(task.id);
+                const busyWaitDays = busyWaitDaysByTask.get(task.id) ?? 0;
+                const firstBusyWait = firstBusyWaitByTask.get(task.id) ?? task.earliest_ready_day;
                 return (
                   <div key={task.id} className={`gantt-row ${isDimmed ? "is-dimmed" : ""}`}>
                     <div className="gantt-label px-3 py-2 text-xs">
-                      <div className="font-semibold">
-                        {task.name}
-                        {critical.has(task.id) && <span className="gantt-critical-tag">Gấp</span>}
-                        {assignedIds.length > 1 && <span className="daily-collab-pill ml-1">{assignedIds.length} người</span>}
+                      <div className="flex flex-wrap items-center gap-1 font-semibold">
+                        <span className="font-mono text-[11px] text-zinc-400">{task.id}</span>
+                        <span>{task.name}</span>
+                        {critical.has(task.id) && (
+                          <span className="gantt-critical-tag" title="Nằm trên chuỗi quyết định ngày hoàn thành: trễ 1 ngày là cả dự án trễ">
+                            Không thể trễ
+                          </span>
+                        )}
+                        {assignedIds.length > 1 && <span className="daily-collab-pill">{assignedIds.length} người</span>}
                       </div>
                       <div className="mt-0.5 break-words text-zinc-400">{member}, {dates}</div>
                       <div className="text-zinc-300">{duration}</div>
+                      {offDaysInTask > 0 && (
+                        <div className="daily-span-note">
+                          Trải {calendarSpan} ngày (vướng {offDaysInTask} ngày nghỉ)
+                        </div>
+                      )}
                     </div>
                     <div className="gantt-lane" role="img" tabIndex={0}
-                      aria-label={`${task.name} · ${member} · ${timing}${task.queue_wait_days ? ` · Chờ ${task.queue_wait_days} ngày` : ""}`}>
+                      aria-label={`${task.name} · ${member} · ${timing}${busyWaitDays ? ` · Chờ ${member} rảnh ${busyWaitDays} ngày` : ""}`}>
                       {grid}
-                      {task.queue_wait_days > 0 && (
+                      {busyWaitDays > 0 && (
                         <span className="gantt-wait absolute top-1/2 h-4 -translate-y-1/2 rounded-sm"
-                          title={`Chờ ${task.queue_wait_days} ngày kể từ khi sẵn sàng`}
-                          style={{ left: position(task.earliest_ready_day), width: position(task.queue_wait_days) }} />
+                          title={`${task.id} đã đủ điều kiện từ ${formatDate(dateAtOffset(start, firstBusyWait))}, chờ ${member} rảnh (${busyWaitDays} ngày làm việc)`}
+                          style={{ left: position(firstBusyWait), width: position(task.start_day - firstBusyWait) }}>
+                          <span className="gantt-wait-label">Chờ {busyWaitDays}n</span>
+                        </span>
                       )}
                       <span className={`gantt-bar absolute top-1/2 h-6 min-w-px -translate-y-1/2 rounded-sm border ${critical.has(task.id) ? "is-critical" : ""}`}
                         data-note-tone={memberTone.get(assignedIds[0] ?? "") ?? "none"}

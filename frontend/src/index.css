@@ -617,7 +617,8 @@
   .gantt-lane { position: relative; min-height: 2.75rem; border-left: 1px solid var(--line); }
   .gantt-lane:focus-visible { outline-offset: -2px; }
   .gantt-bar { border-color: var(--timeline-border); background: var(--timeline-fill); }
-  .gantt-wait { background: repeating-linear-gradient(-45deg, #7c879b68 0 2px, transparent 2px 5px); }
+  .gantt-wait { background: repeating-linear-gradient(-45deg, #7c879b68 0 2px, transparent 2px 5px); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .gantt-wait-label { padding-inline: 0.25rem; font-size: 0.625rem; font-weight: 700; color: var(--ink); white-space: nowrap; text-overflow: ellipsis; overflow: hidden; background: rgb(255 251 240 / 0.78); border-radius: 3px; line-height: 1.25; }
   .busy-icon { animation: busy-spin 1s linear infinite; }
   .result-enter { animation: result-enter 240ms ease-out; }
 
@@ -1158,7 +1159,7 @@
   .gantt-bar-previous { background: rgb(43 42 51 / 0.14); border: 1.5px dashed rgb(43 42 51 / 0.55); }
   .gantt-bar-revised { background: #0b6e60; border: 1px solid #085247; }
   .gantt-bar-label { padding-inline: 0.4rem; overflow: hidden; color: var(--ink); font-size: 0.6875rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
-  .gantt-critical-tag { margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 5px; background: var(--pin); color: #fff; font-size: 0.625rem; font-weight: 700; vertical-align: middle; }
+  .gantt-critical-tag { display: inline-flex; align-items: center; padding: 0.06rem 0.42rem; border-radius: 5px; background: var(--pin); color: #fff; font-size: 0.625rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 }
 @layer components {
   @media (max-width: 759px) {
@@ -1534,8 +1535,41 @@
   .schedule-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem;
   }
+  .schedule-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .schedule-toolbar-right > .button { min-height: 2.1rem; padding: 0.25rem 0.65rem; font-size: 0.78rem; }
   .schedule-view-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
   .schedule-view-switch .button { min-height: 2.1rem; padding: 0.25rem 0.7rem; font-size: 0.78rem; }
+
+  .schedule-plain-summary {
+    padding: 0.75rem 0.95rem;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--inset);
+    display: grid;
+    gap: 0.4rem;
+  }
+  .schedule-plain-summary-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+  }
+  .schedule-plain-summary-list {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .schedule-plain-summary-list li strong { font-weight: 700; color: var(--ink); }
+  .daily-span-note {
+    margin-top: 0.1rem;
+    font-size: 0.675rem;
+    font-weight: 600;
+    color: #9a5b13;
+  }
 
   .schedule-export-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   .schedule-export-bar .button { min-height: 2.1rem; padding: 0.25rem 0.65rem; font-size: 0.78rem; }
@@ -1644,8 +1678,10 @@
     color: var(--pencil); background: rgb(255 255 255 / 0.65);
   }
   .daily-wait-bar {
-    width: 100%; height: 0.85rem; background: rgb(43 42 51 / 0.12);
+    width: 100%; height: 1.15rem; background: rgb(43 42 51 / 0.12);
     border-top: 1px dashed var(--line-strong); border-bottom: 1px dashed var(--line-strong);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; font-weight: 700; color: var(--ink); letter-spacing: 0.01em;
   }
 
   /* Bảng ma trận Lịch từng ngày theo thành viên */
@@ -2346,6 +2382,12 @@
   .proposal.panel::before { content: ""; position: absolute; top: -0.7rem; left: 50%; width: 7.5rem; height: 1.5rem; margin-left: -3.75rem; background: var(--tape);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); transform: rotate(-2deg); }
   .proposal-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 1.5rem; }
+  .proposal-title-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; }
+  .proposal-draft-pill {
+    display: inline-flex; align-items: center; padding: 0.16rem 0.55rem; border-radius: 999px;
+    background: #fef3c7; border: 1px solid #f59e0b; color: #92400e;
+    font-size: 0.72rem; font-weight: 700; line-height: 1.3; white-space: nowrap;
+  }
   .proposal-title { margin: 0; font-size: clamp(1.35rem, 2.2vw, 1.75rem); font-weight: 800; line-height: 1.2; color: var(--ink); }
   .proposal-sub { margin: 0.35rem 0 0; font-size: 0.9375rem; color: var(--pencil); }
   .proposal-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
