@@ -43,6 +43,20 @@ from phase2_cpsat import (
     propose_deadline_rescue,
     simulate_what_if,
 )
+from phase3_ai import (
+    StandupProgressRequest,
+    StandupProgressResponse,
+    TaskBreakdownRequest,
+    TaskBreakdownResponse,
+    WeeklyReportRequest,
+    WeeklyReportResponse,
+    WhatIfNLRequest,
+    WhatIfNLResponse,
+    breakdown_task,
+    generate_weekly_report,
+    parse_standup_progress,
+    run_what_if_nl,
+)
 from validator import validate_ir, validate_progress
 from presets import DEMO_SCENARIOS
 from cloud_store import create_cloud_router_from_env
@@ -459,4 +473,28 @@ def what_if(payload: WhatIfRequest):
 def deadline_rescue(payload: RescueRequest):
     """Tự động tìm Top 3 phương án cứu trễ hạn bằng CP-SAT kèm patch áp dụng 1 chạm."""
     return propose_deadline_rescue(payload)
+
+
+@app.post("/api/ai/breakdown", response_model=TaskBreakdownResponse)
+def ai_task_breakdown(payload: TaskBreakdownRequest):
+    """Giai đoạn 3 AI: Gợi ý kỹ năng cần có và chia nhỏ công việc lớn thành bản nháp để người dùng duyệt."""
+    return breakdown_task(payload, api_key=_get_gemini_api_key())
+
+
+@app.post("/api/ai/standup-progress", response_model=StandupProgressResponse)
+def ai_standup_progress(payload: StandupProgressRequest):
+    """Giai đoạn 3 AI: Đọc ghi chú tiến độ tiếng Việt tự nhiên thành bản nháp cập nhật bảng Tiến độ."""
+    return parse_standup_progress(payload, api_key=_get_gemini_api_key())
+
+
+@app.post("/api/ai/what-if-nl", response_model=WhatIfNLResponse)
+def ai_what_if_natural_language(payload: WhatIfNLRequest):
+    """Giai đoạn 3 AI: Dịch câu hỏi Nếu–Thì tiếng Việt sang tham số và chạy mô phỏng CP-SAT thật."""
+    return run_what_if_nl(payload, api_key=_get_gemini_api_key())
+
+
+@app.post("/api/ai/weekly-report", response_model=WeeklyReportResponse)
+def ai_weekly_report(payload: WeeklyReportRequest):
+    """Giai đoạn 3 AI: Tổng hợp báo cáo tiến độ tuần / tin nhắn gửi nhóm từ dữ kiện CP-SAT."""
+    return generate_weekly_report(payload, api_key=_get_gemini_api_key())
 

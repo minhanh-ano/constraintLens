@@ -1,4 +1,5 @@
-import { Check, LoaderCircle, Minus, Play, Plus, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { Check, LoaderCircle, Minus, Play, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { taskAssigneeIds } from "./assignees";
 import { dateAtOffset, formatDate, parseDateInput } from "./calendar";
 import { DateField } from "./DateField";
@@ -7,7 +8,7 @@ import { assessDeadline, type Plan } from "./plans";
 import { parseRemainingDuration, plannedRemainingDays, remainingDurationDifference } from "./progressReport";
 import type { todoTasksDueForReview } from "./progressReview";
 import { niceName } from "./teamHealth";
-import type { CompletedTask, KanbanStatus, ProjectCalendar, ProjectMember, Task } from "./types";
+import type { CompletedTask, KanbanStatus, ProjectCalendar, ProjectMember, StandupProgressResponse, StandupTaskUpdate, Task } from "./types";
 
 interface ProgressEditorProps {
   acceptedPlan: Plan | null;
@@ -37,6 +38,9 @@ interface ProgressEditorProps {
   onDateChange: (date: string) => void;
   onEntryChange: (id: string, value: string) => void;
   onStatusChange: (id: string, status: KanbanStatus) => void;
+  onParseStandup?: (noteText: string, asOfDate: string) => Promise<StandupProgressResponse>;
+  onApplyStandup?: (updates: StandupTaskUpdate[]) => void;
+  onOpenWeeklyReport?: () => void;
   onRequest: (solve: boolean) => void;
 }
 
@@ -74,6 +78,12 @@ function NoPlanYet({ hasTasks, onOpenPlanning, onOpenSetup }: { hasTasks: boolea
 
 export function ProgressEditor(props: ProgressEditorProps) {
   const { acceptedPlan, calendar, tasks, members, asOf, asOfInput, minimumAsOf, completed, entries, phase, feedback, todoReview, todoConfirmed } = props;
+  const [standupOpen, setStandupOpen] = useState(false);
+  const [standupText, setStandupText] = useState("");
+  const [standupLoading, setStandupLoading] = useState(false);
+  const [standupError, setStandupError] = useState("");
+  const [standupDraft, setStandupDraft] = useState<StandupProgressResponse | null>(null);
+  const [selectedUpdateIds, setSelectedUpdateIds] = useState<Set<string>>(new Set());
   if (!acceptedPlan) return <NoPlanYet hasTasks={tasks.length > 0} onOpenPlanning={props.onOpenPlanning} onOpenSetup={props.onOpenSetup} />;
 
   const validDate = !!asOf && asOf >= minimumAsOf && asOf < "9999-12-31";
@@ -111,6 +121,34 @@ export function ProgressEditor(props: ProgressEditorProps) {
     const day = ensureDate();
     props.onStatusChange(task.id, "Done");
     props.onEntryChange(task.id, formatDate(day));
+  }
+
+  async function runStandupParse() {
+    if (!props.onParseStandup || standupLoading || standupText.trim().length < 3) return;
+    const day = ensureDate();
+    setStandupLoading(true);
+    setStandupError("");
+    setStandupDraft(null);
+    try {
+      const res = await props.onParseStandup(standupText.trim(), day);
+      setStandupDraft(res);
+      setSelectedUpdateIds(new Set(res.updates.map((u) => u.task_id)));
+    } catch (failure) {
+      setStandupError(failure instanceof Error ? failure.message : "Chưa đọc được ghi chú tiến độ. Hãy thử lại.");
+    } finally {
+      setStandupLoading(false);
+    }
+  }
+
+  function applySelectedStandup() {
+    if (!standupDraft || !props.onApplyStandup) return;
+    ensureDate();
+    const chosen = standupDraft.updates.filter((u) => selectedUpdateIds.has(u.task_id));
+    if (chosen.length === 0) return;
+    props.onApplyStandup(chosen);
+    setStandupDraft(null);
+    setStandupText("");
+    setStandupOpen(false);
   }
 
   const missing = tasks.filter((task) => {
@@ -193,6 +231,89 @@ export function ProgressEditor(props: ProgressEditorProps) {
             {nextDate ? <>Lịch mới chạy từ <b>{short(nextDate)}</b></> : "Chọn ngày để bắt đầu"}
           </p>
         </div>
+        {(props.onParseStandup || props.onOpenWeeklyReport) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {props.onParseStandup && (
+              <button type="button" className="button" aria-expanded={standupOpen}
+                onClick={() => setStandupOpen((open) => !open)}>
+                <Sparkles size={14} aria-hidden="true" />
+                {standupOpen ? "Ẩn ô nhập tiến độ bằng AI" : "Dán tin nhắn tiến độ để AI điền nhanh"}
+              </button>
+            )}
+            {props.onOpenWeeklyReport && (
+              <button type="button" className="button quiet" onClick={props.onOpenWeeklyReport}>
+                <Sparkles size={14} aria-hidden="true" /> Tạo báo cáo gửi nhóm (AI)
+              </button>
+            )}
+          </div>
+        )}
+        {standupOpen && props.onParseStandup && (
+          <div className="phase3-ai-box mt-3 space-y-2.5" role="region" aria-label="Nhập tiến độ bằng tiếng Việt tự nhiên">
+            <p className="text-xs text-[var(--ink)]">
+              Dán vài dòng cập nhật từ nhóm (VD: <i>“{tasks[0]?.id ?? "T1"} đã xong hôm nay, {tasks[1]?.id ?? "T2"} đang làm còn 2 ngày nữa”</i>). AI sẽ điền nháp để bạn kiểm tra trước khi xếp lại lịch.
+            </p>
+            <textarea
+              className="control min-h-[76px] w-full text-xs"
+              placeholder={`VD: ${tasks[0]?.id ?? "T1"} xong hôm nay. ${tasks[1]?.id ?? "T2"} đang làm còn 2 ngày nữa.`}
+              aria-label="Tin nhắn cập nhật tiến độ của nhóm"
+              value={standupText}
+              onChange={(event) => setStandupText(event.target.value)}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" className="text-link text-xs"
+                onClick={() => setStandupText(`${tasks[0]?.id ?? "T1"} đã xong hôm nay. ${tasks[1]?.id ?? "T2"} đang làm còn 2 ngày nữa.`)}>
+                Điền thử câu mẫu
+              </button>
+              <button type="button" className="button primary" disabled={standupLoading || standupText.trim().length < 3}
+                onClick={() => void runStandupParse()}>
+                {standupLoading ? <LoaderCircle size={14} className="busy-icon" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
+                {standupLoading ? "Đang đọc ghi chú…" : "AI đọc & điền nháp"}
+              </button>
+            </div>
+            {standupError && <p className="date-error" role="alert">{standupError}</p>}
+            {standupDraft && (
+              <div className="space-y-2 border-t border-[var(--line)] pt-2">
+                <p className="text-xs font-semibold text-[var(--ink)]">{standupDraft.summary}</p>
+                {standupDraft.updates.length > 0 && (
+                  <ul className="space-y-1">
+                    {standupDraft.updates.map((upd) => (
+                      <li key={upd.task_id} className="flex items-start gap-2 rounded bg-[var(--paper-sheet)] px-2.5 py-1.5 text-xs">
+                        <input type="checkbox" className="mt-0.5"
+                          checked={selectedUpdateIds.has(upd.task_id)}
+                          onChange={(event) => setSelectedUpdateIds((cur) => {
+                            const next = new Set(cur);
+                            if (event.target.checked) next.add(upd.task_id); else next.delete(upd.task_id);
+                            return next;
+                          })} />
+                        <div className="min-w-0 flex-1">
+                          <strong>{upd.task_id} · {upd.task_name}</strong>
+                          {" → "}
+                          <span className={`badge ${upd.suggested_status === "Done" ? "badge-success" : "badge-accent"}`}>
+                            {upd.suggested_status === "Done"
+                              ? `Xong ngày ${upd.actual_finish_date ? formatDate(upd.actual_finish_date) : short(ensureDate())}`
+                              : `Đang làm · còn ${upd.remaining_duration} ngày`}
+                          </span>
+                          {upd.evidence && <p className="mt-0.5 text-[11px] text-[var(--pencil)]">Từ câu: “{upd.evidence}”</p>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {standupDraft.unmatched_notes.length > 0 && (
+                  <p className="helper">Chưa rõ để bạn tự kiểm tra: {standupDraft.unmatched_notes.join(" · ")}</p>
+                )}
+                {standupDraft.updates.length > 0 && (
+                  <div className="flex justify-end gap-2">
+                    <button type="button" className="button" onClick={() => setStandupDraft(null)}>Hủy nháp</button>
+                    <button type="button" className="button primary" disabled={selectedUpdateIds.size === 0} onClick={applySelectedStandup}>
+                      Áp dụng {selectedUpdateIds.size} cập nhật vào bảng
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="progress-step" aria-labelledby="progress-heading">
