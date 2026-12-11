@@ -2447,6 +2447,102 @@
     background: var(--inset);
   }
 
+  /* Nút Kỹ năng & ngày bận có chữ rõ ràng thay vì chỉ icon */
+  .member-config-btn {
+    min-height: 1.95rem; padding: 0.2rem 0.55rem; font-size: 0.74rem; font-weight: 600;
+    white-space: nowrap; gap: 0.3rem;
+  }
+
+  /* Thẻ Kanban: chip checklist, link tài liệu, bình luận, ghi chú & nút + Thêm người */
+  .kanban-card-extras {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
+    margin-top: 0.45rem;
+  }
+  .kanban-extra-chip {
+    display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%;
+    padding: 0.12rem 0.42rem; border-radius: 999px; border: 1px solid rgb(43 42 51 / 0.18);
+    background: rgb(255 255 255 / 0.72); color: var(--ink);
+    font-size: 0.67rem; font-weight: 600; line-height: 1.3; text-decoration: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  }
+  .kanban-extra-chip:hover { background: #fff; border-color: var(--ink); }
+  .kanban-extra-chip.is-complete { background: #dcfce7; border-color: #86efac; color: #166534; }
+  .kanban-extra-chip.is-link { color: #0f5f52; border-color: rgb(15 95 82 / 0.3); }
+
+  .kanban-assignee-group {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.28rem; min-width: 0; max-width: 100%;
+  }
+  .kanban-add-member-btn {
+    display: inline-flex; align-items: center; gap: 0.2rem;
+    padding: 0.15rem 0.4rem; border-radius: 999px; border: 1px dashed rgb(43 42 51 / 0.32);
+    background: rgb(255 255 255 / 0.6); color: var(--ink);
+    font-size: 0.66rem; font-weight: 600; line-height: 1.25; white-space: nowrap; cursor: pointer;
+  }
+  .kanban-add-member-btn:hover { background: #fff; border-style: solid; border-color: var(--ink); }
+
+  /* Gợi ý chủ động khi việc >= 6 ngày */
+  .duration-nudge {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.6rem;
+    padding: 0.45rem 0.65rem; border-radius: 8px;
+    background: #fef3c7; border: 1px solid #f59e0b; color: #78350f;
+    font-size: 0.74rem; line-height: 1.35;
+  }
+
+  /* Link tài liệu, checklist, bình luận trong hộp thoại công việc */
+  .task-detail-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    padding: 0.35rem 0.55rem; border-radius: 6px; background: var(--inset); border: 1px solid var(--line);
+    font-size: 0.75rem;
+  }
+  .task-detail-link {
+    display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0;
+    color: var(--accent, #0f5f52); font-weight: 600; text-decoration: underline;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .task-comment-item {
+    padding: 0.45rem 0.65rem; border-radius: 8px;
+    background: var(--inset); border: 1px solid var(--line);
+  }
+
+  /* Chuông nhắc việc, lịch sử thay đổi & tour 5 bước */
+  .reminder-bar-button { position: relative; }
+  .reminder-badge {
+    position: absolute; top: -0.25rem; right: -0.25rem; min-width: 1.05rem; height: 1.05rem;
+    padding: 0 0.22rem; border-radius: 999px; background: var(--pin); color: #fff;
+    font-size: 0.62rem; font-weight: 800; line-height: 1.05rem; text-align: center;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  .reminder-item {
+    padding: 0.55rem 0.75rem; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--inset); border-left-width: 3px;
+  }
+  .reminder-item.is-overdue, .reminder-item.is-deadline_overdue { border-left-color: var(--pin); background: #fef2f2; }
+  .reminder-item.is-due_soon, .reminder-item.is-deadline_soon { border-left-color: #d97706; background: #fffbeb; }
+  .reminder-item.is-starting_soon { border-left-color: #0284c7; background: #f0f9ff; }
+
+  .activity-log-row {
+    padding: 0.5rem 0.7rem; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--inset);
+  }
+
+  .tour-step-icon {
+    width: 2.25rem; height: 2.25rem; flex: none; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--note-0); color: var(--ink); border: 1px solid rgb(43 42 51 / 0.14);
+  }
+  .tour-progress-dots { display: flex; align-items: center; gap: 0.4rem; }
+  .tour-dot {
+    height: 0.4rem; flex: 1; border-radius: 999px; border: 0; padding: 0; cursor: pointer;
+    background: var(--line-strong); transition: background 150ms ease;
+  }
+  .tour-dot.is-active { background: var(--ink); }
+  .tour-dot.is-done { background: var(--accent, #146c5c); }
+  .tour-tip-box {
+    padding: 0.65rem 0.85rem; border-radius: 8px;
+    background: var(--inset); border: 1px dashed var(--line-strong);
+    font-size: 0.8rem; line-height: 1.45; color: var(--ink);
+  }
+
   @media (max-width: 640px) {
     .proposal.panel { padding: 1.5rem 1rem 1.25rem; }
     .proposal-actions { width: 100%; }
@@ -2455,5 +2551,6 @@
     .compare-notes { gap: 0.75rem; }
     .compare-note { flex: 1 1 8rem; min-width: 0; }
     .compare-note.is-verdict { margin-left: 0; flex-basis: 100%; }
+    .member-config-btn { font-size: 0.7rem; padding: 0.18rem 0.45rem; }
   }
 }

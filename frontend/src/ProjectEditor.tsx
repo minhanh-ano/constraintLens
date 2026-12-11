@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarOff, GripVertical, LoaderCircle, Pencil, Plus, Sparkles, Tag, Trash2, UsersRound, X } from "lucide-react";
+import { CalendarOff, CheckSquare, ExternalLink, FileText, GripVertical, Link2, LoaderCircle, MessageSquare, Pencil, Plus, Sparkles, Tag, Trash2, UserPlus, UsersRound, X } from "lucide-react";
 import { InkPeople } from "./inkIcons";
 import { HelpButton } from "./ApplicationGuide";
 import { formatAssignees, matchesMemberFilter, normalizeAssigneePatch, taskAssigneeIds } from "./assignees";
@@ -8,7 +8,7 @@ import { AvatarPicker } from "./AvatarPicker";
 import { formatDate, parseDateInput } from "./calendar";
 import type { EditableTask } from "./draft";
 import { MemberFace, memberTone } from "./memberLook";
-import type { DateRange, KanbanStatus, MemberAvatar, ProjectMember, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskDurationSuggestion } from "./types";
+import type { ChecklistItem, DateRange, KanbanStatus, MemberAvatar, ProjectMember, SubtaskDraft, Task, TaskBreakdownRequest, TaskBreakdownResponse, TaskComment, TaskDurationSuggestion, TaskLink } from "./types";
 
 const SKILL_PRESETS = ["Design", "Frontend", "Backend", "Testing", "QA", "DevOps"] as const;
 
@@ -25,10 +25,34 @@ export function taskCategory(task: Pick<Task, "category" | "kanban_stage">) {
   return task.category ?? task.kanban_stage;
 }
 
-function categoryTone(category: string) {
-  let hash = 0;
-  for (const character of category.toLocaleLowerCase("vi")) hash = (hash * 31 + character.charCodeAt(0)) | 0;
-  return CATEGORY_TONES[(hash >>> 0) % CATEGORY_TONES.length];
+function normalizeLinkUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function linkShortLabel(link: TaskLink): string {
+  if (link.title.trim()) return link.title.trim();
+  try {
+    const host = new URL(link.url).hostname.replace(/^www\./, "");
+    return host || link.url;
+  } catch {
+    return link.url;
+  }
+}
+
+function formatShortTimestamp(iso: string): string {
+  if (!iso) return "";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 interface MembersProps {
@@ -161,17 +185,17 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                   )}
                 </div>
                 {onUpdateMember && (
-                  <button type="button" className="button quiet icon-button"
+                  <button type="button" className="button quiet member-config-btn"
                     aria-label={`Kỹ năng và ngày bận của ${member.name}`}
                     aria-expanded={configuring === member.id}
-                    title="Kỹ năng & ngày bận riêng"
+                    title="Chỉnh kỹ năng và ngày bận riêng để máy tự né"
                     onClick={() => {
                       setRemoving(null);
                       setStyling(null);
                       setPtoError("");
                       setConfiguring((current) => current === member.id ? null : member.id);
                     }}>
-                    <CalendarOff size={14} aria-hidden="true" />
+                    <CalendarOff size={13} aria-hidden="true" /> Kỹ năng &amp; ngày bận
                   </button>
                 )}
                 <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
@@ -507,6 +531,44 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                         </div>
                         <p className="kanban-card-meta">{durationText}{task.dependencies.length > 0 &&
                           `, sau ${task.dependencies.map((id) => tasks.find((item) => item.id === id)?.name ?? id).join(" và ")}`}</p>
+                        {((task.checklist?.length ?? 0) > 0 || (task.links?.length ?? 0) > 0 || (task.comments?.length ?? 0) > 0 || Boolean(task.notes?.trim())) && (
+                          <div className="kanban-card-extras">
+                            {(task.checklist?.length ?? 0) > 0 && (() => {
+                              const doneItems = task.checklist!.filter((c) => c.done).length;
+                              const totalItems = task.checklist!.length;
+                              return (
+                                <button type="button" className={`kanban-extra-chip ${doneItems === totalItems ? "is-complete" : ""}`}
+                                  onClick={() => !locked && onEdit(index)} title={`Checklist: ${doneItems}/${totalItems} mục đã xong`}>
+                                  <CheckSquare size={11} aria-hidden="true" /> {doneItems}/{totalItems}
+                                </button>
+                              );
+                            })()}
+                            {(task.links ?? []).slice(0, 2).map((link, linkIdx) => (
+                              <a key={`${link.url}-${linkIdx}`} href={link.url} target="_blank" rel="noopener noreferrer"
+                                className="kanban-extra-chip is-link" title={`Mở tài liệu: ${link.url}`}
+                                onClick={(event) => event.stopPropagation()}>
+                                <Link2 size={11} aria-hidden="true" /> {linkShortLabel(link)}
+                              </a>
+                            ))}
+                            {(task.links?.length ?? 0) > 2 && (
+                              <button type="button" className="kanban-extra-chip" onClick={() => !locked && onEdit(index)}>
+                                +{task.links!.length - 2} link
+                              </button>
+                            )}
+                            {(task.comments?.length ?? 0) > 0 && (
+                              <button type="button" className="kanban-extra-chip" onClick={() => !locked && onEdit(index)}
+                                title={`${task.comments!.length} bình luận`}>
+                                <MessageSquare size={11} aria-hidden="true" /> {task.comments!.length}
+                              </button>
+                            )}
+                            {Boolean(task.notes?.trim()) && (
+                              <button type="button" className="kanban-extra-chip" onClick={() => !locked && onEdit(index)}
+                                title="Có ghi chú chi tiết">
+                                <FileText size={11} aria-hidden="true" /> Ghi chú
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {confirmDeleteIndex === index && onRemove && (() => {
                           const dependents = tasks.filter((item) => item.id !== task.id && item.dependencies.includes(task.id));
                           return (
@@ -542,14 +604,24 @@ export function Kanban({ tasks, members, lockedTasks, onEdit, onMove, onAssign, 
                               </span>
                             )
                           ) : onAssign && !locked ? (
-                            <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
-                              <MemberFace member={member} members={members} />
-                              <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
-                                onChange={(event) => onAssign(index, event.target.value || null)}>
-                                <option value="">Chưa phân công</option>
-                                {members.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                              </select>
-                            </label>
+                            <div className="kanban-assignee-group">
+                              <label className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
+                                <MemberFace member={member} members={members} />
+                                <select className="kanban-assignee-select" aria-label={`Người phụ trách ${task.id}`} value={task.assignee_id ?? ""}
+                                  onChange={(event) => onAssign(index, event.target.value || null)}>
+                                  <option value="">Chưa phân công</option>
+                                  {members.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                                </select>
+                              </label>
+                              {members.length > 1 && (
+                                <button type="button" className="kanban-add-member-btn"
+                                  aria-label={`Thêm người cùng làm ${task.id}`}
+                                  title="Gán thêm người cùng làm việc khó này"
+                                  onClick={() => onEdit(index)}>
+                                  <UserPlus size={11} aria-hidden="true" /> + Thêm người
+                                </button>
+                              )}
+                            </div>
                           ) : (
                             <span className={`kanban-assignee ${member ? "has-assignee" : "is-unassigned"}`}>
                               <MemberFace member={member} members={members} />
@@ -702,6 +774,19 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
                     <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-zinc-400" title={task.id}>{task.id}</span>
                     <span className="min-w-0 break-words font-medium">{task.name}</span>
                   </div>
+                  {((task.checklist?.length ?? 0) > 0 || (task.links?.length ?? 0) > 0 || (task.comments?.length ?? 0) > 0) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
+                      {(task.checklist?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5"><CheckSquare size={11} aria-hidden="true" /> {task.checklist!.filter((c) => c.done).length}/{task.checklist!.length}</span>
+                      )}
+                      {(task.links?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5"><Link2 size={11} aria-hidden="true" /> {task.links!.length} link</span>
+                      )}
+                      {(task.comments?.length ?? 0) > 0 && (
+                        <span className="inline-flex items-center gap-0.5"><MessageSquare size={11} aria-hidden="true" /> {task.comments!.length}</span>
+                      )}
+                    </div>
+                  )}
                   {locked ? <span className="helper">Đã xác nhận</span> : (
                     <div className="mt-1 flex flex-wrap items-center gap-3">
                       <button type="button" className="text-link" onClick={() => onEdit(index)}
@@ -755,7 +840,12 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
                       )}
                     </div>
                   ) : (
-                    <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                    <div className="space-y-1">
+                      <AssigneeSelect task={task} members={members} disabled={lockedTasks.has(task.id)} onChange={(id) => onAssign(index, id)} />
+                      {!locked && members.length > 1 && (
+                        <button type="button" className="text-link text-[11px]" onClick={() => onEdit(index)}>+ Thêm người cùng làm</button>
+                      )}
+                    </div>
                   )}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
@@ -781,10 +871,11 @@ export function TaskTable({ tasks, members, lockedTasks, onEdit, onAssign, onAdd
   );
 }
 
-export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], draftReview, planningOnly, lockId, projectName, onSuggestDuration, onBreakdownTask, onReplaceWithSubtasks, onSave, onRemove, onClose }: {
+export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], currentActor = "", draftReview, planningOnly, lockId, projectName, onSuggestDuration, onBreakdownTask, onReplaceWithSubtasks, onSave, onRemove, onClose }: {
   task: T;
   tasks: T[];
   members?: ProjectMember[];
+  currentActor?: string;
   draftReview?: { duration: boolean; dependencies: boolean };
   planningOnly?: boolean;
   lockId?: boolean;
@@ -810,6 +901,14 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
   const [breakdownDrafts, setBreakdownDrafts] = useState<SubtaskDraft[]>([]);
   const [breakdownLoading, setBreakdownLoading] = useState(false);
   const [breakdownError, setBreakdownError] = useState("");
+  const [newLinkTitle, setNewLinkTitle] = useState("");
+  const [newLinkUrl, setNewLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const [newCheckText, setNewCheckText] = useState("");
+  const [commentAuthor, setCommentAuthor] = useState(() => currentActor || members[0]?.name || "Tôi");
+  const [newCommentText, setNewCommentText] = useState("");
+  const parsedDurationNumber = Number(duration.trim());
+  const showLongTaskNudge = !draftReview && Boolean(onBreakdownTask) && Number.isFinite(parsedDurationNumber) && parsedDurationNumber >= 6;
   const dependencies = new Map(tasks.filter((item) => item !== task).map((item) => [item.id, item.name]));
   const dependencyOptions = new Set([...dependencies.keys(), ...fields.dependencies]);
   const sharesId = tasks.some((item) => item !== task && item.id === task.id);
@@ -968,6 +1067,15 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
                 )}
               </div>
               {suggestionError && <p className="mt-1 text-xs text-rose-300" role="alert">{suggestionError}</p>}
+              {showLongTaskNudge && (
+                <div className="duration-nudge mt-1.5" role="status">
+                  <span>Việc này hơi dài ({parsedDurationNumber} ngày), muốn AI chia nhỏ giúp không?</span>
+                  <button type="button" className="text-link font-semibold" disabled={breakdownLoading || !fields.name.trim()}
+                    onClick={() => void runBreakdown()}>
+                    {breakdownLoading ? "Đang chia…" : "AI chia nhỏ ngay"}
+                  </button>
+                </div>
+              )}
               {durationSuggestion && (
                 <div className="notice mt-2 flex flex-wrap items-center justify-between gap-2" role="status">
                   <p className="min-w-0 flex-1 text-xs"><strong>AI đề xuất {durationSuggestion.duration_days} ngày.</strong> {durationSuggestion.reason} <span className="text-zinc-400">Đây chỉ là gợi ý, bạn xem lại cho chắc nhé.</span></p>
@@ -1139,6 +1247,181 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
               </label>
             )}
           </fieldset>
+          {!draftReview && (
+            <>
+              <fieldset className="section-rule space-y-2.5">
+                <legend className="eyebrow pr-2">Ghi chú &amp; Link tài liệu đính kèm</legend>
+                <label className="field">Ghi chú công việc
+                  <textarea rows={2} maxLength={4000} className="control w-full text-xs leading-relaxed"
+                    placeholder="Ghi chú ngắn, yêu cầu chi tiết, tiêu chí nghiệm thu…"
+                    value={fields.notes ?? ""}
+                    onChange={(event) => setFields({ ...fields, notes: event.target.value })} />
+                </label>
+                <div className="space-y-1.5">
+                  <span className="text-xs font-semibold text-[var(--ink)]">Link tài liệu (Google Docs, Figma, GitHub, Slide…)</span>
+                  {(fields.links?.length ?? 0) > 0 && (
+                    <ul className="space-y-1">
+                      {(fields.links ?? []).map((link, idx) => (
+                        <li key={`${link.url}-${idx}`} className="task-detail-row">
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="task-detail-link">
+                            <ExternalLink size={12} aria-hidden="true" />
+                            <span>{linkShortLabel(link)}</span>
+                          </a>
+                          <button type="button" className="text-link text-rose-300" aria-label={`Gỡ link ${idx + 1}`}
+                            onClick={() => setFields({ ...fields, links: (fields.links ?? []).filter((_, i) => i !== idx) })}>
+                            Xóa
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="grid gap-1.5 min-[520px]:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)_auto]">
+                    <input className="control text-xs" maxLength={120} placeholder="Tên (VD: Figma UI)"
+                      aria-label="Tên tài liệu đính kèm" value={newLinkTitle}
+                      onChange={(event) => { setLinkError(""); setNewLinkTitle(event.target.value); }} />
+                    <input className="control text-xs" maxLength={1000} placeholder="Dán link https://…"
+                      aria-label="Đường dẫn tài liệu đính kèm" value={newLinkUrl}
+                      onChange={(event) => { setLinkError(""); setNewLinkUrl(event.target.value); }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        const normalized = normalizeLinkUrl(newLinkUrl);
+                        if (!normalized) { setLinkError("Nhập đường dẫn hợp lệ (VD: https://figma.com/...)."); return; }
+                        setFields({ ...fields, links: [...(fields.links ?? []), { title: newLinkTitle.trim(), url: normalized }] });
+                        setNewLinkTitle("");
+                        setNewLinkUrl("");
+                      }} />
+                    <button type="button" className="button text-xs" onClick={() => {
+                      const normalized = normalizeLinkUrl(newLinkUrl);
+                      if (!normalized) { setLinkError("Nhập đường dẫn hợp lệ (VD: https://figma.com/...)."); return; }
+                      setFields({ ...fields, links: [...(fields.links ?? []), { title: newLinkTitle.trim(), url: normalized }] });
+                      setNewLinkTitle("");
+                      setNewLinkUrl("");
+                    }}>
+                      <Link2 size={13} aria-hidden="true" /> Gắn link
+                    </button>
+                  </div>
+                  {linkError && <p className="date-error" role="alert">{linkError}</p>}
+                </div>
+              </fieldset>
+
+              <fieldset className="section-rule space-y-2">
+                <legend className="eyebrow pr-2">
+                  Checklist nhỏ {(fields.checklist?.length ?? 0) > 0 ? `(${(fields.checklist ?? []).filter((c) => c.done).length}/${fields.checklist!.length} xong)` : ""}
+                </legend>
+                {(fields.checklist?.length ?? 0) > 0 && (
+                  <ul className="space-y-1">
+                    {(fields.checklist ?? []).map((item) => (
+                      <li key={item.id} className="task-detail-row">
+                        <label className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+                          <input type="checkbox" checked={item.done}
+                            onChange={(event) => setFields({
+                              ...fields,
+                              checklist: (fields.checklist ?? []).map((c) => c.id === item.id ? { ...c, done: event.target.checked } : c),
+                            })} />
+                          <span className={item.done ? "line-through text-[var(--pencil)]" : "text-[var(--ink)]"}>{item.text}</span>
+                        </label>
+                        <button type="button" className="text-link text-rose-300" aria-label={`Xóa mục ${item.text}`}
+                          onClick={() => setFields({ ...fields, checklist: (fields.checklist ?? []).filter((c) => c.id !== item.id) })}>
+                          Xóa
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="flex gap-1.5">
+                  <input className="control min-w-0 flex-1 text-xs" maxLength={240}
+                    placeholder="Thêm đầu việc nhỏ (VD: Vẽ wireframe mobile)…"
+                    aria-label="Nội dung mục checklist mới" value={newCheckText}
+                    onChange={(event) => setNewCheckText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      const text = newCheckText.trim();
+                      if (!text) return;
+                      const nextItem: ChecklistItem = { id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text, done: false };
+                      setFields({ ...fields, checklist: [...(fields.checklist ?? []), nextItem] });
+                      setNewCheckText("");
+                    }} />
+                  <button type="button" className="button text-xs" disabled={!newCheckText.trim()} onClick={() => {
+                    const text = newCheckText.trim();
+                    if (!text) return;
+                    const nextItem: ChecklistItem = { id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, text, done: false };
+                    setFields({ ...fields, checklist: [...(fields.checklist ?? []), nextItem] });
+                    setNewCheckText("");
+                  }}>
+                    <Plus size={13} aria-hidden="true" /> Thêm mục
+                  </button>
+                </div>
+              </fieldset>
+
+              <fieldset className="section-rule space-y-2">
+                <legend className="eyebrow pr-2">
+                  Bình luận / Hỏi đáp nhóm {(fields.comments?.length ?? 0) > 0 ? `(${fields.comments!.length})` : ""}
+                </legend>
+                {(fields.comments?.length ?? 0) > 0 ? (
+                  <ul className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    {(fields.comments ?? []).map((comment) => (
+                      <li key={comment.id} className="task-comment-item">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span><strong>{comment.author}</strong> <span className="text-[var(--pencil)]">{formatShortTimestamp(comment.created_at)}</span></span>
+                          <button type="button" className="text-link text-rose-300" aria-label="Xóa bình luận"
+                            onClick={() => setFields({ ...fields, comments: (fields.comments ?? []).filter((c) => c.id !== comment.id) })}>
+                            Xóa
+                          </button>
+                        </div>
+                        <p className="mt-0.5 whitespace-pre-wrap text-xs text-[var(--ink)]">{comment.text}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="helper">Chưa có bình luận nào. Trao đổi ngay dưới việc để cả nhóm tiện theo dõi.</p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  <select className="control w-32 text-xs" aria-label="Người gửi bình luận" value={commentAuthor}
+                    onChange={(event) => setCommentAuthor(event.target.value)}>
+                    {currentActor && !members.some((m) => m.name === currentActor) && (
+                      <option value={currentActor}>{currentActor}</option>
+                    )}
+                    {members.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                    <option value="Tôi">Tôi</option>
+                  </select>
+                  <input className="control min-w-[160px] flex-1 text-xs" maxLength={1000}
+                    placeholder="Viết bình luận hoặc câu hỏi cho nhóm…"
+                    aria-label="Nội dung bình luận mới" value={newCommentText}
+                    onChange={(event) => setNewCommentText(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter") return;
+                      event.preventDefault();
+                      const text = newCommentText.trim();
+                      if (!text) return;
+                      const nextComment: TaskComment = {
+                        id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        author: commentAuthor.trim() || "Tôi",
+                        text,
+                        created_at: new Date().toISOString(),
+                      };
+                      setFields({ ...fields, comments: [...(fields.comments ?? []), nextComment] });
+                      setNewCommentText("");
+                    }} />
+                  <button type="button" className="button text-xs" disabled={!newCommentText.trim()} onClick={() => {
+                    const text = newCommentText.trim();
+                    if (!text) return;
+                    const nextComment: TaskComment = {
+                      id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      author: commentAuthor.trim() || "Tôi",
+                      text,
+                      created_at: new Date().toISOString(),
+                    };
+                    setFields({ ...fields, comments: [...(fields.comments ?? []), nextComment] });
+                    setNewCommentText("");
+                  }}>
+                    <MessageSquare size={13} aria-hidden="true" /> Gửi
+                  </button>
+                </div>
+              </fieldset>
+            </>
+          )}
           {error && <p id="task-field-error" role="alert" className="notice error">{error.message}</p>}
           {confirmRemove && (
             <div className="notice" role="alert">

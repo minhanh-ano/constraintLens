@@ -22,6 +22,37 @@ export interface WorkCalendarConfig {
   holidays: string[];
 }
 
+export interface TaskLink {
+  title: string;
+  url: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface TaskComment {
+  id: string;
+  author: string;
+  text: string;
+  created_at: string;
+}
+
+export interface ActivityEntry {
+  id: string;
+  actor: string;
+  action: string;
+  created_at: string;
+}
+
+export interface ReminderSettings {
+  lead_days: number;
+  browser_enabled: boolean;
+  discord_webhook_url: string;
+}
+
 /** Cá nhân hoá của một thành viên: màu giấy note và hình đại diện (chữ cái, emoji hoặc ảnh nhỏ đã nén). */
 export interface MemberAvatar {
   tone?: number;
@@ -59,6 +90,14 @@ export interface Task {
   /** Danh sách tất cả thành viên cùng thực hiện công việc (khi gán từ 2 người trở lên cho việc khó) */
   assignee_ids?: string[];
   required_skills?: string[];
+  /** Ghi chú chi tiết của công việc */
+  notes?: string;
+  /** Liên kết tài liệu đính kèm (Docs, Figma, GitHub, Slide...) */
+  links?: TaskLink[];
+  /** Danh sách đầu việc nhỏ cần kiểm tra */
+  checklist?: ChecklistItem[];
+  /** Bình luận / hỏi đáp ngay trên thẻ công việc */
+  comments?: TaskComment[];
 }
 
 export interface TaskDurationSuggestion {
@@ -94,6 +133,10 @@ export interface SchedulingIR {
   members?: ProjectMember[];
   /** Cấu hình lịch làm việc thực tế (nghỉ cuối tuần, ngày lễ) */
   work_calendar?: WorkCalendarConfig;
+  /** Lịch sử thay đổi trên bảng dự án */
+  activity_log?: ActivityEntry[];
+  /** Cài đặt nhắc việc tự động cho nhóm */
+  reminder_settings?: ReminderSettings;
 }
 
 

@@ -42,6 +42,47 @@ class WorkCalendarConfig(BaseModel):
     holidays: List[CalendarDate] = Field(default_factory=list, description="Danh sách ngày nghỉ lễ chung của nhóm")
 
 
+class TaskLink(BaseModel):
+    title: str = Field(default="", max_length=120, description="Tên hiển thị của tài liệu (VD: Thiết kế Figma)")
+    url: str = Field(min_length=1, max_length=1000, description="Đường dẫn http/https tới tài liệu")
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Đường dẫn tài liệu không được để trống.")
+        if not cleaned.startswith(("http://", "https://")):
+            cleaned = f"https://{cleaned}"
+        return cleaned
+
+
+class ChecklistItem(BaseModel):
+    id: str = Field(min_length=1, max_length=60, description="Mã mục checklist")
+    text: str = Field(min_length=1, max_length=240, description="Nội dung đầu việc nhỏ")
+    done: bool = Field(default=False, description="Đã hoàn thành mục này chưa")
+
+
+class TaskComment(BaseModel):
+    id: str = Field(min_length=1, max_length=60, description="Mã bình luận")
+    author: str = Field(min_length=1, max_length=80, description="Tên người bình luận")
+    text: str = Field(min_length=1, max_length=1000, description="Nội dung bình luận/hỏi đáp")
+    created_at: str = Field(default="", max_length=40, description="Thời điểm gửi bình luận (ISO)")
+
+
+class ActivityEntry(BaseModel):
+    id: str = Field(min_length=1, max_length=60, description="Mã bản ghi lịch sử")
+    actor: str = Field(default="Thành viên", max_length=80, description="Người thực hiện thao tác")
+    action: str = Field(min_length=1, max_length=300, description="Mô tả ngắn thay đổi vừa thực hiện")
+    created_at: str = Field(default="", max_length=40, description="Thời điểm thay đổi (ISO)")
+
+
+class ReminderSettings(BaseModel):
+    lead_days: int = Field(default=2, ge=1, le=7, description="Số ngày nhắc trước hạn")
+    browser_enabled: bool = Field(default=False, description="Bật thông báo trình duyệt")
+    discord_webhook_url: str = Field(default="", max_length=500, description="Webhook Discord để gửi nhắc việc nhóm")
+
+
 class ProjectMember(BaseModel):
     id: str = Field(min_length=1, pattern=r"^\S+$", description="Mã thành viên ổn định, không chứa khoảng trắng")
     name: str = Field(min_length=1, description="Tên hiển thị của thành viên")
@@ -71,6 +112,10 @@ class Task(BaseModel):
         description="Danh sách tất cả thành viên cùng thực hiện công việc (khi gán từ 2 người trở lên cho việc khó)",
     )
     required_skills: List[str] = Field(default_factory=list, description="Kỹ năng cần có để nhận công việc này")
+    notes: str = Field(default="", max_length=4000, description="Ghi chú chi tiết cho công việc")
+    links: List[TaskLink] = Field(default_factory=list, description="Liên kết tài liệu đính kèm (Docs, Figma, GitHub, Slide...)")
+    checklist: List[ChecklistItem] = Field(default_factory=list, description="Danh sách đầu việc nhỏ cần hoàn thành")
+    comments: List[TaskComment] = Field(default_factory=list, description="Bình luận / hỏi đáp ngay trên công việc")
     _canonicalize_dependencies = field_validator("dependencies")(canonical_dependency_ids)
     _canonicalize_skills = field_validator("required_skills")(canonical_tags)
 
@@ -111,6 +156,8 @@ class SchedulingIR(BaseModel):
     tasks: List[Task] = Field(description="Danh sách toàn bộ các công việc cần làm")
     members: List[ProjectMember] = Field(default_factory=list, description="Danh sách thành viên dự án")
     work_calendar: WorkCalendarConfig = Field(default_factory=WorkCalendarConfig, description="Cấu hình lịch làm việc thực tế (cuối tuần, ngày lễ)")
+    activity_log: List[ActivityEntry] = Field(default_factory=list, description="Lịch sử thay đổi trên bảng dự án")
+    reminder_settings: ReminderSettings | None = Field(default=None, description="Cài đặt nhắc việc tự động cho nhóm")
 
 
 class TaskProgress(BaseModel):
