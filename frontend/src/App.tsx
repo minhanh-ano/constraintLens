@@ -1645,8 +1645,14 @@ export default function App() {
       <section id="schedule-proposal" tabIndex={-1} className="panel proposal grid-cols-[minmax(0,1fr)] result-enter" aria-labelledby="proposal-heading">
         <div className="proposal-head">
           <div>
-            <h4 id="proposal-heading" className="proposal-title">{accepted ? "Lịch mới máy vừa xếp" : "Lịch máy vừa xếp"}</h4>
-            <p className="proposal-sub">{canAccept ? (accepted ? "Lịch cũ vẫn giữ tới khi bạn bấm Chấp nhận." : "Xem qua rồi bấm Chấp nhận để dùng lịch này.")
+            <div className="proposal-title-wrap">
+              <span className="proposal-draft-pill">{canAccept ? "Bản xem trước · Chưa áp dụng" : "Chưa thể áp dụng"}</span>
+              <h4 id="proposal-heading" className="proposal-title">{accepted ? "Lịch mới máy vừa xếp" : "Lịch máy vừa xếp"}</h4>
+            </div>
+            <p className="proposal-sub">{canAccept
+              ? (accepted
+                ? "Đây mới là bản xem trước. Lịch chính thức hiện tại vẫn được giữ nguyên cho tới khi bạn bấm Chấp nhận lịch ở bên phải."
+                : "Đây mới là bản xem trước. Xem nhanh bên dưới rồi bấm Chấp nhận lịch ở bên phải để chốt làm lịch chính thức và mở mục Tiến độ.")
               : "Lịch cũ vẫn được giữ nguyên."}</p>
           </div>
           <div className="proposal-actions">
@@ -2295,8 +2301,9 @@ export default function App() {
                 </div>
                 <div className="filter-actions">
                   <button type="button" className="filter-chip is-critical-toggle" aria-pressed={criticalOnly}
+                    title="Chỉ giữ nổi bật các việc nằm trên chuỗi quyết định ngày hoàn thành dự án"
                     onClick={() => setCriticalOnly((current) => !current)}>
-                    <Flame size={13} aria-hidden="true" /> Chỉ hiện việc gấp ({health.chain.length})
+                    <Flame size={13} aria-hidden="true" /> Chỉ hiện việc không thể trễ ({health.chain.length})
                   </button>
                   {(memberFilter || criticalOnly) && (
                     <button type="button" className="text-link" onClick={() => { setMemberFilter(""); setCriticalOnly(false); }}>
