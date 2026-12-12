@@ -166,42 +166,46 @@ export function Members({ members, tasks, onAdd, onRename, onRemove, onUpdateMem
                 <button type="button" className="button" onClick={() => { setMemberError(""); setEditing(null); }}>Hủy</button>
               </form>
             ) : (
-              <div className="flex items-center gap-2">
-                {onAvatar ? (
-                  <button type="button" className="avatar-button" aria-label={`Đổi màu và hình đại diện của ${member.name}`} title="Đổi màu, hình đại diện"
-                    aria-expanded={styling === member.id} onClick={() => { setRemoving(null); setConfiguring(null); setStyling(styling === member.id ? null : member.id); }}>
-                    <MemberFace member={member} members={members} />
-                  </button>
-                ) : <MemberFace member={member} members={members} />}
-                <div className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-medium">{member.name}</span>
-                  {((member.skills?.length ?? 0) > 0 || (member.unavailable_ranges?.length ?? 0) > 0) && (
-                    <div className="mt-0.5 flex flex-wrap gap-1">
-                      {(member.skills ?? []).map((skill) => <span key={skill} className="badge badge-accent">{skill}</span>)}
-                      {(member.unavailable_ranges?.length ?? 0) > 0 && (
-                        <span className="badge badge-warning">{member.unavailable_ranges!.length} lịch bận</span>
-                      )}
-                    </div>
-                  )}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-[160px] flex-1 items-center gap-2">
+                  {onAvatar ? (
+                    <button type="button" className="avatar-button" aria-label={`Đổi màu và hình đại diện của ${member.name}`} title="Đổi màu, hình đại diện"
+                      aria-expanded={styling === member.id} onClick={() => { setRemoving(null); setConfiguring(null); setStyling(styling === member.id ? null : member.id); }}>
+                      <MemberFace member={member} members={members} />
+                    </button>
+                  ) : <MemberFace member={member} members={members} />}
+                  <div className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-medium">{member.name}</span>
+                    {((member.skills?.length ?? 0) > 0 || (member.unavailable_ranges?.length ?? 0) > 0) && (
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {(member.skills ?? []).map((skill) => <span key={skill} className="badge badge-accent">{skill}</span>)}
+                        {(member.unavailable_ranges?.length ?? 0) > 0 && (
+                          <span className="badge badge-warning">{member.unavailable_ranges!.length} lịch bận</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                {onUpdateMember && (
-                  <button type="button" className="button quiet member-config-btn"
-                    aria-label={`Kỹ năng và ngày bận của ${member.name}`}
-                    aria-expanded={configuring === member.id}
-                    title="Chỉnh kỹ năng và ngày bận riêng để máy tự né"
-                    onClick={() => {
-                      setRemoving(null);
-                      setStyling(null);
-                      setPtoError("");
-                      setConfiguring((current) => current === member.id ? null : member.id);
-                    }}>
-                    <CalendarOff size={13} aria-hidden="true" /> Kỹ năng &amp; ngày bận
-                  </button>
-                )}
-                <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
-                  onClick={() => { setRemoving(null); setStyling(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
-                <button className="button quiet icon-button" aria-label={`Xóa thành viên ${member.name}`} title="Xóa thành viên"
-                  onClick={() => { setStyling(null); setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  {onUpdateMember && (
+                    <button type="button" className="button quiet member-config-btn"
+                      aria-label={`Kỹ năng và ngày bận của ${member.name}`}
+                      aria-expanded={configuring === member.id}
+                      title="Chỉnh kỹ năng và ngày bận riêng để máy tự né"
+                      onClick={() => {
+                        setRemoving(null);
+                        setStyling(null);
+                        setPtoError("");
+                        setConfiguring((current) => current === member.id ? null : member.id);
+                      }}>
+                      <CalendarOff size={13} aria-hidden="true" /> Kỹ năng &amp; ngày bận
+                    </button>
+                  )}
+                  <button className="button quiet icon-button" aria-label={`Đổi tên ${member.name}`} title="Đổi tên"
+                    onClick={() => { setRemoving(null); setStyling(null); setConfiguring(null); setEditing(member); }}><Pencil size={14} aria-hidden="true" /></button>
+                  <button className="button quiet icon-button" aria-label={`Xóa thành viên ${member.name}`} title="Xóa thành viên"
+                    onClick={() => { setStyling(null); setConfiguring(null); setRemoving(member.id); }}><Trash2 size={14} aria-hidden="true" /></button>
+                </div>
               </div>
             )}
             {configuring === member.id && onUpdateMember && (
@@ -1050,7 +1054,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
             <input {...validationProps("name")} required maxLength={draftReview ? 180 : undefined} className="control w-full" value={fields.name}
               onChange={(event) => setFields({ ...fields, name: event.target.value })} />
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 min-[480px]:grid-cols-2">
             <label className="field">Mã công việc
               <input {...validationProps("id")} required readOnly={lockId} className="control w-full font-mono" value={fields.id} onChange={(event) => setFields({ ...fields, id: event.target.value })} />
             </label>
