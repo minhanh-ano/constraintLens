@@ -1598,19 +1598,21 @@
   .daily-gantt-row.is-dimmed:hover { opacity: 0.75; filter: none; }
   .daily-gantt-head { background: var(--inset); position: sticky; top: 0; z-index: 4; }
   .daily-gantt-label {
-    flex: none; padding: 0.5rem 0.75rem; border-right: 1px solid var(--line-strong);
+    flex: none; width: 224px; padding: 0.5rem 0.75rem; border-right: 1px solid var(--line-strong);
     position: sticky; left: 0; z-index: 3; background: var(--paper-sheet);
     display: flex; flex-direction: column; justify-content: center;
   }
   .daily-gantt-head .daily-gantt-label {
     background: var(--inset); font-size: 0.75rem; font-weight: 600; color: var(--pencil); z-index: 5;
   }
-  .daily-gantt-cells { display: grid; flex: 1; }
+  .daily-gantt-cells { display: grid; flex: 1; min-width: 0; }
   .daily-gantt-dayhead {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem;
     padding: 0.35rem 0.15rem; border-right: 1px solid var(--line); font-size: 0.68rem; line-height: 1.2;
     color: var(--ink);
   }
+  .daily-gantt-dayhead:last-child:not(.is-deadline),
+  .daily-gantt-cell:last-child:not(.is-deadline) { border-right: 0; }
   .daily-weekday { font-weight: 700; color: var(--pencil); font-size: 0.66rem; }
   .daily-date { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; color: var(--ink); }
   .daily-off-tag {
@@ -1693,12 +1695,12 @@
   }
   thead .member-matrix-sticky-col { background: var(--inset); font-size: 0.75rem; font-weight: 600; color: var(--pencil); z-index: 4; }
   .member-matrix-dayhead {
-    min-width: 88px; width: 88px; padding: 0.4rem 0.3rem; background: var(--inset);
+    min-width: 88px; padding: 0.4rem 0.3rem; background: var(--inset);
     text-align: center;
   }
   .member-matrix-dayhead .daily-weekday,
   .member-matrix-dayhead .daily-date { display: block; }
-  .member-matrix-cell { min-width: 88px; width: 88px; padding: 0.35rem; text-align: center; }
+  .member-matrix-cell { min-width: 88px; padding: 0.35rem; text-align: center; }
   .member-matrix-avatar {
     width: 1.75rem; height: 1.75rem; flex: none; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center;
@@ -2540,6 +2542,7 @@
   }
 
   @media (max-width: 640px) {
+    .daily-gantt-label { width: 156px; padding: 0.45rem 0.55rem; }
     .proposal.panel { padding: 1.5rem 1rem 1.25rem; }
     .proposal-actions { width: 100%; }
     .proposal-actions .button { flex: 1; justify-content: center; }

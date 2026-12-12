@@ -1247,7 +1247,9 @@ export default function App() {
         if (!(await prepareScheduleResult(startedAt, signal, () => setPhase("preparingSchedule")))) return;
         dispatchPlan({ type: "propose", revision: plans.revision, plan: {
           calendar: solvedCalendar, status: solved.status, scheduledTasks: solved.scheduled_tasks,
-          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members, scheduleRevision, recovery: null, trace,
+          solveTimeMs: solved.solve_time_ms, tasks: ir.tasks, members,
+          workCalendar: { exclude_weekends: workCalendar.exclude_weekends, holidays: [...workCalendar.holidays] },
+          scheduleRevision, recovery: null, trace,
         } });
         setHasPlanningResult(true);
         report("Đã tính xong lịch đề xuất.");
@@ -1291,7 +1293,9 @@ export default function App() {
     } : undefined;
     dispatchPlan({ type: "propose", revision: plans.revision, confirmation, plan: {
       calendar: finish, status, scheduledTasks: scheduled_tasks, solveTimeMs: solve_time_ms,
-      tasks: ir.tasks, members, scheduleRevision,
+      tasks: ir.tasks, members,
+      workCalendar: { exclude_weekends: workCalendar.exclude_weekends, holidays: [...workCalendar.holidays] },
+      scheduleRevision,
       recovery: { progress_as_of_date, replanning_start_day, replanning_start_date, remaining_horizon_days, completed_tasks },
     } });
     if (source === "planning") setHasPlanningResult(true);
