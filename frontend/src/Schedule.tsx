@@ -111,6 +111,21 @@ export function Schedule({
     : filteredScheduled;
   const filterMemberName = memberFilter && memberFilter !== "unassigned" ? memberById.get(memberFilter) : "";
 
+  // Ưu tiên cấu hình lịch làm việc tại thời điểm giải lịch (plan.workCalendar) để việc bật/tắt
+  // "Nghỉ T7/CN" sau đó không vẽ đè nền "Nghỉ" lên lịch cũ chưa bấm tính lại.
+  // Với bản lưu cũ chưa có plan.workCalendar, kiểm tra xem lịch đã giải có ngày làm rơi vào T7/CN không.
+  const hasScheduledWeekendWork = scheduledTasks.some((task) => {
+    const days = task.working_days && task.working_days.length > 0
+      ? task.working_days
+      : Array.from({ length: Math.max(0, task.end_day - task.start_day) }, (_, i) => task.start_day + i);
+    return days.some((d) => isWeekendIso(dateAtOffset(start, d)));
+  });
+  const activeWorkCalendar: WorkCalendarConfig | undefined = plan.workCalendar
+    ? plan.workCalendar
+    : workCalendar && workCalendar.exclude_weekends && hasScheduledWeekendWork
+      ? { ...workCalendar, exclude_weekends: false }
+      : workCalendar;
+
   // Tập ngày làm việc thực tế của từng task (đã loại T7/CN, ngày lễ, ngày bận cá nhân)
   // và số ngày thực sự phải chờ người làm rảnh (không tính nhầm ngày nghỉ/cuối tuần/bận riêng).
   const workingDaysByTask = new Map<string, Set<number>>();
@@ -119,7 +134,7 @@ export function Schedule({
   const firstBusyWaitByTask = new Map<string, number>();
   let totalBusyWait = 0;
   for (const task of scheduledTasks) {
-    const workSet = resolveWorkingDays(task, start, mergedMembersMap, workCalendar);
+    const workSet = resolveWorkingDays(task, start, mergedMembersMap, activeWorkCalendar);
     workingDaysByTask.set(task.id, workSet);
     for (const day of workSet) {
       if (finish === null || day < finish) activeProjectDays.add(day);
@@ -131,7 +146,7 @@ export function Schedule({
     let firstBusy: number | null = null;
     for (let day = task.earliest_ready_day; day < task.start_day; day += 1) {
       const iso = dateAtOffset(start, day);
-      if (getDayOffInfo(iso, assignedMembers, workCalendar) === null) {
+      if (getDayOffInfo(iso, assignedMembers, activeWorkCalendar) === null) {
         busyWait += 1;
         if (firstBusy === null) firstBusy = day;
       }
@@ -162,7 +177,7 @@ export function Schedule({
     : waitSummaryItems.join(", ");
 
   // Chú thích ngày nghỉ phải khớp cài đặt: dự án làm cả T7/CN thì không được gọi cuối tuần là ngày nghỉ.
-  const weekendsOff = Boolean(workCalendar?.exclude_weekends);
+  const weekendsOff = Boolean(activeWorkCalendar?.exclude_weekends);
   const offDayLegend = weekendsOff ? "Nghỉ cuối tuần / Lễ / Bận riêng" : "Nghỉ lễ / Bận riêng";
   const offDayExamples = weekendsOff ? "T7/CN, lễ, hoặc ngày bận riêng" : "lễ hoặc ngày bận riêng";
   const workingWeekendNote = weekendsOff ? "" : " Dự án này làm cả T7/CN nên cột cuối tuần chỉ tô nhạt để dễ nhìn, vẫn được xếp việc.";
@@ -173,10 +188,10 @@ export function Schedule({
     const weekday = weekdayShortVi(iso);
     const shortDate = formatDate(iso).slice(0, 5);
     const weekend = isWeekendIso(iso);
-    const holiday = Boolean(workCalendar?.holidays?.includes(iso));
+    const holiday = Boolean(activeWorkCalendar?.holidays?.includes(iso));
     const globalOff = holiday
       ? { kind: "holiday" as const, shortLabel: "Lễ", detail: "Ngày nghỉ lễ chung của nhóm" }
-      : workCalendar?.exclude_weekends && weekend
+      : activeWorkCalendar?.exclude_weekends && weekend
         ? { kind: "weekend" as const, shortLabel: "Nghỉ", detail: "Nghỉ cuối tuần (Thứ 7 / Chủ nhật)" }
         : null;
     return {
@@ -232,6 +247,9 @@ export function Schedule({
   const dailyCellWidth = 46;
   const dailyLabelWidth = 224;
   const dailyMinWidth = dailyLabelWidth + endDay * dailyCellWidth;
+  // Dùng minmax(46px, 1fr) để dự án ngắn ngày (VD 7–15 ngày) tự dàn đều kín khung màn hình, không bị cụt bên phải;
+  // dự án dài ngày vẫn giữ tối thiểu 46px/cột và cuộn ngang mượt.
+  const dailyGridColumns = `repeat(${endDay}, minmax(${dailyCellWidth}px, 1fr))`;
 
   return (
     <div className="space-y-3">
@@ -382,10 +400,10 @@ export function Schedule({
           <div className="panel overflow-x-auto" role="region" aria-label="Biểu đồ Gantt" tabIndex={0}>
             <div className="daily-gantt" style={{ minWidth: dailyMinWidth }}>
               <div className="daily-gantt-row daily-gantt-head">
-                <div className="daily-gantt-label" style={{ width: dailyLabelWidth }}>
+                <div className="daily-gantt-label">
                   Việc và người làm
                 </div>
-                <div className="daily-gantt-cells" style={{ gridTemplateColumns: `repeat(${endDay}, ${dailyCellWidth}px)` }}>
+                <div className="daily-gantt-cells" style={{ gridTemplateColumns: dailyGridColumns }}>
                   {dayColumns.map((col) => (
                     <div key={col.day}
                       className={`daily-gantt-dayhead ${col.globalOff ? "is-offday" : col.weekend ? "is-weekend-soft" : ""} ${col.isDeadlineDay ? "is-deadline" : ""} ${col.isReplanDay ? "is-replan" : ""}`}
@@ -403,12 +421,12 @@ export function Schedule({
                 const memberText = formatAssignees(assignedIds, memberById);
                 return (
                   <div key={`done-${task.id}`} className={`daily-gantt-row ${criticalOnly ? "is-dimmed" : ""}`}>
-                    <div className="daily-gantt-label" style={{ width: dailyLabelWidth }}>
+                    <div className="daily-gantt-label">
                       <div className="text-xs font-semibold"><span className="mr-1.5 font-mono text-zinc-400">{task.id}</span>{task.name}</div>
                       <div className="mt-0.5 text-xs text-zinc-400">{memberText}</div>
                       <div className="text-xs text-emerald-300">Xong · {formatDate(task.actual_finish_date)}</div>
                     </div>
-                    <div className="daily-gantt-cells" style={{ gridTemplateColumns: `repeat(${endDay}, ${dailyCellWidth}px)` }}>
+                    <div className="daily-gantt-cells" style={{ gridTemplateColumns: dailyGridColumns }}>
                       {dayColumns.map((col) => {
                         const isFinish = col.day === task.actual_end_day_exclusive - 1;
                         return (
@@ -449,7 +467,7 @@ export function Schedule({
 
                 return (
                   <div key={task.id} className={`daily-gantt-row ${isDimmed ? "is-dimmed" : ""}`}>
-                    <div className="daily-gantt-label" style={{ width: dailyLabelWidth }}>
+                    <div className="daily-gantt-label">
                       <div className="flex flex-wrap items-center gap-1 text-xs font-semibold">
                         <span className="font-mono text-[11px] text-zinc-400">{task.id}</span>
                         <span>{task.name}</span>
@@ -471,11 +489,11 @@ export function Schedule({
                       )}
                     </div>
 
-                    <div className="daily-gantt-cells" style={{ gridTemplateColumns: `repeat(${endDay}, ${dailyCellWidth}px)` }}>
+                    <div className="daily-gantt-cells" style={{ gridTemplateColumns: dailyGridColumns }}>
                       {dayColumns.map((col) => {
                         const inSpan = col.day >= task.start_day && col.day < task.end_day;
                         const isWorking = inSpan && workSet.has(col.day);
-                        const offInfo = getDayOffInfo(col.iso, assignedMembers, workCalendar);
+                        const offInfo = getDayOffInfo(col.iso, assignedMembers, activeWorkCalendar);
                         const isWaiting = col.day >= task.earliest_ready_day && col.day < task.start_day && offInfo === null;
                         const isFirstWait = isWaiting && col.day === firstBusyWait;
                         const prevWorking = isWorking && workSet.has(col.day - 1);
@@ -485,7 +503,7 @@ export function Schedule({
 
                         return (
                           <div key={col.day}
-                            className={`daily-gantt-cell ${col.globalOff || offInfo ? "is-offday" : col.weekend ? "is-weekend-soft" : ""} ${col.isDeadlineDay ? "is-deadline" : ""} ${col.isReplanDay ? "is-replan" : ""}`}
+                            className={`daily-gantt-cell ${!isWorking && (col.globalOff || offInfo) ? "is-offday" : col.weekend ? "is-weekend-soft" : ""} ${col.isDeadlineDay ? "is-deadline" : ""} ${col.isReplanDay ? "is-replan" : ""}`}
                             title={isWorking
                               ? `${task.id} ${task.name} · ${memberText}\n${col.weekday}, ${formatDate(col.iso)} (Ngày làm việc ${workIndex}/${task.duration})`
                               : inSpan && offInfo
@@ -574,11 +592,11 @@ export function Schedule({
                       </th>
                       {dayColumns.map((col) => {
                         const activeTasks = dayTasks.get(col.day) ?? [];
-                        const offInfo = getDayOffInfo(col.iso, [member], workCalendar);
+                        const offInfo = getDayOffInfo(col.iso, [member], activeWorkCalendar);
 
                         return (
                           <td key={col.day}
-                            className={`member-matrix-cell ${offInfo ? "is-offday" : col.weekend ? "is-weekend-soft" : ""} ${col.isDeadlineDay ? "is-deadline" : ""}`}>
+                            className={`member-matrix-cell ${activeTasks.length === 0 && offInfo ? "is-offday" : col.weekend ? "is-weekend-soft" : ""} ${col.isDeadlineDay ? "is-deadline" : ""}`}>
                             {activeTasks.length > 0 ? (
                               <div className="space-y-1">
                                 {activeTasks.map((task) => {
