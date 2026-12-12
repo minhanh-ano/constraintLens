@@ -704,11 +704,11 @@
   /* Thanh dự án gọn một dòng; đường tiến độ nằm ở mép dưới. */
   .project-bar { background: rgb(255 255 255 / 0.96); backdrop-filter: saturate(1.4) blur(6px); }
   .project-bar-inner {
-    position: relative; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center;
-    gap: 0.5rem 1.25rem; min-height: var(--bar-height); padding-block: 0.5rem;
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 0.45rem 1.25rem; min-height: var(--bar-height); padding-block: 0.5rem;
   }
-  .project-title { min-width: 0; max-width: 18rem; overflow: hidden; font-size: 0.9375rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-  .project-journey { display: flex; min-width: 0; width: auto; align-items: center; gap: 0.75rem; padding: 0 0 0 1.25rem; border-left: 1px solid var(--line); }
+  .project-title { min-width: 0; max-width: 24rem; overflow: hidden; font-size: 0.9375rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .project-journey { grid-column: 1 / -1; grid-row: 2; display: flex; min-width: 0; width: auto; align-items: center; gap: 0.75rem; padding: 0.35rem 0 0; border-top: 1px solid var(--line); }
   .project-journey-copy { display: grid; min-width: 0; gap: 0.05rem; margin: 0; }
   .project-journey-copy strong { overflow: hidden; font-size: 0.8125rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
   .project-journey-copy > span { overflow: hidden; color: var(--muted); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
@@ -725,10 +725,6 @@
   .file-message { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
   @media (max-width: 1535px) {
     .project-counts > span:not(.save-status) { display: none; }
-  }
-  @media (max-width: 1360px) {
-    .project-bar-inner { grid-template-columns: minmax(0, 1fr) auto; }
-    .project-journey { grid-column: 1 / -1; grid-row: 2; padding-left: 0; border-left: 0; padding-top: 0.35rem; border-top: 1px solid var(--line); }
   }
   @media (max-width: 1099px) {
     .bar-button { font-size: 0; gap: 0; }
@@ -2064,7 +2060,7 @@
   .app-shell .project-bar .account-chip { height: 2.5rem; margin-left: 0; }
   .app-shell .project-bar .bar-share { background: var(--note-0); color: var(--ink); box-shadow: var(--note-shadow); }
   .app-shell .project-bar .bar-share.is-synced { background: var(--note-3); }
-  .app-shell .project-bar .project-journey { min-width: 15rem; }
+  .app-shell .project-bar .project-journey { min-width: 0; }
   @media (max-width: 1600px) {
     .app-shell .project-bar .bar-group .button, .app-shell .project-bar .bar-group .guide-trigger { width: 2.1rem; padding: 0; justify-content: center; font-size: 0; gap: 0; }
     .app-shell .project-bar .bar-group svg { width: 17px; height: 17px; }
