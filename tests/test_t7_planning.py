@@ -355,7 +355,7 @@ class PlanningParserTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([call.kwargs["model"] for call in self.generate.call_args_list], [expected, expected])
                 for call in self.generate.call_args_list:
                     self.assertEqual(call.kwargs["config"].response_mime_type, "application/json")
-                    self.assertEqual(call.kwargs["config"].thinking_config.thinking_level, "LOW")
+                    self.assertEqual(call.kwargs["config"].thinking_config.thinking_level, "MEDIUM")
 
     async def test_first_attempt_success(self):
         self.generate.return_value = response({"goal": "Take orders online", "questions": []})

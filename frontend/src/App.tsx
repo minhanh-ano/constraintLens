@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { BrandLogo } from "./BrandLogo";
 import { PenWordmark } from "./PenWordmark";
 import { NAV_ICONS } from "./navIcons";
-import { ArrowDown, ArrowRight, Bell, Check, ChevronsLeft, ChevronsRight, CircleHelp, Cloud, CloudOff, Compass, Copy, FileDown, FileUp, Flame, FolderKanban, History, Image, Info, Link2, ListTodo, LoaderCircle, LogOut, Pencil, Play, Plus, Redo2, Search, Share2, Trash2, Undo2, Upload, UsersRound, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Bell, Check, ChevronsLeft, ChevronsRight, CircleHelp, Cloud, CloudOff, Compass, Copy, FileDown, FileUp, Flame, FolderKanban, History, Info, Link2, ListTodo, LoaderCircle, LogOut, Pencil, Play, Plus, Redo2, Search, Share2, Trash2, Undo2, UsersRound, Wand2, X } from "lucide-react";
 import { InkBoard, InkCalendar, InkCompare, InkFlask, InkGantt, InkList, InkPeople, InkSchedule } from "./inkIcons";
 import { ApplicationGuide, HelpButton, type HelpApi } from "./ApplicationGuide";
 import { taskAssigneeIds } from "./assignees";
@@ -33,6 +33,7 @@ import { WhatIfPanel } from "./WhatIfPanel";
 import { WeeklyReportDialog } from "./WeeklyReportDialog";
 import { ActivityLogDialog } from "./ActivityLogDialog";
 import { ReminderDialog } from "./ReminderDialog";
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog";
 import { OnboardingTour, hasSeenTour } from "./OnboardingTour";
 import { computeUpcomingReminders, localTodayIso } from "./reminders";
 import { DEMO_TEMPLATE, TemplateCard, buildDemoProject, templateCover } from "./templateLibrary";
@@ -238,8 +239,6 @@ export default function App() {
     ir: EMPTY_PROJECT, cover: "desk", customCover: null, usedTaskIds: new Set(), instance: 0, scheduleRevision: 0, dirty: false,
   });
   const { ir, cover, customCover, usedTaskIds, instance, scheduleRevision, dirty } = project;
-  const coverImage = cover === "custom" && customCover ? customCover
-    : PROJECT_COVERS.find((option) => option.id === cover)?.image ?? PROJECT_COVERS[0].image;
   const members = ir.members ?? [];
   const [presets, setPresets] = useState<PresetsMap>({});
   const [presetError, setPresetError] = useState("");
@@ -276,7 +275,7 @@ export default function App() {
   const [rescueOptions, setRescueOptions] = useState<RescueOption[] | null>(null);
   const [holidayInput, setHolidayInput] = useState("");
   const [holidayError, setHolidayError] = useState("");
-  const [coverUploadError, setCoverUploadError] = useState("");
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [saveOutcome, setSaveOutcome] = useState<SaveOutcome | null>(null);
   const [fileMessage, setFileMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [cloudStatus, setCloudStatus] = useState<CloudStatus | null>(null);
@@ -295,7 +294,6 @@ export default function App() {
   const lastCloudKey = useRef("");
   const cloudVersion = useRef(cloudLink?.version ?? 0);
   const importInput = useRef<HTMLInputElement>(null);
-  const coverPicker = useRef<HTMLDetailsElement>(null);
   const focusTarget = useRef<string | null>(null);
   const editVersion = useRef(0);
   const applyBlocked = planningApplyBlock(ir.tasks.length, plans, !!asOfInput || entries.size > 0, !!phase || editing !== null);
@@ -668,13 +666,24 @@ export default function App() {
         const parsed = parseSnapshot(JSON.stringify(remote.project));
         if ("error" in parsed) throw new Error(`Dự án online không hợp lệ: ${parsed.error}`);
         const alreadyLinked = loadLink()?.id === id;
-        if (hasCurrentContent && !alreadyLinked && !window.confirm(`Mở dự án "${parsed.project.ir.project_name}" từ link? Dự án đang có trên máy này sẽ được thay thế.`)) return;
-        appliedCloud.current = true;
-        setCloudLink({ id, version: remote.version, savedAt: remote.updated_at });
-        cloudVersion.current = remote.version;
-        storeLink({ id, version: remote.version, savedAt: remote.updated_at });
-        applySavedProject(parsed.project, activeProjectId, "Đã mở dự án từ link chia sẻ.");
-        setCloudMessage("Đã tải dự án online");
+        const finishLoadCloud = () => {
+          appliedCloud.current = true;
+          setCloudLink({ id, version: remote.version, savedAt: remote.updated_at });
+          cloudVersion.current = remote.version;
+          storeLink({ id, version: remote.version, savedAt: remote.updated_at });
+          applySavedProject(parsed.project, activeProjectId, "Đã mở dự án từ link chia sẻ.");
+          setCloudMessage("Đã tải dự án online");
+        };
+        if (hasCurrentContent && !alreadyLinked) {
+          setConfirmDialog({
+            title: "Mở dự án từ link chia sẻ?",
+            message: `Mở dự án "${parsed.project.ir.project_name}" từ link? Dự án đang mở trên máy này sẽ được thay thế.`,
+            confirmLabel: "Mở dự án",
+            onConfirm: finishLoadCloud,
+          });
+          return;
+        }
+        finishLoadCloud();
       } catch (error) {
         if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
         setFileMessage({ tone: "error", text: error instanceof Error ? error.message : "Không mở được dự án online." });
@@ -911,25 +920,34 @@ export default function App() {
     const synced = commitCurrentToLibrary();
     if (!synced) return;
     const target = synced.items.find((item) => item.id === id);
-    if (!target || !window.confirm(`Xóa dự án "${target.project.ir.project_name}" khỏi danh sách đã lưu trên trình duyệt?`)) return;
-    const nextLib = deleteLibraryProject(synced, id);
-    if (!nextLib) {
-      clearProjectLibrary();
-      setLibrary(null);
-      setSaveOutcome(null);
-      const nextId = makeProjectId();
-      setActiveProjectId(nextId);
-      setSetupMethod("choose");
-      loadProject(EMPTY_PROJECT, "");
-      goTo("setup", "setup-method-heading");
-      return;
-    }
-    setLibrary(nextLib);
-    setSaveOutcome(storeProjectLibrary(nextLib));
-    if (id === activeProjectId) {
-      const fallback = nextLib.items.find((item) => item.id === nextLib.activeId) ?? nextLib.items[0];
-      applySavedProject(fallback.project, fallback.id);
-    }
+    if (!target) return;
+    setConfirmDialog({
+      title: "Xóa dự án này?",
+      message: `Xóa dự án "${target.project.ir.project_name}" khỏi danh sách đã lưu trên trình duyệt? Thao tác này không thể hoàn tác.`,
+      confirmLabel: "Xóa dự án",
+      tone: "danger",
+      onConfirm: () => {
+        const latest = commitCurrentToLibrary() ?? synced;
+        const nextLib = deleteLibraryProject(latest, id);
+        if (!nextLib) {
+          clearProjectLibrary();
+          setLibrary(null);
+          setSaveOutcome(null);
+          const nextId = makeProjectId();
+          setActiveProjectId(nextId);
+          setSetupMethod("choose");
+          loadProject(EMPTY_PROJECT, "");
+          goTo("setup", "setup-method-heading");
+          return;
+        }
+        setLibrary(nextLib);
+        setSaveOutcome(storeProjectLibrary(nextLib));
+        if (id === activeProjectId) {
+          const fallback = nextLib.items.find((item) => item.id === nextLib.activeId) ?? nextLib.items[0];
+          applySavedProject(fallback.project, fallback.id);
+        }
+      },
+    });
   }
 
   function exportProject() {
@@ -1015,16 +1033,27 @@ export default function App() {
     }
   }
 
-  async function removeMyProject(id: string) {
-    if (!cloudAuth || !window.confirm("Xoá hẳn dự án online này? Người có link sẽ không mở được nữa.")) return;
-    try {
-      await cloudApi.remove(id, cloudAuth.token);
-      setMyProjects((items) => items.filter((item) => item.id !== id));
-      if (cloudLink?.id === id) { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); }
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
-      setCloudMessage(error instanceof Error ? error.message : "Không xoá được dự án.");
-    }
+  function removeMyProject(id: string) {
+    if (!cloudAuth) return;
+    const auth = cloudAuth;
+    setConfirmDialog({
+      title: "Xóa hẳn dự án online?",
+      message: "Xóa hẳn dự án online này? Người có link sẽ không mở được nữa.",
+      confirmLabel: "Xóa online",
+      tone: "danger",
+      onConfirm: () => {
+        void (async () => {
+          try {
+            await cloudApi.remove(id, auth.token);
+            setMyProjects((items) => items.filter((item) => item.id !== id));
+            if (cloudLink?.id === id) { storeLink(null); setCloudLink(null); showLinkInAddressBar(null); }
+          } catch (error) {
+            if (error instanceof CloudError && error.status === 401) { storeAuth(null); setCloudAuth(null); }
+            setCloudMessage(error instanceof Error ? error.message : "Không xoá được dự án.");
+          }
+        })();
+      },
+    });
   }
 
   function logoutGoogle() {
@@ -1040,10 +1069,11 @@ export default function App() {
       setFileMessage({ tone: "error", text: `Không mở được file. ${parsed.error}` });
       return;
     }
-    if (!confirmReplace()) return;
     const saved = parsed.project;
-    applySavedProject(saved, activeProjectId, `Đã mở dự án "${saved.ir.project_name}".`);
-    goTo(saved.workspace);
+    withReplaceConfirmation("Mở dự án từ file?", `Mở dự án "${saved.ir.project_name}" và thay thế dự án đang chỉnh sửa?`, "Mở file", () => {
+      applySavedProject(saved, activeProjectId, `Đã mở dự án "${saved.ir.project_name}".`);
+      goTo(saved.workspace);
+    });
   }
 
   useEffect(() => {
@@ -1135,62 +1165,39 @@ export default function App() {
   }
 
   function choosePreset(name: string) {
-    if (!confirmReplace()) return;
-    assistant.cancelRequest();
-    setSetupMethod("template");
-    loadProject(presets[name], name, true);
+    withReplaceConfirmation("Dùng mẫu này?", "Thay thế dự án hiện tại và bỏ các thay đổi đang chỉnh sửa?", "Dùng mẫu", () => {
+      assistant.cancelRequest();
+      setSetupMethod("template");
+      loadProject(presets[name], name, true);
+    });
   }
 
   function tryDemoProject() {
     const name = presets[DEMO_TEMPLATE] ? DEMO_TEMPLATE : Object.keys(presets)[0];
-    if (!name || !confirmReplace()) return;
-    assistant.cancelRequest();
-    const demo = buildDemoProject(presets[name]);
-    const iso = (day: Date) => `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}/${day.getFullYear()}`;
-    const today = new Date();
-    const deadline = new Date(today);
-    // Bốn tuần: đủ kịp nếu chia việc khéo, nhưng sát để thấy rõ chuỗi việc quyết định ngày xong.
-    deadline.setDate(today.getDate() + 27);
-    setSetupMethod("template");
-    loadProject(demo, name, true);
-    setDateInputs({ start: iso(today), deadline: iso(deadline) });
-    setTeamStepConfirmed(true);
-    setDateStepConfirmed(true);
-    goTo("planning", "kanban-heading");
-  }
-
-  function changeCover(nextCover: ProjectCover) {
-    setProject((current) => ({ ...current, cover: nextCover }));
-    setCoverUploadError("");
-  }
-
-  function uploadProjectCover(file?: File) {
-    setCoverUploadError("");
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setCoverUploadError("Chọn ảnh JPG, PNG hoặc WebP nhé.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setCoverUploadError("Ảnh hơi lớn. Hãy chọn ảnh dưới 5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setProject((current) => ({ ...current, cover: "custom", customCover: reader.result as string }));
-        coverPicker.current?.removeAttribute("open");
-      } else setCoverUploadError("Không đọc được ảnh này. Hãy chọn ảnh khác.");
-    };
-    reader.onerror = () => setCoverUploadError("Không đọc được ảnh này. Hãy chọn ảnh khác.");
-    reader.readAsDataURL(file);
+    if (!name) return;
+    withReplaceConfirmation("Xem dự án mẫu?", "Thay thế dự án hiện tại bằng dự án mẫu để xem thử?", "Xem mẫu", () => {
+      assistant.cancelRequest();
+      const demo = buildDemoProject(presets[name]);
+      const iso = (day: Date) => `${String(day.getDate()).padStart(2, "0")}/${String(day.getMonth() + 1).padStart(2, "0")}/${day.getFullYear()}`;
+      const today = new Date();
+      const deadline = new Date(today);
+      // Bốn tuần: đủ kịp nếu chia việc khéo, nhưng sát để thấy rõ chuỗi việc quyết định ngày xong.
+      deadline.setDate(today.getDate() + 27);
+      setSetupMethod("template");
+      loadProject(demo, name, true);
+      setDateInputs({ start: iso(today), deadline: iso(deadline) });
+      setTeamStepConfirmed(true);
+      setDateStepConfirmed(true);
+      goTo("planning", "kanban-heading");
+    });
   }
 
   function startBlankProject() {
-    if (!confirmReplace()) return;
-    assistant.cancelRequest();
-    setSetupMethod("choose");
-    loadProject(EMPTY_PROJECT, "");
+    withReplaceConfirmation("Tạo dự án mới?", "Thay thế dự án hiện tại và bỏ các thay đổi đang chỉnh sửa?", "Tạo dự án mới", () => {
+      assistant.cancelRequest();
+      setSetupMethod("choose");
+      loadProject(EMPTY_PROJECT, "");
+    });
   }
 
   function chooseSetupMethod(method: "ai" | "manual" | "template") {
@@ -1202,8 +1209,12 @@ export default function App() {
     setSetupMethod(method);
   }
 
-  function confirmReplace() {
-    return !dirty || window.confirm("Thay thế dự án hiện tại và bỏ các thay đổi đang chỉnh sửa?");
+  function withReplaceConfirmation(title: string, message: string, confirmLabel: string, onConfirm: () => void) {
+    if (!dirty) {
+      onConfirm();
+      return;
+    }
+    setConfirmDialog({ title, message, confirmLabel, onConfirm });
   }
 
   async function validateProject(solve: boolean) {
@@ -2365,35 +2376,6 @@ export default function App() {
                 <h2 id="planning-heading" tabIndex={-1}>Kế hoạch dự án</h2>
               </div>
               <div className="planning-page-actions">
-                <details ref={coverPicker} className="cover-picker">
-                  <summary className="button"><Image size={16} aria-hidden="true" /> Hình nền</summary>
-                  <div className="cover-picker-panel" role="group" aria-label="Chọn hình nền dự án">
-                    <strong>Hình nền dự án</strong>
-                    <p>Chọn một tấm ảnh nhỏ dán lên góc bảng cho vui.</p>
-                    <div className="cover-choice-grid">
-                      {PROJECT_COVERS.map((option) => (
-                        <button key={option.id} type="button" className="cover-choice" aria-pressed={cover === option.id}
-                          onClick={() => { changeCover(option.id); coverPicker.current?.removeAttribute("open"); }}>
-                          <span className="cover-choice-image">
-                            <img src={option.image} alt="" />
-                            {cover === option.id && <Check size={16} aria-hidden="true" />}
-                          </span>
-                          <span>{option.name}</span>
-                        </button>
-                      ))}
-                      {customCover && <button type="button" className="cover-choice" aria-pressed={cover === "custom"}
-                        onClick={() => { setProject((current) => ({ ...current, cover: "custom" })); coverPicker.current?.removeAttribute("open"); }}>
-                        <span className="cover-choice-image"><img src={customCover} alt="" /><Check size={16} aria-hidden="true" /></span>
-                        <span>Ảnh của bạn</span>
-                      </button>}
-                    </div>
-                    <label className="cover-upload-button"><Upload size={15} aria-hidden="true" /> Tải ảnh từ thiết bị
-                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadProjectCover(event.currentTarget.files?.[0])} />
-                    </label>
-                    <p className="cover-upload-hint">JPG, PNG hoặc WebP · tối đa 5 MB</p>
-                    {coverUploadError && <p className="cover-upload-error" role="alert">{coverUploadError}</p>}
-                  </div>
-                </details>
                 <button className="button" onClick={() => openTaskEditor("new")}><Plus size={16} aria-hidden="true" /> Thêm công việc</button>
               </div>
             </div>
@@ -2711,6 +2693,7 @@ export default function App() {
           onClose={() => setTourOpen(false)}
         />
       )}
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
   // Help fields are siblings of the project edit-capture boundary, even when launched from a task dialog.

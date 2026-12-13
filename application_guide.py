@@ -29,95 +29,95 @@ class Topic:
 TOPICS = {
     "create-schedule": Topic(
         "Làm sao tạo lịch dự án?",
-        "Trong Thiết lập, chọn Dùng mẫu có sẵn hoặc tự thêm công việc, thêm thành viên rồi nhập Ngày bắt đầu dự án. "
-        "Sang Kế hoạch, chọn Người phụ trách cho từng việc và bấm Tính lịch ban đầu. "
-        "Xem lịch đề xuất trên Gantt rồi bấm Chấp nhận lịch nếu chưa đặt hạn hoặc lịch đáp ứng hạn chót.",
+        "Trong Thiết lập, chọn Dùng mẫu có sẵn, AI giúp lập kế hoạch hoặc tự thêm công việc, thêm thành viên rồi nhập Ngày bắt đầu dự án (và bật nghỉ cuối tuần hoặc ngày lễ nếu cần). "
+        "Sang Kế hoạch, chọn Người phụ trách cho từng việc (hoặc bấm Chia lại việc cho đều) rồi bấm Tính lịch ban đầu. "
+        "Xem bản xem trước trên Lịch rồi bấm Chấp nhận lịch nếu chưa đặt hạn hoặc lịch đáp ứng hạn chót.",
         ("tạo lịch", "tính lịch ban đầu", "tạo lịch trình", "lập lịch", "lên lịch"),
     ),
     "tasks-and-assignments": Topic(
         "Làm sao quản lý và phân công công việc?",
-        "Thêm thành viên trong Thiết lập. Trong Kế hoạch, dùng Thêm công việc hoặc Chỉnh sửa để đặt tên, "
-        "thời lượng và công việc tiên quyết. Chọn Người phụ trách trong bảng hoặc trình chỉnh sửa. "
-        "Đổi hoặc bỏ các phân công liên quan trước khi xóa một thành viên.",
-        ("phân công", "quản lý công việc", "thêm công việc", "thêm task", "sửa công việc", "giao việc", "gán người", "người phụ trách", "thêm thành viên", "xóa thành viên"),
+        "Thêm thành viên và cấu hình Kỹ năng & ngày bận trong Thiết lập. Trong Kế hoạch, dùng Thêm công việc hoặc Chỉnh sửa để đặt tên, "
+        "thời lượng, kỹ năng, ghi chú, link tài liệu, checklist và công việc tiên quyết. Chọn Người phụ trách hoặc bấm + Thêm người để gán nhiều người cùng làm một việc khó, "
+        "hoặc bấm Chia lại việc cho đều để máy tự phân công cân bằng. Đổi hoặc bỏ phân công liên quan trước khi xóa thành viên.",
+        ("phân công", "quản lý công việc", "thêm công việc", "thêm task", "sửa công việc", "giao việc", "gán người", "người phụ trách", "thêm thành viên", "xóa thành viên", "nhiều người cùng làm"),
     ),
     "optimal": Topic(
         "OPTIMAL nghĩa là gì?",
-        "OPTIMAL nghĩa là CP-SAT đã chứng minh lịch tối ưu theo mục tiêu lập lịch và dữ liệu hiện tại. "
+        "OPTIMAL (hiển thị là Ngắn nhất có thể) nghĩa là CP-SAT đã chứng minh lịch tối ưu theo mục tiêu lập lịch và dữ liệu hiện tại. "
         "FEASIBLE nghĩa là đã tìm được lịch khả thi nhưng chưa chứng minh tối ưu. "
-        "Xem mục Hạn mục tiêu trên Gantt để biết lịch có đúng hạn hay không.",
+        "Xem mục Hạn mục tiêu trên Lịch để biết lịch có đúng hạn hay không.",
         ("optimal", "feasible", "lịch tối ưu", "trạng thái cp-sat"),
     ),
     "kanban-vs-gantt": Topic(
         "Kanban và Gantt khác nhau thế nào?",
-        "Bảng công việc trong Kế hoạch theo dõi trạng thái Cần làm (To Do), Đang làm (Doing) và Xong (Done). "
-        "Gantt trong Kế hoạch hiển thị khoảng ngày dự kiến của công việc và các mốc hoàn thành thực tế đã xác nhận, nếu có.",
+        "Bảng công việc (Kanban) trong Kế hoạch theo dõi trạng thái Cần làm (To Do), Đang làm (Doing) và Xong (Done). "
+        "Mục Lịch (Gantt) trong Kế hoạch hiển thị tiến trình theo thời gian với 3 chế độ: Chi tiết từng ngày, Lịch từng ngày theo thành viên và Tổng quan, kèm các mốc hoàn thành thực tế đã xác nhận.",
         ("kanban và gantt", "kanban khác gantt", "kanban khác gì gantt", "gantt khác kanban", "kanban với gantt", "gantt là gì", "đọc gantt", "so sánh kanban"),
     ),
     "kanban": Topic(
         "Bảng Kanban dùng như thế nào?",
-        "Mở tab Kế hoạch để xem Bảng công việc (Kanban). Mỗi tờ giấy note là một việc, xếp theo ba cột Cần làm, Đang làm và Xong. "
-        "Kéo tờ giấy sang cột khác hoặc dùng Di chuyển trên tờ giấy để cập nhật trạng thái. "
+        "Mở tab Kế hoạch → Bảng để xem Bảng công việc (Kanban). Mỗi tờ giấy note là một việc, xếp theo ba cột Cần làm, Đang làm và Xong. "
+        "Kéo tờ giấy sang cột khác hoặc dùng Di chuyển trên tờ giấy để cập nhật trạng thái; bạn cũng có thể bấm + Thêm người hoặc mở thẻ để xem ghi chú, link tài liệu, checklist và bình luận. "
         "Màu tờ giấy cho biết bạn nào đang làm việc đó.",
         ("kanban", "bảng kanban", "bảng thẻ", "bảng công việc theo trạng thái", "kanban board", "kanban là gì"),
     ),
     "kanban-doing": Topic(
         "Làm sao chuyển công việc sang Doing?",
-        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy. "
-        "Khi lập báo cáo tiến độ, nhập số ngày còn cần cho việc Đang làm vào cột Còn lại thực tế.",
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy; hoặc sang tab Tiến độ và bấm Bắt đầu làm trên thẻ việc. "
+        "Khi cập nhật tiến độ, nhập số ngày còn cần cho việc Đang làm ngay tại ô Còn … ngày trên tờ note.",
         ("bắt đầu công việc trên kanban", "chuyển sang đang làm", "đổi sang đang làm"),
     ),
     "kanban-done": Topic(
         "Làm sao đánh dấu công việc đã hoàn thành?",
-        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển trên tờ giấy. "
-        "Sau khi có lịch đã chấp nhận, nhập Ngày hoàn thành thực tế trong Báo cáo tiến độ để ghi nhận ngày hoàn thành. "
-        "Công việc có ngày hoàn thành đã xác nhận sẽ được khóa trên Kanban.",
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển; hoặc vào tab Tiến độ bấm Xong rồi trên thẻ việc. "
+        "Sau khi có lịch đã chấp nhận, chọn Ngày hoàn thành thực tế trên tờ note ở cột Xong rồi trong tab Tiến độ. "
+        "Công việc đã xác nhận hoàn thành sẽ được khóa cố định làm lịch sử khi xếp lại lịch.",
         ("đánh dấu hoàn thành", "chuyển sang done", "cho vào cột done"),
     ),
     "update-progress": Topic(
         "Làm sao cập nhật tiến độ công việc?",
-        "Trong Tiến độ, kéo thẻ Kanban hoặc dùng Di chuyển để chọn trạng thái. Khi đã chấp nhận lịch ban đầu, "
-        "mở Báo cáo tiến độ, chọn ngày báo cáo, nhập số ngày còn lại cho việc Doing và ngày hoàn thành cho việc Done. "
-        "Dùng Kiểm tra tiến độ để rà soát dữ liệu. "
-        "Đổi trạng thái trên Kanban giữ nguyên các khoảng ngày của lịch đang áp dụng cho đến khi bạn chấp nhận lịch mới.",
-        ("cập nhật tiến độ", "đổi trạng thái", "chuyển trạng thái", "báo cáo tiến độ", "di chuyển thẻ"),
+        "Mở tab Tiến độ sau khi đã chấp nhận lịch ban đầu. Bước 1: chọn ngày báo cáo (hoặc bấm Hôm nay / Hôm qua), có thể dán tin nhắn cập nhật nhóm vào ô AI đọc & điền nháp để điền nhanh. "
+        "Bước 2: thao tác trực tiếp trên từng tờ note theo 3 cột — bấm Bắt đầu làm, chỉnh số ngày còn lại cho việc Đang làm, hoặc bấm Xong rồi và chọn Ngày hoàn thành thực tế. "
+        "Bước 3: bấm Xếp lại lịch (hoặc Chỉ kiểm tra, chưa đổi lịch để rà soát trước). "
+        "Đổi trạng thái hay chỉnh trên Kanban vẫn giữ nguyên các khoảng ngày của lịch đang áp dụng cho đến khi bạn bấm Chấp nhận lịch mới.",
+        ("cập nhật tiến độ", "đổi trạng thái", "chuyển trạng thái", "báo cáo tiến độ", "di chuyển thẻ", "ai đọc điền nháp"),
     ),
     "reschedule": Topic(
         "Lập lại lịch theo tiến độ hoạt động thế nào?",
-        "Sau khi có lịch đã chấp nhận, nhập Báo cáo tiến độ trong Tiến độ và chọn Đề xuất lịch mới. "
-        "Lịch mới giữ các mốc hoàn thành đã xác nhận và xếp phần việc còn lại từ ngày sau ngày báo cáo, "
-        "theo phụ thuộc và phân công. Xem So sánh kế hoạch rồi chọn Chấp nhận lịch nếu muốn áp dụng và đề xuất đáp ứng hạn chót đã đặt.",
+        "Sau khi có lịch đã chấp nhận, vào tab Tiến độ, chọn ngày báo cáo, cập nhật việc Đang làm / Xong rồi và bấm Xếp lại lịch. "
+        "Lịch mới giữ nguyên các mốc hoàn thành đã xác nhận và xếp lại phần việc còn lại từ ngày sau ngày báo cáo theo phụ thuộc, phân công và ngày nghỉ. "
+        "Xem mục Lịch cũ và lịch mới cùng Chi tiết thay đổi rồi bấm Chấp nhận lịch nếu muốn áp dụng và lịch đáp ứng hạn nộp.",
         ("lập lại lịch", "lập lịch lại", "lập lịch theo tiến độ", "lập lịch động", "đề xuất lịch mới",
-         "reschedule", "tính lại lịch"),
+         "reschedule", "tính lại lịch", "xếp lại lịch"),
     ),
     "remaining-duration": Topic(
         "Nhập thời lượng còn lại như thế nào?",
-        "Với việc Doing, trong Báo cáo tiến độ nhập một số nguyên dương ở cột Còn lại thực tế. "
-        "Đó là tổng số ngày còn cần từ ngày sau ngày báo cáo. Ví dụ, nếu cần thêm ba ngày để hoàn thành thì nhập 3, "
+        "Với việc đang ở cột Đang làm trong tab Tiến độ, nhập một số nguyên dương vào ô Còn … ngày (hoặc bấm nút +/-) trên tờ note. "
+        "Đó là tổng số ngày làm việc còn cần từ ngày sau ngày báo cáo. Ví dụ, nếu cần thêm ba ngày để hoàn thành thì nhập 3, "
         "dù ban đầu dự kiến bao nhiêu ngày.",
         ("thời lượng còn lại", "số ngày còn lại", "thực tế còn lại", "còn lại thực tế", "còn bao nhiêu ngày", "remaining duration"),
     ),
     "task-moves": Topic(
         "Vì sao một công việc đổi lịch khi việc khác thay đổi?",
-        "Công việc phải chờ các việc tiên quyết hoàn thành và mỗi thành viên chỉ làm một việc tại một thời điểm. "
+        "Công việc phải chờ các việc tiên quyết hoàn thành và mỗi thành viên chỉ làm một việc tại một thời điểm (cùng lịch nghỉ cuối tuần, lễ hoặc ngày bận riêng). "
         "Khi thời lượng hoặc phân công thay đổi, lịch tính lại có thể dời cả những việc liên quan. "
-        "Xem Chi tiết thay đổi trong So sánh kế hoạch để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
+        "Xem Chi tiết thay đổi trong mục Lịch cũ và lịch mới để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
         ("công việc đổi lịch", "việc bị dời", "việc bị lùi", "task bị dời lịch", "task bị lùi lịch",
          "đổi lịch khi", "việc khác thay đổi", "vì sao lịch thay đổi", "chi tiết thay đổi"),
     ),
     "deadline-warnings": Topic(
         "Đọc cảnh báo hạn chót như thế nào?",
-        "Cảnh báo cho biết hạn chót, ngày hoàn thành theo lịch và số ngày trễ. "
-        "Lịch đang áp dụng vẫn được giữ nếu bị trễ. Đề xuất trễ hạn chưa thể được chấp nhận. "
-        "Chọn Điều chỉnh kế hoạch để sửa dữ liệu trước khi tính lại lịch.",
-        ("cảnh báo hạn chót", "cảnh báo deadline", "trễ hạn", "không đáp ứng hạn chót", "quá hạn", "deadline warning", "trễ deadline"),
+        "Cảnh báo cho biết hạn nộp, ngày hoàn thành dự kiến và số ngày trễ. "
+        "Lịch đang áp dụng vẫn được giữ nếu bị trễ, và đề xuất trễ hạn chưa thể được chấp nhận. "
+        "Bấm Tìm cách cứu hạn để máy đề xuất Top 3 phương án khắc phục áp dụng 1 chạm, hoặc chọn Sửa kế hoạch để tự điều chỉnh trước khi tính lại lịch.",
+        ("cảnh báo hạn chót", "cảnh báo deadline", "trễ hạn", "không đáp ứng hạn chót", "quá hạn", "deadline warning", "trễ deadline", "cứu hạn", "tìm cách cứu hạn"),
     ),
     "ai-planning": Topic(
         "Dùng AI giúp lập kế hoạch như thế nào?",
         "Trong Thiết lập, nhập Mô tả dự án rồi chọn AI giúp lập kế hoạch. "
         "Trả lời câu hỏi làm rõ nếu có hoặc chọn Bỏ qua tất cả, rồi tạo bản nháp. "
-        "Kiểm tra công việc, thời lượng và việc tiên quyết. Bấm Áp dụng bản nháp vào dự án chưa có công việc, lịch hoặc tiến độ. "
-        "Sau đó tự phân công và tính lịch.",
+        "Kiểm tra danh sách công việc, thời lượng và việc tiên quyết, sau đó bấm Áp dụng bản nháp vào dự án chưa có công việc, lịch hoặc tiến độ. "
+        "Cuối cùng phân công thành viên (hoặc dùng Chia lại việc cho đều) và tính lịch.",
         ("ai giúp lập kế hoạch", "ai planning assistant", "ai planning", "trợ lý lập kế hoạch", "tạo bản nháp", "áp dụng bản nháp", "dùng ai", "bản nháp gemini"),
     ),
     "bulk-draft-review": Topic(
@@ -128,12 +128,36 @@ TOPICS = {
         ("xác nhận các gợi ý", "nút xác nhận các gợi ý", "xác nhận hàng loạt các gợi ý",
          "duyệt hàng loạt các gợi ý", "duyệt tất cả gợi ý"),
     ),
+    "auto-assign": Topic(
+        "Cách tự động phân công công việc cho đều?",
+        "Trong tab Kế hoạch → Bảng (hoặc Danh sách), bấm nút Chia lại việc cho đều. "
+        "Máy tối ưu CP-SAT sẽ tự ghép việc theo kỹ năng từng thành viên, tránh ngày bận riêng, rút ngắn ngày xong dự án và cân bằng khối lượng giữa mọi người, đồng thời giữ nguyên việc đã khóa hoặc gán nhiều người.",
+        ("tự động phân công", "phân công tự động", "chia lại việc cho đều", "auto assign", "tự chia việc"),
+    ),
+    "what-if": Topic(
+        "Thử kịch bản (What-If) dùng như thế nào?",
+        "Mở tab Kế hoạch → Thử kịch bản. Bạn có thể gõ thẳng câu hỏi tiếng Việt (ví dụ: thêm 1 bạn hỗ trợ hoặc đổi quy tắc nghỉ cuối tuần) rồi bấm Hỏi & thử kịch bản, hoặc chọn tham số thủ công. "
+        "Hệ thống chạy mô phỏng CP-SAT trên bản sao tách biệt để bạn so sánh mà không làm ảnh hưởng dự án gốc, chỉ áp dụng khi bạn bấm đồng ý.",
+        ("thử kịch bản", "what if", "what-if", "mô phỏng kịch bản", "kịch bản giả định"),
+    ),
+    "export-and-share": Topic(
+        "Xuất lịch (PDF, Excel, Calendar) và chia sẻ dự án ở đâu?",
+        "Trong tab Kế hoạch → Lịch, bấm menu Xuất để tải lịch Google/Apple Calendar (.ics), bảng tính Excel (.csv), ảnh Gantt (.png), In / Lưu PDF hoặc Tạo báo cáo gửi nhóm (AI). "
+        "Ở thanh trên cùng, bạn có thể bấm Xuất file / Mở file JSON, hoặc bấm Chia sẻ → Tạo link chia sẻ (và Đăng nhập Google nếu muốn quản lý các dự án đã lưu online).",
+        ("xuất pdf", "in pdf", "lưu pdf", "xuất excel", "xuất csv", "xuất ics", "xuất lịch", "tạo link chia sẻ", "chia sẻ dự án", "chia sẻ liên kết", "đăng nhập google"),
+    ),
+    "reminders-and-collab": Topic(
+        "Nhắc việc tự động và cộng tác nhóm dùng như thế nào?",
+        "Mở từng thẻ công việc để thêm ghi chú, link tài liệu (Google Docs, Figma, GitHub), checklist nhỏ và bình luận mà không làm cũ lịch đã chốt. "
+        "Trên thanh trên cùng, bấm biểu tượng Chuông để mở Nhắc việc tự động (thông báo trình duyệt, sao chép gửi Zalo, email hoặc gửi Discord Webhook) và biểu tượng Đồng hồ để xem Lịch sử thay đổi của nhóm.",
+        ("nhắc việc", "nhắc việc tự động", "discord webhook", "lịch sử thay đổi", "bình luận công việc", "checklist công việc", "gắn link tài liệu"),
+    ),
 }
 
 CONTEXT_TOPICS = {
     "setup": ("create-schedule", "ai-planning", "tasks-and-assignments", "kanban"),
-    "planning": ("create-schedule", "optimal", "deadline-warnings", "kanban-vs-gantt"),
-    "recovery": ("update-progress", "kanban", "remaining-duration", "reschedule", "task-moves"),
+    "planning": ("create-schedule", "auto-assign", "what-if", "deadline-warnings", "export-and-share"),
+    "recovery": ("update-progress", "reschedule", "remaining-duration", "task-moves", "reminders-and-collab"),
 }
 
 
@@ -193,6 +217,10 @@ INTENT_RULES = {
     "reschedule": (("lich", "lich trinh"), ("tinh lai", "lap lai", "len lai", "xep lai", "lap moi")),
     "remaining-duration": (("so ngay", "thoi luong", "doing"), ("con lai", "con may ngay", "con can"), ("nhap", "dien", "ghi")),
     "deadline-warnings": (("han chot", "han muc tieu", "deadline", "dl"), ("canh bao", "tre", "qua", "vuot", "muon")),
+    "auto-assign": (("tu dong", "deu", "can bang"), ("phan cong", "chia viec", "chia lai")),
+    "what-if": (("thu kich ban", "what if", "gia dinh", "mo phong"), ("lich", "kich ban", "sao", "the nao", "o dau", "dung")),
+    "export-and-share": (("xuat file", "xuat pdf", "xuat excel", "xuat csv", "xuat ics", "xuat anh", "xuat lich", "xuat bieu do", "in pdf", "luu pdf", "chia se", "link chia se"), ("pdf", "excel", "csv", "ics", "png", "link", "lich", "du an", "gantt", "file")),
+    "reminders-and-collab": (("nhac viec", "discord", "lich su thay doi", "binh luan", "checklist"), ("o dau", "the nao", "sao", "dung", "bat", "xem")),
 }
 
 # Bare subject names are also useful for suggestions when reliable matching fails.
@@ -200,18 +228,21 @@ RELATED_SUBJECTS = {
     "kanban": ("kanban", "bang the", "the viec"),
     "kanban-vs-gantt": ("gantt",),
     "update-progress": ("tien do", "doing", "done", "trang thai"),
-    "deadline-warnings": ("han chot", "deadline", "tre lich"),
+    "deadline-warnings": ("han chot", "deadline", "tre lich", "cuu han"),
     "task-moves": ("phu thuoc", "tien quyet", "doi ngay"),
     "create-schedule": ("lich", "lich trinh"),
     "tasks-and-assignments": ("task", "cong viec", "thanh vien"),
     "ai-planning": ("ban nhap", "mo ta", "gemini"),
+    "auto-assign": ("phan cong tu dong", "chia viec"),
+    "what-if": ("kich ban", "what if"),
+    "export-and-share": ("xuat", "pdf", "excel", "csv", "chia se"),
+    "reminders-and-collab": ("nhac viec", "discord", "checklist", "lich su"),
 }
 UNSUPPORTED_FEATURES = (
-    "export", "pdf", "excel", "csv", "dong bo", "tich hop", "noi voi jira", "in an", "chia se lien ket",
-    "them cot", "doi ten cot", "xoa cot", "tuy chinh cot", "tu dong phan cong", "phan cong tu dong",
-    "gui email", "gui thong bao", "nhac viec", "tao tai khoan", "dang nhap", "api", "endpoint",
+    "dong bo jira", "tich hop jira", "noi voi jira", "tinh luong", "erp", "gui sms",
+    "them cot", "doi ten cot", "xoa cot", "tuy chinh cot",
+    "tao tai khoan", "api", "endpoint",
 )
-EXPORT_REQUEST = re.compile(r"\b(?<!de )xuat (?:tep|file|du lieu|lich|bao cao|bang|bieu do|sang|ra)\b")
 PROJECT_REFERENCE = re.compile(
     r"\b(?:t|task|cv|m)\s*\d+\b|"
     r"\b(?:du an|lich|cong viec|task|han chot|tien do) (?:cua toi|cua minh|nay|hien tai)\b"
@@ -220,7 +251,7 @@ PROJECT_LOOKUP = re.compile(
     r"\b(?:ai (?:dang )?phu trach|(?:con|co) bao nhieu (?:task|cong viec)|han chot la ngay nao|"
     r"du an (?:co|da|se|dang) (?:bi )?(?:tre|xong|hoan thanh))\b"
 )
-HOW_TO = re.compile(r"\b(?:cach|lam sao|the nao|huong dan|bam (?:nut|o) nao)\b")
+HOW_TO = re.compile(r"\b(?:cach|lam sao|the nao|huong dan|o dau|bam (?:nut|o) nao)\b")
 CONDITIONAL_QUESTION = re.compile(
     r"\b(?:neu|sau khi|truoc khi|co phai|co .+ khong|bat buoc|anh huong|dong thoi|doi lien|tu dong)\b"
 )
@@ -239,10 +270,18 @@ def match_topics(question: str) -> tuple[str, ...]:
         matches.discard("kanban")
     if matches.intersection(("kanban-doing", "kanban-done")):
         matches.discard("update-progress")
+    if "de xuat" in question:
+        matches.discard("export-and-share")
     if "reschedule" in matches:
         matches.discard("create-schedule")
     if "bulk-draft-review" in matches:
         matches.discard("ai-planning")
+    if "auto-assign" in matches:
+        matches.discard("tasks-and-assignments")
+    if "export-and-share" in matches:
+        matches.discard("create-schedule")
+        matches.discard("kanban-vs-gantt")
+        matches.discard("update-progress")
     return tuple(topic for topic in TOPICS if topic in matches)
 
 
@@ -384,8 +423,11 @@ def create_help_router(get_api_key: Callable[[], str], get_model: Callable[[], s
         suggestions = suggestions_for(payload.workspace, related)
         unavailable = "Hướng dẫn ConstraintLens hiện chưa có thông tin xác minh về yêu cầu này. Bạn có thể hỏi tiếp về thao tác hoặc xem các chủ đề liên quan."
         unsupported_bulk_action = contains_any(f" {question} ", ("hang loat",)) and "bulk-draft-review" not in matches
-        if unsupported_bulk_action or contains_any(f" {question} ", UNSUPPORTED_FEATURES) or EXPORT_REQUEST.search(question):
+        if unsupported_bulk_action or contains_any(f" {question} ", UNSUPPORTED_FEATURES):
             return HelpAnswer(topic=None, answer=unavailable, suggestions=suggestions)
+        if question in FAQ_QUESTIONS:
+            topic_id = FAQ_QUESTIONS[question]
+            return HelpAnswer(topic=topic_id, answer=TOPICS[topic_id].answer, suggestions=[])
         if not HOW_TO.search(question) and (
             PROJECT_REFERENCE.search(question) or PROJECT_LOOKUP.search(question)
             or NAMED_ENTITY.search(PRIVATE_TEXT.sub(HIDDEN, payload.question))
@@ -395,8 +437,9 @@ def create_help_router(get_api_key: Callable[[], str], get_model: Callable[[], s
                 answer="Trợ giúp chỉ có thông tin về cách sử dụng ConstraintLens. Hãy mở Kế hoạch hoặc Tiến độ để kiểm tra dữ liệu của dự án đang mở.",
                 suggestions=suggestions,
             )
-        familiar_question = not CONDITIONAL_QUESTION.search(question) and HELP_VOCABULARY.issuperset(question.split())
-        if len(matches) == 1 and (question in FAQ_QUESTIONS or familiar_question):
+        is_direct_auto_topic = len(matches) == 1 and matches[0] in ("auto-assign", "reminders-and-collab")
+        familiar_question = (is_direct_auto_topic or not CONDITIONAL_QUESTION.search(question)) and HELP_VOCABULARY.issuperset(question.split())
+        if len(matches) == 1 and familiar_question:
             return HelpAnswer(topic=matches[0], answer=TOPICS[matches[0]].answer, suggestions=[])
         # A documented subject or an explicit app reference keeps generation within product help.
         if related or contains_any(f" {question} ", ("constraintlens",)):
