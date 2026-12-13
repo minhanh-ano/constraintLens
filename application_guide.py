@@ -64,35 +64,35 @@ TOPICS = {
     "kanban-doing": Topic(
         "Làm sao chuyển công việc sang Doing?",
         "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy. "
-        "Khi lập báo cáo tiến độ, nhập số ngày còn cần cho việc Đang làm vào cột Còn lại thực tế.",
+        "Ở tab Tiến độ, bấm Bắt đầu làm trên tờ note rồi chỉnh ô Còn … ngày cho đúng số ngày còn cần.",
         ("bắt đầu công việc trên kanban", "chuyển sang đang làm", "đổi sang đang làm"),
     ),
     "kanban-done": Topic(
         "Làm sao đánh dấu công việc đã hoàn thành?",
         "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển trên tờ giấy. "
-        "Sau khi có lịch đã chấp nhận, nhập Ngày hoàn thành thực tế trong Báo cáo tiến độ để ghi nhận ngày hoàn thành. "
+        "Sau khi có lịch đã chấp nhận, vào tab Tiến độ, bấm Xong rồi trên tờ note và chọn Ngày hoàn thành thực tế. "
         "Công việc có ngày hoàn thành đã xác nhận sẽ được khóa trên Kanban.",
         ("đánh dấu hoàn thành", "chuyển sang done", "cho vào cột done"),
     ),
     "update-progress": Topic(
         "Làm sao cập nhật tiến độ công việc?",
-        "Trong Tiến độ, kéo thẻ Kanban hoặc dùng Di chuyển để chọn trạng thái. Khi đã chấp nhận lịch ban đầu, "
-        "mở Báo cáo tiến độ, chọn ngày báo cáo, nhập số ngày còn lại cho việc Doing và ngày hoàn thành cho việc Done. "
-        "Dùng Kiểm tra tiến độ để rà soát dữ liệu. "
+        "Khi đã chấp nhận lịch ban đầu, mở tab Tiến độ và chọn Ngày báo cáo. Trên từng tờ note, bấm Bắt đầu làm, "
+        "chỉnh ô Còn … ngày cho việc đang làm, hoặc bấm Xong rồi và chọn Ngày hoàn thành thực tế. "
+        "Bấm Chỉ kiểm tra, chưa đổi lịch để rà soát dữ liệu trước. "
         "Đổi trạng thái trên Kanban giữ nguyên các khoảng ngày của lịch đang áp dụng cho đến khi bạn chấp nhận lịch mới.",
         ("cập nhật tiến độ", "đổi trạng thái", "chuyển trạng thái", "báo cáo tiến độ", "di chuyển thẻ"),
     ),
     "reschedule": Topic(
         "Lập lại lịch theo tiến độ hoạt động thế nào?",
-        "Sau khi có lịch đã chấp nhận, nhập Báo cáo tiến độ trong Tiến độ và chọn Đề xuất lịch mới. "
+        "Sau khi có lịch đã chấp nhận, báo tiến độ trong tab Tiến độ rồi bấm Xếp lại lịch. "
         "Lịch mới giữ các mốc hoàn thành đã xác nhận và xếp phần việc còn lại từ ngày sau ngày báo cáo, "
-        "theo phụ thuộc và phân công. Xem So sánh kế hoạch rồi chọn Chấp nhận lịch nếu muốn áp dụng và đề xuất đáp ứng hạn chót đã đặt.",
+        "theo phụ thuộc và phân công. Xem phần Lịch cũ và lịch mới rồi chọn Chấp nhận lịch nếu muốn áp dụng và đề xuất đáp ứng hạn chót đã đặt.",
         ("lập lại lịch", "lập lịch lại", "lập lịch theo tiến độ", "lập lịch động", "đề xuất lịch mới",
          "reschedule", "tính lại lịch"),
     ),
     "remaining-duration": Topic(
         "Nhập thời lượng còn lại như thế nào?",
-        "Với việc Doing, trong Báo cáo tiến độ nhập một số nguyên dương ở cột Còn lại thực tế. "
+        "Với việc đang làm, ở tab Tiến độ nhập một số nguyên dương vào ô Còn … ngày trên tờ note (hoặc bấm nút + và −). "
         "Đó là tổng số ngày còn cần từ ngày sau ngày báo cáo. Ví dụ, nếu cần thêm ba ngày để hoàn thành thì nhập 3, "
         "dù ban đầu dự kiến bao nhiêu ngày.",
         ("thời lượng còn lại", "số ngày còn lại", "thực tế còn lại", "còn lại thực tế", "còn bao nhiêu ngày", "remaining duration"),
@@ -101,7 +101,7 @@ TOPICS = {
         "Vì sao một công việc đổi lịch khi việc khác thay đổi?",
         "Công việc phải chờ các việc tiên quyết hoàn thành và mỗi thành viên chỉ làm một việc tại một thời điểm. "
         "Khi thời lượng hoặc phân công thay đổi, lịch tính lại có thể dời cả những việc liên quan. "
-        "Xem Chi tiết thay đổi trong So sánh kế hoạch để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
+        "Xem Chi tiết thay đổi trong phần Lịch cũ và lịch mới để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
         ("công việc đổi lịch", "việc bị dời", "việc bị lùi", "task bị dời lịch", "task bị lùi lịch",
          "đổi lịch khi", "việc khác thay đổi", "vì sao lịch thay đổi", "chi tiết thay đổi"),
     ),
@@ -109,7 +109,7 @@ TOPICS = {
         "Đọc cảnh báo hạn chót như thế nào?",
         "Cảnh báo cho biết hạn chót, ngày hoàn thành theo lịch và số ngày trễ. "
         "Lịch đang áp dụng vẫn được giữ nếu bị trễ. Đề xuất trễ hạn chưa thể được chấp nhận. "
-        "Chọn Điều chỉnh kế hoạch để sửa dữ liệu trước khi tính lại lịch.",
+        "Bấm Tìm cách cứu hạn để máy thử vài cách cho kịp, hoặc Sửa kế hoạch để tự sửa dữ liệu trước khi tính lại lịch.",
         ("cảnh báo hạn chót", "cảnh báo deadline", "trễ hạn", "không đáp ứng hạn chót", "quá hạn", "deadline warning", "trễ deadline"),
     ),
     "ai-planning": Topic(

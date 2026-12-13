@@ -35,13 +35,13 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
             "optimal": ("  optimal nghĩa là gì?! ", "CP-SAT đã chứng minh", "FEASIBLE", "Hạn mục tiêu"),
             "kanban-vs-gantt": ("Kanban khac Gantt the nao?", "Kế hoạch", "Đang làm (Doing)", "khoảng ngày dự kiến"),
             "kanban": ("Bảng Kanban xài như thế nào?", "Kế hoạch", "Cần làm, Đang làm và Xong", "Di chuyển"),
-            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Đang làm", "Di chuyển", "Còn lại thực tế"),
+            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Đang làm", "Di chuyển", "Bắt đầu làm"),
             "kanban-done": ("Cách đánh dấu task hoàn thành?", "cột Xong", "Di chuyển", "Ngày hoàn thành thực tế"),
-            "update-progress": ("Tôi muốn cập nhật tiến độ", "Di chuyển", "Báo cáo tiến độ", "Kiểm tra tiến độ"),
-            "reschedule": ("Khi nào đề xuất lịch mới?", "Đề xuất lịch mới", "ngày sau ngày báo cáo", "So sánh kế hoạch"),
-            "remaining-duration": ("Nhập số ngày còn lại ở đâu?", "Còn lại thực tế", "Doing", "số nguyên dương"),
+            "update-progress": ("Tôi muốn cập nhật tiến độ", "Ngày báo cáo", "Xong rồi", "Chỉ kiểm tra, chưa đổi lịch"),
+            "reschedule": ("Khi nào đề xuất lịch mới?", "Xếp lại lịch", "ngày sau ngày báo cáo", "Lịch cũ và lịch mới"),
+            "remaining-duration": ("Nhập số ngày còn lại ở đâu?", "Còn … ngày", "đang làm", "số nguyên dương"),
             "task-moves": ("Tại sao công việc bị dời?", "việc tiên quyết", "mỗi thành viên chỉ làm một việc", "Chi tiết thay đổi"),
-            "deadline-warnings": ("Lịch trễ hạn thì sao?", "số ngày trễ", "vẫn được giữ", "Điều chỉnh kế hoạch"),
+            "deadline-warnings": ("Lịch trễ hạn thì sao?", "số ngày trễ", "vẫn được giữ", "Tìm cách cứu hạn", "Sửa kế hoạch"),
             "ai-planning": ("Cách dùng AI Planning Assistant?", "AI giúp lập kế hoạch", "Bỏ qua tất cả", "Áp dụng bản nháp"),
             "bulk-draft-review": ("Làm sao xác nhận hàng loạt các gợi ý trong bản nháp?", "Xác nhận các gợi ý", "còn thiếu", "sửa từng công việc"),
         }
@@ -85,12 +85,12 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
     def test_documented_controls_have_matching_react_labels(self):
         source = Path(__file__).resolve().parents[1] / "frontend" / "src"
         controls = {
-            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng công việc"),
+            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "Lịch cũ và lịch mới", "Bảng công việc"),
             "ProjectEditor.tsx": ("Thêm công việc", "Chỉnh sửa", "Người phụ trách", "Di chuyển"),
             "Schedule.tsx": ("Hạn mục tiêu",),
-            "ProgressEditor.tsx": ("Báo cáo tiến độ", "Kiểm tra tiến độ", "Đề xuất lịch mới", "Còn lại thực tế", "Ngày hoàn thành thực tế"),
+            "ProgressEditor.tsx": ("Ngày báo cáo", "Bắt đầu làm", "Xong rồi", "Xếp lại lịch", "Chỉ kiểm tra, chưa đổi lịch", "Ngày hoàn thành thực tế"),
             "PlanComparison.tsx": ("Chi tiết thay đổi",),
-            "DeadlineWarning.tsx": ("Điều chỉnh kế hoạch",),
+            "DeadlineWarning.tsx": ("Tìm cách cứu hạn", "Sửa kế hoạch"),
             "PlanningAssistant.tsx": ("Mô tả dự án", "AI giúp lập kế hoạch", "Bỏ qua tất cả"),
             "DraftEditor.tsx": ("Áp dụng bản nháp", "Xác nhận các gợi ý"),
         }
@@ -144,7 +144,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
         lines = response["answer"].splitlines()
         self.assertEqual(len(lines), 2)
         self.assertIn("lịch đang áp dụng", lines[0])
-        self.assertIn("Đề xuất lịch mới", lines[1])
+        self.assertIn("Xếp lại lịch", lines[1])
         self.assertTrue(all(line in config.system_instruction for line in lines))
         self.assertEqual(response["suggestions"], [])
 
