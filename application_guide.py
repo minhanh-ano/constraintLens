@@ -63,36 +63,37 @@ TOPICS = {
     ),
     "kanban-doing": Topic(
         "Làm sao chuyển công việc sang Doing?",
-        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy; hoặc sang tab Tiến độ và bấm Bắt đầu làm trên thẻ việc. "
-        "Khi cập nhật tiến độ, nhập số ngày còn cần cho việc Đang làm ngay tại ô Còn … ngày trên tờ note.",
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Đang làm hoặc chọn Đang làm từ ô Di chuyển trên tờ giấy. "
+        "Ở tab Tiến độ, bấm Bắt đầu làm trên tờ note rồi chỉnh ô Còn … ngày cho đúng số ngày còn cần.",
         ("bắt đầu công việc trên kanban", "chuyển sang đang làm", "đổi sang đang làm"),
     ),
     "kanban-done": Topic(
         "Làm sao đánh dấu công việc đã hoàn thành?",
-        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển; hoặc vào tab Tiến độ bấm Xong rồi trên thẻ việc. "
-        "Sau khi có lịch đã chấp nhận, chọn Ngày hoàn thành thực tế trên tờ note ở cột Xong rồi trong tab Tiến độ. "
-        "Công việc đã xác nhận hoàn thành sẽ được khóa cố định làm lịch sử khi xếp lại lịch.",
+        "Trong Bảng công việc ở tab Kế hoạch, kéo tờ giấy sang cột Xong hoặc chọn Xong từ ô Di chuyển trên tờ giấy. "
+        "Sau khi có lịch đã chấp nhận, vào tab Tiến độ, bấm Xong rồi trên tờ note và chọn Ngày hoàn thành thực tế. "
+        "Công việc đã xác nhận hoàn thành sẽ được khóa cố định trên Kanban khi xếp lại lịch.",
         ("đánh dấu hoàn thành", "chuyển sang done", "cho vào cột done"),
     ),
     "update-progress": Topic(
         "Làm sao cập nhật tiến độ công việc?",
-        "Mở tab Tiến độ sau khi đã chấp nhận lịch ban đầu. Bước 1: chọn ngày báo cáo (hoặc bấm Hôm nay / Hôm qua), có thể dán tin nhắn cập nhật nhóm vào ô AI đọc & điền nháp để điền nhanh. "
-        "Bước 2: thao tác trực tiếp trên từng tờ note theo 3 cột — bấm Bắt đầu làm, chỉnh số ngày còn lại cho việc Đang làm, hoặc bấm Xong rồi và chọn Ngày hoàn thành thực tế. "
+        "Mở tab Tiến độ sau khi đã chấp nhận lịch ban đầu. "
+        "Bước 1: chọn Ngày báo cáo (hoặc bấm Hôm nay / Hôm qua), có thể dán tin nhắn cập nhật nhóm vào ô AI đọc & điền nháp để điền nhanh. "
+        "Bước 2: thao tác trực tiếp trên từng tờ note — bấm Bắt đầu làm, chỉnh ô Còn … ngày cho việc đang làm, hoặc bấm Xong rồi và chọn Ngày hoàn thành thực tế. "
         "Bước 3: bấm Xếp lại lịch (hoặc Chỉ kiểm tra, chưa đổi lịch để rà soát trước). "
-        "Đổi trạng thái hay chỉnh trên Kanban vẫn giữ nguyên các khoảng ngày của lịch đang áp dụng cho đến khi bạn bấm Chấp nhận lịch mới.",
+        "Đổi trạng thái trên Kanban giữ nguyên các khoảng ngày của lịch đang áp dụng cho đến khi bạn chấp nhận lịch mới.",
         ("cập nhật tiến độ", "đổi trạng thái", "chuyển trạng thái", "báo cáo tiến độ", "di chuyển thẻ", "ai đọc điền nháp"),
     ),
     "reschedule": Topic(
         "Lập lại lịch theo tiến độ hoạt động thế nào?",
-        "Sau khi có lịch đã chấp nhận, vào tab Tiến độ, chọn ngày báo cáo, cập nhật việc Đang làm / Xong rồi và bấm Xếp lại lịch. "
+        "Sau khi có lịch đã chấp nhận, vào tab Tiến độ, chọn Ngày báo cáo, cập nhật việc đang làm / xong rồi và bấm Xếp lại lịch. "
         "Lịch mới giữ nguyên các mốc hoàn thành đã xác nhận và xếp lại phần việc còn lại từ ngày sau ngày báo cáo theo phụ thuộc, phân công và ngày nghỉ. "
-        "Xem mục Lịch cũ và lịch mới cùng Chi tiết thay đổi rồi bấm Chấp nhận lịch nếu muốn áp dụng và lịch đáp ứng hạn nộp.",
+        "Xem mục Lịch cũ và lịch mới cùng Chi tiết thay đổi rồi bấm Chấp nhận lịch nếu muốn áp dụng và lịch đáp ứng hạn chót đã đặt.",
         ("lập lại lịch", "lập lịch lại", "lập lịch theo tiến độ", "lập lịch động", "đề xuất lịch mới",
          "reschedule", "tính lại lịch", "xếp lại lịch"),
     ),
     "remaining-duration": Topic(
         "Nhập thời lượng còn lại như thế nào?",
-        "Với việc đang ở cột Đang làm trong tab Tiến độ, nhập một số nguyên dương vào ô Còn … ngày (hoặc bấm nút +/-) trên tờ note. "
+        "Với việc đang làm ở tab Tiến độ, nhập một số nguyên dương vào ô Còn … ngày trên tờ note (hoặc bấm nút + và −). "
         "Đó là tổng số ngày làm việc còn cần từ ngày sau ngày báo cáo. Ví dụ, nếu cần thêm ba ngày để hoàn thành thì nhập 3, "
         "dù ban đầu dự kiến bao nhiêu ngày.",
         ("thời lượng còn lại", "số ngày còn lại", "thực tế còn lại", "còn lại thực tế", "còn bao nhiêu ngày", "remaining duration"),
@@ -101,13 +102,13 @@ TOPICS = {
         "Vì sao một công việc đổi lịch khi việc khác thay đổi?",
         "Công việc phải chờ các việc tiên quyết hoàn thành và mỗi thành viên chỉ làm một việc tại một thời điểm (cùng lịch nghỉ cuối tuần, lễ hoặc ngày bận riêng). "
         "Khi thời lượng hoặc phân công thay đổi, lịch tính lại có thể dời cả những việc liên quan. "
-        "Xem Chi tiết thay đổi trong mục Lịch cũ và lịch mới để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
+        "Xem Chi tiết thay đổi trong phần Lịch cũ và lịch mới để biết việc nào đổi ngày bắt đầu hoặc kết thúc.",
         ("công việc đổi lịch", "việc bị dời", "việc bị lùi", "task bị dời lịch", "task bị lùi lịch",
          "đổi lịch khi", "việc khác thay đổi", "vì sao lịch thay đổi", "chi tiết thay đổi"),
     ),
     "deadline-warnings": Topic(
         "Đọc cảnh báo hạn chót như thế nào?",
-        "Cảnh báo cho biết hạn nộp, ngày hoàn thành dự kiến và số ngày trễ. "
+        "Cảnh báo cho biết hạn chót, ngày hoàn thành dự kiến và số ngày trễ. "
         "Lịch đang áp dụng vẫn được giữ nếu bị trễ, và đề xuất trễ hạn chưa thể được chấp nhận. "
         "Bấm Tìm cách cứu hạn để máy đề xuất Top 3 phương án khắc phục áp dụng 1 chạm, hoặc chọn Sửa kế hoạch để tự điều chỉnh trước khi tính lại lịch.",
         ("cảnh báo hạn chót", "cảnh báo deadline", "trễ hạn", "không đáp ứng hạn chót", "quá hạn", "deadline warning", "trễ deadline", "cứu hạn", "tìm cách cứu hạn"),
