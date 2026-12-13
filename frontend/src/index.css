@@ -662,8 +662,9 @@
     .sidebar-collapsed .workspace-link .nav-indicator { position: absolute; top: 0.35rem; right: 0.35rem; margin: 0; }
   }
 
-  .guide-dialog, .task-dialog, .calendar-dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 36px rgb(9 30 66 / 0.2); }
-  .guide-dialog::backdrop, .task-dialog::backdrop, .calendar-dialog::backdrop { background: rgb(9 30 66 / 0.42); }
+  .guide-dialog, .task-dialog, .calendar-dialog, .modal { background: var(--paper-sheet, var(--panel)); color: var(--ink); border: 1px solid var(--line-strong, var(--line)); border-radius: 16px; box-shadow: 0 18px 44px rgb(43 42 51 / 0.24); padding: 0; margin: auto; max-height: calc(100dvh - 2rem); overflow: auto; }
+  .modal { width: calc(100vw - 1.5rem); }
+  .guide-dialog::backdrop, .task-dialog::backdrop, .calendar-dialog::backdrop, .modal::backdrop { background: rgb(43 42 51 / 0.45); backdrop-filter: blur(2px); }
   .empty-state { background: #ffffff; border-color: #c1c7d0; }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1241,7 +1242,10 @@
   .button { border-radius: 4px; }
   .button.primary { border-radius: 4px; box-shadow: 2px 2px 0 rgb(0 0 0 / 0.18); }
   .button.primary:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgb(0 0 0 / 0.18); }
-  .button:not(.primary) { background: var(--paper-sheet); border-color: var(--paper-edge); }
+  .button.danger { background: #dc2626; border-color: #b91c1c; color: #ffffff; font-weight: 700; border-radius: 4px; box-shadow: 2px 2px 0 rgb(0 0 0 / 0.18); }
+  .button.danger:hover:not(:disabled) { background: #b91c1c; border-color: #991b1b; color: #ffffff; }
+  .button.danger:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 1px 1px 0 rgb(0 0 0 / 0.18); }
+  .button:not(.primary):not(.danger) { background: var(--paper-sheet); border-color: var(--paper-edge); }
 
   /* Thanh bên: xem khối "Thanh bên là một dải bảng bần" ở cuối file. */
 

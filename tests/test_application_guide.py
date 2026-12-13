@@ -33,17 +33,21 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
             "create-schedule": ("Lam sao tao lich du an?", "Tính lịch ban đầu", "Người phụ trách", "Chấp nhận lịch"),
             "tasks-and-assignments": ("Cách giao việc cho thành viên", "Thêm công việc", "Chỉnh sửa", "công việc tiên quyết"),
             "optimal": ("  optimal nghĩa là gì?! ", "CP-SAT đã chứng minh", "FEASIBLE", "Hạn mục tiêu"),
-            "kanban-vs-gantt": ("Kanban khac Gantt the nao?", "Kế hoạch", "Đang làm (Doing)", "khoảng ngày dự kiến"),
+            "kanban-vs-gantt": ("Kanban khac Gantt the nao?", "Kế hoạch", "Đang làm (Doing)", "Chi tiết từng ngày"),
             "kanban": ("Bảng Kanban xài như thế nào?", "Kế hoạch", "Cần làm, Đang làm và Xong", "Di chuyển"),
-            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Đang làm", "Di chuyển", "Còn lại thực tế"),
+            "kanban-doing": ("Làm sao chuyển task sang Doing?", "cột Đang làm", "Di chuyển", "Bắt đầu làm"),
             "kanban-done": ("Cách đánh dấu task hoàn thành?", "cột Xong", "Di chuyển", "Ngày hoàn thành thực tế"),
-            "update-progress": ("Tôi muốn cập nhật tiến độ", "Di chuyển", "Báo cáo tiến độ", "Kiểm tra tiến độ"),
-            "reschedule": ("Khi nào đề xuất lịch mới?", "Đề xuất lịch mới", "ngày sau ngày báo cáo", "So sánh kế hoạch"),
-            "remaining-duration": ("Nhập số ngày còn lại ở đâu?", "Còn lại thực tế", "Doing", "số nguyên dương"),
+            "update-progress": ("Tôi muốn cập nhật tiến độ", "AI đọc & điền nháp", "Xếp lại lịch", "Chỉ kiểm tra, chưa đổi lịch"),
+            "reschedule": ("Khi nào đề xuất lịch mới?", "Xếp lại lịch", "ngày sau ngày báo cáo", "Lịch cũ và lịch mới"),
+            "remaining-duration": ("Nhập số ngày còn lại ở đâu?", "Còn … ngày", "Đang làm", "số nguyên dương"),
             "task-moves": ("Tại sao công việc bị dời?", "việc tiên quyết", "mỗi thành viên chỉ làm một việc", "Chi tiết thay đổi"),
-            "deadline-warnings": ("Lịch trễ hạn thì sao?", "số ngày trễ", "vẫn được giữ", "Điều chỉnh kế hoạch"),
+            "deadline-warnings": ("Lịch trễ hạn thì sao?", "số ngày trễ", "vẫn được giữ", "Tìm cách cứu hạn", "Sửa kế hoạch"),
             "ai-planning": ("Cách dùng AI Planning Assistant?", "AI giúp lập kế hoạch", "Bỏ qua tất cả", "Áp dụng bản nháp"),
             "bulk-draft-review": ("Làm sao xác nhận hàng loạt các gợi ý trong bản nháp?", "Xác nhận các gợi ý", "còn thiếu", "sửa từng công việc"),
+            "auto-assign": ("Cách bật phân công tự động?", "Chia lại việc cho đều", "CP-SAT"),
+            "what-if": ("Thử kịch bản What-If dùng như thế nào?", "Thử kịch bản", "Hỏi & thử kịch bản"),
+            "export-and-share": ("Xuất biểu đồ Gantt thành PDF ở đâu?", "In / Lưu PDF", "Tạo link chia sẻ"),
+            "reminders-and-collab": ("Nhắc việc tự động dùng thế nào?", "Nhắc việc tự động", "Discord Webhook", "Lịch sử thay đổi"),
         }
         self.assertEqual(set(TOPICS), set(cases))
         for topic, (question, *expected) in cases.items():
@@ -85,12 +89,16 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
     def test_documented_controls_have_matching_react_labels(self):
         source = Path(__file__).resolve().parents[1] / "frontend" / "src"
         controls = {
-            "App.tsx": ("Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch", "So sánh kế hoạch", "Bảng công việc"),
-            "ProjectEditor.tsx": ("Thêm công việc", "Chỉnh sửa", "Người phụ trách", "Di chuyển"),
-            "Schedule.tsx": ("Hạn mục tiêu",),
-            "ProgressEditor.tsx": ("Báo cáo tiến độ", "Kiểm tra tiến độ", "Đề xuất lịch mới", "Còn lại thực tế", "Ngày hoàn thành thực tế"),
+            "App.tsx": (
+                "Dùng mẫu có sẵn", "Ngày bắt đầu dự án", "Tính lịch ban đầu", "Chấp nhận lịch",
+                "Lịch cũ và lịch mới", "Bảng công việc", "Chia lại việc cho đều", "Thử kịch bản",
+                "Tạo link chia sẻ", "Nhắc việc tự động",
+            ),
+            "ProjectEditor.tsx": ("Thêm công việc", "Chỉnh sửa", "Người phụ trách", "Di chuyển", "+ Thêm người"),
+            "Schedule.tsx": ("Hạn mục tiêu", "Chi tiết từng ngày", "Lịch từng ngày theo thành viên", "In / Lưu PDF"),
+            "ProgressEditor.tsx": ("Bắt đầu làm", "Xong rồi", "Xếp lại lịch", "Chỉ kiểm tra, chưa đổi lịch", "Ngày hoàn thành thực tế", "AI đọc & điền nháp"),
             "PlanComparison.tsx": ("Chi tiết thay đổi",),
-            "DeadlineWarning.tsx": ("Điều chỉnh kế hoạch",),
+            "DeadlineWarning.tsx": ("Tìm cách cứu hạn", "Sửa kế hoạch"),
             "PlanningAssistant.tsx": ("Mô tả dự án", "AI giúp lập kế hoạch", "Bỏ qua tất cả"),
             "DraftEditor.tsx": ("Áp dụng bản nháp", "Xác nhận các gợi ý"),
         }
@@ -105,8 +113,8 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
     async def test_contextual_topics_and_unsupported_questions(self):
         for workspace, expected in {
             "setup": ["create-schedule", "ai-planning", "tasks-and-assignments", "kanban"],
-            "planning": ["create-schedule", "optimal", "deadline-warnings", "kanban-vs-gantt"],
-            "recovery": ["update-progress", "kanban", "remaining-duration", "reschedule", "task-moves"],
+            "planning": ["create-schedule", "auto-assign", "what-if", "deadline-warnings", "export-and-share"],
+            "recovery": ["update-progress", "reschedule", "remaining-duration", "task-moves", "reminders-and-collab"],
         }.items():
             with self.subTest(workspace=workspace):
                 response = await self.client.get("/api/help/topics", params={"workspace": workspace})
@@ -114,10 +122,9 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
                 self.assertEqual([item["topic"] for item in response.json()], expected)
                 for item in response.json():
                     self.assertEqual(item["question"], TOPICS[item["topic"]].question)
-                answer = await self.ask("Xuất biểu đồ Gantt thành PDF ở đâu?", workspace)
+                answer = await self.ask("Làm sao nối với Jira để đồng bộ task?", workspace)
                 self.assertIsNone(answer["topic"])
                 self.assertIn("chưa có thông tin xác minh", answer["answer"])
-                self.assertEqual(answer["suggestions"][0]["topic"], "kanban-vs-gantt")
                 self.assertGreaterEqual(len(answer["suggestions"]), 4)
         self.key.assert_not_called()
         self.gemini.assert_not_called()
@@ -127,7 +134,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
             with self.subTest(workspace=workspace):
                 answer = await self.ask("Nếu task bị dời lịch thì xem ở đâu?", workspace)
                 self.assertEqual(answer["suggestions"][0]["topic"], "task-moves")
-                for question in ("Làm sao xóa hàng loạt công việc?", "Xuất PDF hàng loạt thế nào?"):
+                for question in ("Làm sao xóa hàng loạt công việc?", "Đổi người phụ trách hàng loạt thế nào?"):
                     answer = await self.ask(question, workspace)
                     self.assertIsNone(answer["topic"])
                     self.assertIn("chưa có thông tin xác minh", answer["answer"])
@@ -135,7 +142,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
 
     async def test_gemini_composes_verified_excerpts_across_topics(self):
         self.key.return_value = "mock-key"
-        self.generate.return_value = SimpleNamespace(text='{"excerpts":["update-progress:4","reschedule:1"]}')
+        self.generate.return_value = SimpleNamespace(text='{"excerpts":["update-progress:5","reschedule:1"]}')
         question = "Nếu kéo thẻ trên Kanban thì lịch có đổi liền không?"
         response = await self.ask(question, "setup")
         self.generate.assert_awaited_once()
@@ -144,13 +151,13 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
         lines = response["answer"].splitlines()
         self.assertEqual(len(lines), 2)
         self.assertIn("lịch đang áp dụng", lines[0])
-        self.assertIn("Đề xuất lịch mới", lines[1])
+        self.assertIn("Xếp lại lịch", lines[1])
         self.assertTrue(all(line in config.system_instruction for line in lines))
         self.assertEqual(response["suggestions"], [])
 
     async def test_provider_receives_help_words_and_redacts_project_details(self):
         self.key.return_value = "mock-key"
-        self.generate.return_value = SimpleNamespace(text='{"excerpts":["update-progress:4","reschedule:1"]}')
+        self.generate.return_value = SimpleNamespace(text='{"excerpts":["update-progress:5","reschedule:1"]}')
         private = ("Dự án Mùa Xuân", "quỹ mặt trời", "T-431", "mai@example.com", "https://private.example/a", "mock-key", "09/08/2026")
         question = f"Cách xem lịch nếu kéo thẻ trên Kanban? {private[0]}: “{private[1]}”, {', '.join(private[2:])}"
         response = await self.ask(question, "planning")
@@ -165,7 +172,7 @@ class ApplicationGuideTests(IsolatedAsyncioTestCase):
 
     async def test_unsupported_features_and_project_data_have_honest_responses(self):
         self.key.return_value = "mock-key"
-        for question in ("Sao xuất báo cáo tiến độ ra PDF?", "Bảng Kanban xài sao để thêm cột?", "Cách bật phân công tự động?"):
+        for question in ("Làm sao nối với Jira?", "Bảng Kanban xài sao để thêm cột?", "App có gửi SMS tự động không?"):
             response = await self.ask(question)
             self.assertIsNone(response["topic"])
             self.assertIn("chưa có thông tin xác minh", response["answer"])
