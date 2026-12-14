@@ -112,6 +112,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const detail = data?.detail;
+    // FastAPI trả "Not Found" khi máy chủ chưa có đường dẫn này (thường do máy chủ chạy bản cũ).
+    if (response.status === 404 && (detail === "Not Found" || detail == null)) {
+      throw new Error("Máy chủ đang chạy bản cũ nên chưa có tính năng này. Cập nhật máy chủ rồi thử lại nhé.");
+    }
     if (typeof detail === "string") throw new Error(detail);
     if (Array.isArray(detail)) {
       throw new Error(detail.map((item) => [item.loc?.slice(1).join("."), item.msg].filter(Boolean).join(" · ")).join("\n"));
