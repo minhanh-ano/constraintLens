@@ -6,6 +6,7 @@ import httpx
 from ortools.sat.python import cp_model
 
 from api import app
+from decision_trace import build_reschedule_trace, verify_reschedule
 from models import KanbanConfig, ProgressSnapshot, ProjectMember, SchedulingIR, Task
 from project_calendar import ProjectCalendar, calendar_finish, date_at_offset, day_offset
 from solver import reschedule_project, solve_schedule
@@ -53,6 +54,45 @@ class DateTests(unittest.TestCase):
         start = date(2028, 2, 28)
         self.assertEqual(date_at_offset(start, 1), date(2028, 2, 29))
         self.assertEqual(day_offset(start, date(2028, 3, 1)), 2)
+
+
+class VerifyRescheduleTests(unittest.TestCase):
+    """Bước soát phải tự bắt được lịch sai, dù solver báo OPTIMAL."""
+
+    def setUp(self):
+        self.ir = project(task("A", 3, status="Done"), task("B", 4, status="Doing", depends=("A",)),
+                          task("C", 2, "an", depends=("A",)), task("D", 2, depends=("B",)))
+        self.progress = snapshot("2026-11-16", A={"actual_finish_date": "2026-11-14"}, B={"remaining_duration": 2})
+        self.result = reschedule_project(self.ir, CALENDAR, self.progress)
+
+    def problems(self, **change):
+        broken = self.result.model_copy(deep=True)
+        for key, (index, value) in change.items():
+            setattr(broken.scheduled_tasks[index], key, value)
+        return verify_reschedule(self.ir, CALENDAR, self.progress, broken)
+
+    def test_real_result_passes(self):
+        self.assertEqual(self.problems(), [])
+        self.assertEqual([step.status for step in build_reschedule_trace(self.ir, CALENDAR, self.progress, self.result)], ["ok"] * 3)
+
+    def test_each_corruption_is_caught(self):
+        self.assertEqual([item.id for item in self.result.scheduled_tasks], ["B", "C", "D"])
+        for change, expected in [
+            ({"start_day": (0, 0), "end_day": (0, 2)}, "ngày đã qua"),
+            ({"start_day": (0, 0), "end_day": (0, 2)}, "trước khi A xong"),
+            ({"duration": (0, 4)}, "khác số ngày còn lại"),
+            ({"start_day": (2, 5), "end_day": (2, 7)}, "trước khi B xong"),
+            ({"start_day": (2, 6), "end_day": (2, 8)}, "hai việc cùng lúc"),
+            ({"assignee_ids": (1, ["mai"])}, "đổi người phụ trách"),
+            ({"id": (1, "B")}, "bị lặp"),
+            ({"id": (1, "B")}, "Việc C không có trong lịch"),
+        ]:
+            with self.subTest(expected=expected):
+                self.assertIn(expected, " ".join(self.problems(**change)))
+        broken = self.result.model_copy(deep=True)
+        broken.completed_tasks[0].actual_end_day_exclusive += 1
+        self.assertIn("ngày xong đã báo", " ".join(verify_reschedule(self.ir, CALENDAR, self.progress, broken)))
+        self.assertEqual(build_reschedule_trace(self.ir, CALENDAR, self.progress, broken)[-1].status, "error")
 
 
 class RescheduleTests(unittest.TestCase):
@@ -214,6 +254,8 @@ class CalendarApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["scheduled_tasks"][0]["start_date"], "2026-12-12")
         self.assertEqual(data["remaining_horizon_days"], 3)
         self.assertEqual(data["completed_tasks"], [])
+        self.assertEqual([(step["stage"], step["status"]) for step in data["trace"]],
+                         [("validate", "ok"), ("solve", "ok"), ("verify", "ok")])
 
     async def test_invalid_progress_preview_matches_reschedule_errors(self):
         body = {"ir": project(task("A", 3, status="Done")).model_dump(mode="json"),
@@ -223,6 +265,7 @@ class CalendarApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(validation["valid"])
         self.assertEqual(result["status"], "INVALID_INPUT")
         self.assertEqual(result["errors"], validation["errors"])
+        self.assertEqual([step["status"] for step in result["trace"]], ["error", "skipped", "skipped"])
 
     async def test_strict_calendar_and_duration_payloads(self):
         ir = project(task("A", 3, status="Doing")).model_dump(mode="json")

@@ -69,7 +69,8 @@ class GeminiFallbackTest(unittest.TestCase):
 
     def test_gemini_prompt_hides_people_and_personal_data(self):
         from datetime import date
-        from assistant import AssistantProject, PlannedTask, build_gemini_prompt, _restore_names
+        from assistant import AssistantProject, PlannedTask, build_gemini_prompt
+        from privacy import restore_names
         from models import SchedulingIR
         ir = SchedulingIR.model_validate({
             "project_name": "Đồ án", "team_capacity": 1,
@@ -86,7 +87,7 @@ class GeminiFallbackTest(unittest.TestCase):
         self.assertIn("Thành viên 1", prompt)
         self.assertIn("Làm giao diện", prompt)
         self.assertEqual(prompt.count(">>>"), 1)  # người dùng không tự đóng được khung dữ liệu
-        self.assertEqual(_restore_names("Thành viên 1 và Thành viên 2 nên họp ngắn.", aliases), "Nguyễn An và Bình nên họp ngắn.")
+        self.assertEqual(restore_names("Thành viên 1 và Thành viên 2 nên họp ngắn.", aliases), "Nguyễn An và Bình nên họp ngắn.")
 
     def test_refuse_never_reaches_gemini(self):
         from assistant import AssistantRequest, answer

@@ -17,7 +17,7 @@ import { DraftEditor } from "./DraftEditor";
 import { PlanComparison } from "./PlanComparison";
 import { PlanningInput, usePlanningAssistant } from "./PlanningAssistant";
 import { planningApplyBlock } from "./planning";
-import { assessDeadline, canAcceptProposal, comparisonPair, hasSolution, initialPlans, planReducer } from "./plans";
+import { assessDeadline, canAcceptProposal, comparisonPair, failedVerification, hasSolution, initialPlans, planReducer } from "./plans";
 import { ProgressEditor } from "./ProgressEditor";
 import { collectTaskProgress, hasProgressReportEdits, matchesReportedStatuses, parseRemainingDuration, progressFromPlan } from "./progressReport";
 import { hasUnscheduledStatusChanges, todoTasksDueForReview } from "./progressReview";
@@ -1301,7 +1301,7 @@ export default function App() {
     }
     const preparing = source === "planning" ? "preparingSchedule" : "preparingRecovery";
     if (!(await prepareScheduleResult(startedAt, signal, () => setPhase(preparing)))) return;
-    const { status, scheduled_tasks, solve_time_ms, errors: _errors, ...rest } = revised;
+    const { status, scheduled_tasks, solve_time_ms, errors: _errors, trace, ...rest } = revised;
     const { progress_as_of_date, replanning_start_day, replanning_start_date, remaining_horizon_days, completed_tasks, ...finish } = rest;
     const confirmation = source === "progress" ? {
       snapshot, completedTasks: completed_tasks, reviewedTodoTaskIds: todoReview.map(({ id }) => id),
@@ -1312,6 +1312,7 @@ export default function App() {
       workCalendar: { exclude_weekends: workCalendar.exclude_weekends, holidays: [...workCalendar.holidays] },
       scheduleRevision,
       recovery: { progress_as_of_date, replanning_start_day, replanning_start_date, remaining_horizon_days, completed_tasks },
+      trace,
     } });
     if (source === "planning") setHasPlanningResult(true);
     report("Đã tính xong lịch đề xuất.");
@@ -1821,7 +1822,8 @@ export default function App() {
             rescueOptions={rescueOptions} rescueLoading={rescueLoading} rescueError={rescueError}
             onFindRescue={() => void findDeadlineRescue()} onApplyRescue={applyRescueOption} />
         )}
-        {!late && !deadlineAllowsAcceptance && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
+        {failedVerification(proposal.plan) && <p className="notice warning" role="status">Bước soát lại thấy lịch này chưa ổn nên mình tạm khóa nút chấp nhận. Bạn tính lại lịch giúp mình nhé.</p>}
+        {!late && !deadlineAllowsAcceptance && !failedVerification(proposal.plan) && <p className="notice warning" role="status">Mình chưa chắc lịch này có kịp hạn nộp không. Bạn tính lại lịch giúp mình nhé.</p>}
         {accepted ? <PlanComparison plans={plans} proposalExplanation={explain} /> : <>
           {explain}
           <Schedule plan={proposal.plan} members={members} deadline={proposal.plan.calendar.target_deadline_date}

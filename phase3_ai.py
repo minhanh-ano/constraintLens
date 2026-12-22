@@ -10,6 +10,7 @@ Giai đoạn 3 — Nâng cấp AI (Gemini kết hợp chặt với CP-SAT):
 Nguyên tắc kiến trúc:
 - Đầu ra Gemini luôn là bản nháp để người dùng xem lại trước khi áp dụng.
 - Mọi tính toán lịch trình, ngày kết thúc và kiểm tra hạn chót đều do CP-SAT đảm nhiệm.
+- Gemini chỉ thấy bí danh "Thành viên N"; tên thật được trả lại ở máy chủ (xem privacy.py).
 - Không bao giờ ghi log khóa API; luôn có bộ suy luận tiếng Việt dự phòng (rule-based)
   để kiểm thử/smoke test hoạt động ổn định mà không tiêu tốn quota Gemini.
 """
@@ -24,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from models import ProjectMember, SchedulingIR, Task
 from phase2_cpsat import WhatIfRequest, WhatIfResponse, simulate_what_if
+from privacy import member_aliases, redact, restore_names
 from project_calendar import ProjectCalendar, date_at_offset, day_offset, end_of_day_boundary
 from solver import CompletedTask, ScheduledTask
 
@@ -102,6 +104,7 @@ class TaskBreakdownRequest(BaseModel):
     project_name: str = Field(default="", max_length=200)
     available_skills: list[str] = Field(default_factory=list)
     existing_task_names: list[str] = Field(default_factory=list)
+    member_names: list[str] = Field(default_factory=list, max_length=100, description="Chỉ dùng để che tên, không gửi đi.")
 
 
 class _GeminiBreakdownPayload(BaseModel):
@@ -173,16 +176,21 @@ def _rule_breakdown(req: TaskBreakdownRequest) -> TaskBreakdownResponse:
 
 
 def breakdown_task(request: TaskBreakdownRequest, api_key: str = "") -> TaskBreakdownResponse:
+    aliases = member_aliases(request.member_names)
+
+    def hide(text: str) -> str:
+        return redact(text, aliases)
+
     prompt = (
         "Bạn là trợ lý quản lý dự án phần mềm. Hãy gợi ý 1-3 kỹ năng phù hợp (chọn từ bộ chuẩn: "
         "Design, Frontend, Backend, Testing, QA, DevOps hoặc kỹ năng có sẵn của nhóm) và chia nhỏ công việc sau "
         "thành 2 đến 4 công việc nhỏ cụ thể bằng tiếng Việt, tổng thời lượng xấp xỉ thời lượng gốc (>= 1 ngày/việc).\n"
-        f"Dự án: {request.project_name or 'Dự án nhóm'}\n"
-        f"Công việc: {request.task_name}\n"
-        f"Nhóm: {request.category}\n"
+        f"Dự án: {hide(request.project_name) or 'Dự án nhóm'}\n"
+        f"Công việc: {hide(request.task_name)}\n"
+        f"Nhóm: {hide(request.category)}\n"
         f"Thời lượng hiện tại: {request.duration} ngày\n"
-        f"Kỹ năng sẵn có trong nhóm: {', '.join(request.available_skills) or 'Chưa khai báo'}\n"
-        f"Các công việc khác trong dự án: {', '.join(request.existing_task_names[:12]) or 'Không có'}\n"
+        f"Kỹ năng sẵn có trong nhóm: {hide(', '.join(request.available_skills)) or 'Chưa khai báo'}\n"
+        f"Các công việc khác trong dự án: {hide(', '.join(request.existing_task_names[:12])) or 'Không có'}\n"
         "Trả về JSON đúng schema với tên việc ngắn gọn, thực tế và lý do ngắn gọn bằng tiếng Việt."
     )
     ai = _call_gemini_json(prompt, _GeminiBreakdownPayload, api_key)
@@ -192,10 +200,12 @@ def breakdown_task(request: TaskBreakdownRequest, api_key: str = "") -> TaskBrea
             clean_skills = _infer_skills_rule(request.task_name, request.category, request.available_skills)
         subtasks = ai.subtasks[:4]
         subtasks[0].depends_on_previous = False
+        for subtask in subtasks:
+            subtask.name = restore_names(subtask.name, aliases)
         return TaskBreakdownResponse(
             suggested_skills=clean_skills,
             subtasks=subtasks,
-            reason=ai.reason.strip() or f"AI đề xuất tách \"{request.task_name}\" thành {len(subtasks)} việc nhỏ.",
+            reason=restore_names(ai.reason.strip(), aliases) or f"AI đề xuất tách \"{request.task_name}\" thành {len(subtasks)} việc nhỏ.",
             source="gemini",
         )
     return _rule_breakdown(request)
@@ -358,9 +368,10 @@ def _rule_standup_progress(req: StandupProgressRequest) -> StandupProgressRespon
 def parse_standup_progress(request: StandupProgressRequest, api_key: str = "") -> StandupProgressResponse:
     locked = set(request.locked_task_ids)
     task_map = {t.id: t for t in request.ir.tasks}
-    member_map = {m.id: m.name for m in request.ir.members}
+    aliases = member_aliases(m.name for m in request.ir.members)
+    member_map = {m.id: redact(m.name, aliases, typed_by_user=False) for m in request.ir.members}
     task_lines = "\n".join(
-        f"- {t.id}: {t.name} (gốc {t.duration} ngày, phụ trách: {', '.join(member_map.get(mid, mid) for mid in t.effective_assignee_ids()) or 'chưa gán'}, trạng thái: {t.status})"
+        f"- {t.id}: {redact(t.name, aliases, typed_by_user=False)} (gốc {t.duration} ngày, phụ trách: {', '.join(member_map.get(mid, mid) for mid in t.effective_assignee_ids()) or 'chưa gán'}, trạng thái: {t.status})"
         for t in request.ir.tasks
         if t.id not in locked
     )
@@ -369,7 +380,7 @@ def parse_standup_progress(request: StandupProgressRequest, api_key: str = "") -
         f"Ngày bắt đầu dự án: {request.calendar.project_start_date.isoformat()}\n"
         f"Ngày báo cáo (hôm nay): {request.as_of_date.isoformat()}\n"
         f"Danh sách công việc có thể cập nhật:\n{task_lines}\n\n"
-        f"Ghi chú người dùng:\n{request.note_text}\n\n"
+        f"Ghi chú người dùng:\n{redact(request.note_text, aliases)}\n\n"
         "Hãy trích xuất các cập nhật chắc chắn thành JSON:\n"
         "- Nếu đã xong: suggested_status='Done' và actual_finish_date (trong khoảng [ngày bắt đầu, ngày báo cáo]).\n"
         "- Nếu đang làm: suggested_status='Doing' và remaining_duration (số nguyên >= 1).\n"
@@ -390,19 +401,19 @@ def parse_standup_progress(request: StandupProgressRequest, api_key: str = "") -
                 valid_updates.append(StandupTaskUpdate(
                     task_id=task.id, task_name=task.name, suggested_status="Done",
                     actual_finish_date=dt, remaining_duration=None, confidence="high",
-                    evidence=item.evidence.strip() or request.note_text[:120],
+                    evidence=restore_names(item.evidence.strip(), aliases) or request.note_text[:120],
                 ))
             elif item.suggested_status == "Doing":
                 rem = max(1, item.remaining_duration or task.duration)
                 valid_updates.append(StandupTaskUpdate(
                     task_id=task.id, task_name=task.name, suggested_status="Doing",
                     actual_finish_date=None, remaining_duration=rem, confidence="high",
-                    evidence=item.evidence.strip() or request.note_text[:120],
+                    evidence=restore_names(item.evidence.strip(), aliases) or request.note_text[:120],
                 ))
         if valid_updates:
             return StandupProgressResponse(
                 updates=valid_updates,
-                unmatched_notes=[n.strip() for n in ai.unmatched_notes if n.strip()],
+                unmatched_notes=[restore_names(n.strip(), aliases) for n in ai.unmatched_notes if n.strip()],
                 summary=f"AI đã đọc được {len(valid_updates)} cập nhật tiến độ (xem lại rồi bấm áp dụng).",
                 source="gemini",
             )
@@ -486,12 +497,13 @@ def _parse_what_if_rule(question: str, ir: SchedulingIR) -> _WhatIfSpec:
 def run_what_if_nl(request: WhatIfNLRequest, api_key: str = "") -> WhatIfNLResponse:
     ir = request.ir
     task_map = {t.id: t for t in ir.tasks}
-    task_list = "\n".join(f"- {t.id}: {t.name} ({t.duration} ngày)" for t in ir.tasks)
+    aliases = member_aliases(m.name for m in ir.members)
+    task_list = "\n".join(f"- {t.id}: {redact(t.name, aliases, typed_by_user=False)} ({t.duration} ngày)" for t in ir.tasks)
     prompt = (
         "Bạn là bộ dịch câu hỏi giả định (What-If) tiếng Việt sang tham số cho bộ giải lập lịch CP-SAT.\n"
         f"Các công việc hiện có:\n{task_list}\n"
         f"Hiện tại đang {'nghỉ cuối tuần (T7/CN)' if ir.work_calendar.exclude_weekends else 'làm cả T7/CN'}.\n"
-        f"Câu hỏi của người dùng: \"{request.question}\"\n\n"
+        f"Câu hỏi của người dùng: \"{redact(request.question, aliases)}\"\n\n"
         "Trả về JSON đúng schema:\n"
         "- extra_member_count: số người thêm (0..3)\n"
         "- extra_member_skills: kỹ năng của người thêm nếu được nhắc tới (VD: ['Backend'])\n"
@@ -774,18 +786,19 @@ def generate_weekly_report(request: WeeklyReportRequest, api_key: str = "") -> W
         if request.tone == "messenger"
         else "trang trọng, có tiêu đề mục rõ ràng bằng Markdown để nộp báo cáo tiến độ tuần"
     )
+    aliases = member_aliases(m.name for m in request.ir.members)
     prompt = (
         f"Bạn là trợ lý viết báo cáo dự án tiếng Việt. Hãy viết lại bản báo cáo sau theo văn phong {style_desc}.\n"
-        "QUY TẮC BẮT BUỘC: Không tự bịa thêm bất kỳ ngày tháng, tên việc, số ngày hay tên thành viên nào ngoài dữ kiện sau.\n\n"
-        f"DỮ KIỆN ĐÃ KIỂM CHỨNG:\n{base.markdown}\n"
+        "QUY TẮC BẮT BUỘC: Không tự bịa thêm bất kỳ ngày tháng, tên việc, số ngày hay tên thành viên nào ngoài dữ kiện sau. Giữ nguyên cách gọi \"Thành viên N\".\n\n"
+        f"DỮ KIỆN ĐÃ KIỂM CHỨNG:\n{redact(base.markdown, aliases, typed_by_user=False)}\n"
     )
     ai = _call_gemini_json(prompt, _GeminiWeeklyReportPayload, api_key)
     if ai and ai.markdown.strip():
         return WeeklyReportResponse(
-            title=ai.title.strip() or base.title,
-            markdown=ai.markdown.strip(),
-            highlights=ai.highlights or base.highlights,
-            risks=ai.risks or base.risks,
+            title=restore_names(ai.title.strip(), aliases) or base.title,
+            markdown=restore_names(ai.markdown.strip(), aliases),
+            highlights=[restore_names(h, aliases) for h in ai.highlights] or base.highlights,
+            risks=[restore_names(x, aliases) for x in ai.risks] or base.risks,
             source="gemini",
         )
     return base

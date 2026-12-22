@@ -172,7 +172,7 @@ export function PlanningInput({ assistant }: { assistant: ReturnType<typeof useP
                 }
               }} />
           </label>
-          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được.</p>
+          <p id="description-help" className="helper">Viết 1–3 câu về mục tiêu và kết quả bạn muốn đạt được. Mô tả sẽ gửi tới Gemini: email và số điện thoại được che, còn tên người thì bạn đừng ghi vào nhé.</p>
         </>
       )}
       <div className="setup-draft-actions">

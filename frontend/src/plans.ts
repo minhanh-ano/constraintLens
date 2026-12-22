@@ -57,8 +57,11 @@ export function assessDeadline(plan: Plan, deadline = plan.calendar?.target_dead
   return finalDate ? { deadline, finalDate, daysLate: deadlineDaysLate(deadline, finalDate) } : null;
 }
 
+/** Bước soát độc lập báo sai thì không cho chốt lịch. */
+export const failedVerification = (plan: Plan) => !!plan.trace?.some((step) => step.stage === "verify" && step.status === "error");
+
 export function canAcceptProposal({ proposal, revision }: PlanState) {
-  if (!proposal || proposal.revision !== revision || !hasSolution(proposal.plan.status)) return false;
+  if (!proposal || proposal.revision !== revision || !hasSolution(proposal.plan.status) || failedVerification(proposal.plan)) return false;
   return proposal.plan.calendar?.target_deadline_date == null || assessDeadline(proposal.plan)?.daysLate === 0;
 }
 
