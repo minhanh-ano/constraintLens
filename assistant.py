@@ -20,6 +20,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from application_guide import TOPICS, match_topics, normalize
+from gemini_client import generate
 from models import SchedulingIR
 from privacy import member_aliases, redact, restore_names
 
@@ -199,7 +200,6 @@ def _member_name(ir: SchedulingIR, member_id: str | None) -> str:
     return next((m.name for m in ir.members if m.id == member_id), "chưa có ai")
 
 
-GEMINI_ASSISTANT_MODELS = ("gemini-4-hydrogen", "gemini-3.5-flash")
 _GEMINI_RULES = (
     "Bạn là trợ lý của ứng dụng ConstraintLens, giúp nhóm sinh viên lên kế hoạch dự án. "
     "Chỉ trả lời về dự án dưới đây hoặc cách lên kế hoạch, làm việc nhóm. Trả lời tiếng Việt, thân thiện, tối đa 3 câu. "
@@ -242,22 +242,12 @@ def build_gemini_prompt(message: str, project: AssistantProject | None) -> tuple
 
 def ask_gemini(message: str, project: AssistantProject | None, api_key: str) -> tuple[str, str] | None:
     """Hỏi Gemini khi luật không hiểu. Trả về (câu trả lời, model) hoặc None nếu lỗi. Không ghi log khóa."""
-    try:
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=20_000))
-    except Exception:
-        return None
     prompt, aliases = build_gemini_prompt(message, project)
-    for model in GEMINI_ASSISTANT_MODELS:
-        try:
-            config = types.GenerateContentConfig(thinking_config=types.ThinkingConfig(thinking_level="LOW"))
-            text = (client.models.generate_content(model=model, contents=prompt, config=config).text or "").strip()
-        except Exception:
-            continue
-        if text and api_key not in text:
-            return restore_names(text, aliases)[:800], model
-    return None
+    result = generate("Assistant", prompt, api_key, str)
+    if result is None:
+        return None
+    text, model = result
+    return restore_names(text, aliases)[:800], model
 
 
 def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> AssistantReply:
