@@ -418,6 +418,20 @@ class _WhatIfSpec(BaseModel):
     exclude_weekends: bool | None = None
 
 
+class _DurationDelta(BaseModel):
+    task_id: str
+    days: int
+
+
+class _GeminiWhatIfPayload(BaseModel):
+    """Gemini Developer API không nhận kiểu map trong schema nên số ngày thay đổi đi dưới dạng danh sách."""
+    extra_member_count: int = 0
+    extra_member_skills: list[str] = Field(default_factory=list)
+    duration_deltas: list[_DurationDelta] = Field(default_factory=list)
+    dropped_task_ids: list[str] = Field(default_factory=list)
+    exclude_weekends: bool | None = None
+
+
 class WhatIfNLResponse(BaseModel):
     question: str
     interpreted_changes: list[str] = Field(default_factory=list)
@@ -486,12 +500,12 @@ def run_what_if_nl(request: WhatIfNLRequest, api_key: str = "") -> WhatIfNLRespo
         "Trả về JSON đúng schema:\n"
         "- extra_member_count: số người thêm (0..3)\n"
         "- extra_member_skills: kỹ năng của người thêm nếu được nhắc tới (VD: ['Backend'])\n"
-        "- duration_deltas: map {task_id: số_ngày_thay_đổi} (âm là rút ngắn, dương là kéo dài)\n"
+        "- duration_deltas: danh sách {task_id, days} (days âm là rút ngắn, dương là kéo dài)\n"
         "- dropped_task_ids: danh sách task_id bỏ bớt nếu có\n"
         "- exclude_weekends: true nếu đổi sang nghỉ T7/CN, false nếu đổi sang làm cả T7/CN, null nếu giữ nguyên."
     )
     source: AI_SOURCE = "rule"
-    ai_spec = _call_gemini_json(prompt, _WhatIfSpec, api_key)
+    ai_spec = _call_gemini_json(prompt, _GeminiWhatIfPayload, api_key)
     if ai_spec is not None and (
         ai_spec.extra_member_count > 0
         or ai_spec.duration_deltas
@@ -501,7 +515,7 @@ def run_what_if_nl(request: WhatIfNLRequest, api_key: str = "") -> WhatIfNLRespo
         spec = _WhatIfSpec(
             extra_member_count=min(3, max(0, ai_spec.extra_member_count)),
             extra_member_skills=[s.strip() for s in ai_spec.extra_member_skills if s.strip()][:3],
-            duration_deltas={tid: max(-14, min(14, d)) for tid, d in ai_spec.duration_deltas.items() if tid in task_map and d != 0},
+            duration_deltas={d.task_id: max(-14, min(14, d.days)) for d in ai_spec.duration_deltas if d.task_id in task_map and d.days != 0},
             dropped_task_ids=[tid for tid in ai_spec.dropped_task_ids if tid in task_map],
             exclude_weekends=ai_spec.exclude_weekends,
         )

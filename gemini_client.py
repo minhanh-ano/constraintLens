@@ -19,8 +19,10 @@ from parser import _LOG, _draft_model, _safe_model_id
 # Thử sau model đang cấu hình cho phần lập kế hoạch (GEMINI_DRAFT_MODEL).
 # Dòng 2.5 bị giới hạn người dùng từ 18/09/2026: https://ai.google.dev/gemini-api/docs/deprecations
 BACKUP_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
-_TOTAL_TIMEOUT_S = 25.0
-_MIN_ATTEMPT_S = 3.0
+_TOTAL_TIMEOUT_S = 32.0
+# Một model bị treo không được chiếm hết thời gian của các model sau.
+_ATTEMPT_TIMEOUT_S = 11.0
+_MIN_ATTEMPT_S = 5.0
 
 _T = TypeVar("_T")
 
@@ -42,7 +44,7 @@ def generate(feature: str, prompt: str, api_key: str, parse: Callable[[str], _T]
         started = monotonic()
         try:
             with genai.Client(api_key=api_key, enterprise=False, http_options=types.HttpOptions(
-                timeout=int(remaining * 1000), retry_options=types.HttpRetryOptions(attempts=1),
+                timeout=int(min(remaining, _ATTEMPT_TIMEOUT_S) * 1000), retry_options=types.HttpRetryOptions(attempts=1),
             )) as client:
                 thinking = None if model.startswith("gemini-2") else types.ThinkingConfig(thinking_level="LOW")
                 response = client.models.generate_content(
