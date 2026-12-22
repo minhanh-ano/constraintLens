@@ -128,3 +128,11 @@ test("D10: lateness counts weekend days and crosses months and years", () => {
     assert.equal(assessDeadline(plan(finish, deadline)).daysLate, daysLate);
   }
 });
+
+test("a schedule that failed the independent check cannot be accepted", () => {
+  const checked = (status) => ({ ...plan("2026-11-20"), trace: [{ stage: "verify", label: "Kiểm chứng lại", status, detail: "", duration_ms: 0 }] });
+  const failed = propose(initialPlans, checked("error"));
+  assert.equal(canAcceptProposal(failed), false);
+  assert.equal(accept(failed), failed);
+  assert.equal(canAcceptProposal(propose(initialPlans, checked("ok"))), true);
+});

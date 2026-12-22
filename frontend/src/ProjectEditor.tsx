@@ -954,6 +954,7 @@ export function TaskDialog<T extends EditableTask>({ task, tasks, members = [], 
         project_name: projectName?.trim() || "Dự án mới",
         available_skills: availableSkills,
         existing_task_names: tasks.filter((t) => t !== task).map((t) => t.name).filter(Boolean),
+        member_names: members.map((m) => m.name).filter(Boolean),
       });
       setBreakdown(res);
       setBreakdownDrafts(res.subtasks);

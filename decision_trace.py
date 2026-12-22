@@ -1,6 +1,6 @@
 """Dấu vết quyết định (trace) cho mỗi lần lập lịch.
 
-Mỗi phản hồi /api/solve kèm danh sách bước: kiểm tra dữ liệu -> giải CP-SAT -> kiểm chứng độc lập.
+Mỗi phản hồi /api/solve và /api/reschedule kèm danh sách bước: kiểm tra dữ liệu -> giải CP-SAT -> kiểm chứng độc lập.
 Bước kiểm chứng không tin kết quả solver: tự soát lại thứ tự tiên quyết, trùng việc của một
 thành viên và thời lượng. Mỗi lần chạy cũng ghi một dòng log JSON (không chứa khóa API).
 """
@@ -14,8 +14,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from models import SchedulingIR
-from solver import ScheduleResult, _members_blocked_offsets, has_calendar_constraints
+from models import ProgressSnapshot, SchedulingIR
+from project_calendar import ProjectCalendar
+from solver import RescheduleResult, ScheduleResult, _members_blocked_offsets, has_calendar_constraints
 
 logger = logging.getLogger("constraintlens.trace")
 if not logger.handlers:
@@ -35,7 +36,7 @@ class TraceStep(BaseModel):
     duration_ms: float = 0.0
 
 
-def verify_schedule(ir: SchedulingIR, result: ScheduleResult, project_start_date: date | None = None) -> list[str]:
+def verify_schedule(ir: SchedulingIR, result: ScheduleResult | RescheduleResult, project_start_date: date | None = None) -> list[str]:
     """Soát lại lịch solver trả về; trả về danh sách vi phạm (rỗng là đạt)."""
     problems: list[str] = []
     tasks = {task.id: task for task in ir.tasks}
@@ -74,6 +75,87 @@ def verify_schedule(ir: SchedulingIR, result: ScheduleResult, project_start_date
     return problems
 
 
+def verify_reschedule(
+    ir: SchedulingIR, calendar: ProjectCalendar, snapshot: ProgressSnapshot, result: RescheduleResult,
+) -> list[str]:
+    """Soát lịch xếp lại: các luật chung, cộng thêm luật về tiến độ đã báo.
+
+    Các mốc được tính lại từ báo cáo tiến độ gốc, không lấy từ kết quả của solver.
+    """
+    start = calendar.project_start_date
+    boundary = (snapshot.progress_as_of_date - start).days + 1
+    problems = verify_schedule(ir, result, project_start_date=start)
+    tasks = {task.id: task for task in ir.tasks}
+    finished = {
+        task.id: (snapshot.task_progress[task.id].actual_finish_date - start).days + 1
+        for task in ir.tasks if task.status == "Done"
+    }
+    if {item.id: item.actual_end_day_exclusive for item in result.completed_tasks} != finished:
+        problems.append("Các việc đã xong không khớp với ngày xong đã báo.")
+    seen: set[str] = set()
+    for item in result.scheduled_tasks:
+        task = tasks.get(item.id)
+        if task is None or item.id in seen:
+            problems.append(f"Việc {item.id} bị lặp hoặc không có trong dự án.")
+            continue
+        seen.add(item.id)
+        if item.id in finished:
+            problems.append(f"Việc {item.id} đã xong nhưng vẫn bị xếp lại.")
+            continue
+        if item.start_day < boundary:
+            problems.append(f"Việc {item.id} bị xếp vào ngày đã qua.")
+        expected = snapshot.task_progress[item.id].remaining_duration if task.status == "Doing" else task.duration
+        if item.duration != expected:
+            problems.append(f"Việc {item.id} được xếp {item.duration} ngày, khác số ngày còn lại là {expected}.")
+        if set(item.assignee_ids) != set(task.effective_assignee_ids()):
+            problems.append(f"Việc {item.id} bị đổi người phụ trách.")
+        for dep in task.dependencies:
+            if dep in finished and finished[dep] > item.start_day:
+                problems.append(f"Việc {item.id} bắt đầu trước khi {dep} xong.")
+    return problems
+
+
+def _verify_step(problems: list[str], started: float, passed: str) -> TraceStep:
+    return TraceStep(
+        stage="verify", label="Kiểm chứng lại",
+        status="ok" if not problems else "error",
+        detail=passed if not problems else " ".join(problems[:3]),
+        duration_ms=round((time.perf_counter() - started) * 1000, 2),
+    )
+
+
+def build_reschedule_trace(
+    ir: SchedulingIR, calendar: ProjectCalendar, snapshot: ProgressSnapshot, result: RescheduleResult,
+) -> list[TraceStep]:
+    solved = result.status in ("OPTIMAL", "FEASIBLE")
+    skipped = TraceStep(stage="verify", label="Kiểm chứng lại", status="skipped", detail="Chưa có lịch để kiểm chứng.")
+    if result.status == "INVALID_INPUT":
+        return [
+            TraceStep(stage="validate", label="Kiểm tra tiến độ", status="error",
+                      detail=f"Có {len(result.errors)} chỗ cần sửa trước khi xếp lại lịch."),
+            TraceStep(stage="solve", label="Xếp lại phần còn lại", status="skipped", detail="Bỏ qua vì tiến độ chưa hợp lệ."),
+            skipped,
+        ]
+    steps = [TraceStep(stage="validate", label="Kiểm tra tiến độ", status="ok",
+                       detail=f"{len(result.completed_tasks)} việc đã xong được giữ nguyên, "
+                              f"{len(ir.tasks) - len(result.completed_tasks)} việc còn lại.")]
+    if not solved:
+        detail = "Bộ giải CP-SAT không tìm được lịch thỏa mọi ràng buộc."
+    elif not result.scheduled_tasks:
+        detail = "Mọi việc đã xong nên không cần xếp lại."
+    else:
+        quality = "tối ưu (ngắn nhất có thể)" if result.status == "OPTIMAL" else "khả thi (hết giờ trước khi chứng minh tối ưu)"
+        detail = f"Bộ giải CP-SAT tìm được lịch {quality} cho {len(result.scheduled_tasks)} việc còn lại."
+    steps.append(TraceStep(stage="solve", label="Xếp lại phần còn lại", status="ok" if solved else "error",
+                           detail=detail, duration_ms=round(result.solve_time_ms, 2)))
+    if not solved:
+        return [*steps, skipped]
+    started = time.perf_counter()
+    problems = verify_reschedule(ir, calendar, snapshot, result)
+    return [*steps, _verify_step(problems, started,
+        "Đã soát lại: việc đã xong giữ nguyên, không xếp vào ngày đã qua, đúng thứ tự và không ai bị xếp hai việc cùng lúc.")]
+
+
 def build_solve_trace(
     ir: SchedulingIR,
     result: ScheduleResult,
@@ -105,19 +187,15 @@ def build_solve_trace(
         return steps
     started = time.perf_counter()
     problems = verify_schedule(ir, result, project_start_date=project_start_date)
-    steps.append(TraceStep(
-        stage="verify", label="Kiểm chứng lại",
-        status="ok" if not problems else "error",
-        detail=("Đã soát lại: mọi việc đúng thứ tự tiên quyết, đúng lịch làm việc và không ai bị xếp hai việc cùng lúc."
-                if not problems else " ".join(problems[:3])),
-        duration_ms=round((time.perf_counter() - started) * 1000, 2),
-    ))
+    steps.append(_verify_step(problems, started,
+        "Đã soát lại: mọi việc đúng thứ tự tiên quyết, đúng lịch làm việc và không ai bị xếp hai việc cùng lúc."))
     return steps
 
 
-def log_trace(endpoint: str, ir: SchedulingIR, result: ScheduleResult, steps: list[TraceStep]) -> None:
+def log_trace(endpoint: str, ir: SchedulingIR, result: ScheduleResult | RescheduleResult, steps: list[TraceStep]) -> None:
     logger.info(json.dumps({
         "event": "schedule_trace", "endpoint": endpoint, "tasks": len(ir.tasks), "members": len(ir.members),
-        "status": result.status, "makespan": result.makespan,
+        "status": result.status,
+        "makespan": result.makespan if isinstance(result, ScheduleResult) else result.project_finish_day_exclusive,
         "steps": [{"stage": s.stage, "status": s.status, "ms": s.duration_ms} for s in steps],
     }, ensure_ascii=False))

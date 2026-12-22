@@ -48,6 +48,7 @@ from planning_draft import (
     SuggestDurationRequest,
     TaskSources,
 )
+from privacy import redact_contacts
 from project_draft import DraftModel, DraftTask, Extraction, ProjectDraft, Review
 from validator import validate_dependencies
 
@@ -355,6 +356,7 @@ def _states_prerequisite(quote: str, task: str, prerequisite: str) -> bool:
 
 
 def parse_project_draft(user_text: str, api_key: str) -> ProjectDraft:
+    user_text = redact_contacts(user_text)
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
         response_json_schema=_build_genai_schema(Extraction, _DRAFT_SCHEMA_KEYS),
@@ -577,7 +579,7 @@ async def _generate_planning_output(
 
 
 async def clarify_project(prompt: str, api_key: str) -> ClarificationResult:
-    result = await _generate_planning_output(prompt, api_key, GeminiClarification, _CLARIFY_PROMPT, stage="clarify")
+    result = await _generate_planning_output(redact_contacts(prompt), api_key, GeminiClarification, _CLARIFY_PROMPT, stage="clarify")
     question_ids: tuple[QuestionID, ...] = ("Q1", "Q2", "Q3")
     return ClarificationResult(
         goal=result.goal,
@@ -815,6 +817,14 @@ def _validate_planned_tasks(plan: GeminiPlan) -> None:
 
 
 async def propose_project_plan(request: GeneratePlanningRequest, api_key: str) -> PlanningResult:
+    # Dùng bản đã che cho cả lời gọi lẫn bước đối chiếu trích dẫn, để hai bên khớp nhau.
+    request = request.model_copy(update={
+        "prompt": redact_contacts(request.prompt),
+        "clarifications": [item.model_copy(update={
+            "question": redact_contacts(item.question),
+            "answer": redact_contacts(item.answer) if item.answer is not None else None,
+        }) for item in request.clarifications],
+    })
     plan = await _generate_planning_output(
         request.model_dump_json(), api_key, GeminiPlan, _PLAN_PROMPT, stage="draft", validate=_validate_planned_tasks,
     )
@@ -872,7 +882,7 @@ async def propose_project_plan(request: GeneratePlanningRequest, api_key: str) -
 
 async def suggest_task_duration(request: SuggestDurationRequest, api_key: str) -> DurationSuggestion:
     result = await _generate_planning_output(
-        request.model_dump_json(), api_key, GeminiDurationSuggestion, _DURATION_PROMPT,
+        redact_contacts(request.model_dump_json()), api_key, GeminiDurationSuggestion, _DURATION_PROMPT,
         stage="duration-suggestion", thinking_level="LOW",
     )
     return DurationSuggestion.model_validate(result)
@@ -905,6 +915,8 @@ def parse_kanban_prompt(user_text: str, api_key: str) -> SchedulingIR:
     ValidationError
         Khi LLM trả về JSON không khớp với cấu trúc SchedulingIR.
     """
+
+    user_text = redact_contacts(user_text)
 
     # 1. System Prompt – 5 quy tắc nghiệp vụ bắt buộc
     system_prompt = (

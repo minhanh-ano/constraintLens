@@ -289,6 +289,7 @@ export interface RescheduleResult extends CalendarFinish {
   completed_tasks: CompletedTask[];
   solve_time_ms: number;
   errors: string[];
+  trace?: TraceStep[];
 }
 
 /**
@@ -500,6 +501,7 @@ export interface TaskBreakdownRequest {
   project_name: string;
   available_skills: string[];
   existing_task_names: string[];
+  member_names?: string[];
 }
 
 export interface TaskBreakdownResponse {

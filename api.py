@@ -64,7 +64,7 @@ from validator import validate_ir, validate_progress
 from presets import DEMO_SCENARIOS
 from cloud_store import create_cloud_router_from_env
 from assistant import AssistantReply, AssistantRequest, answer as assistant_answer
-from decision_trace import TraceStep, build_solve_trace, log_trace
+from decision_trace import TraceStep, build_reschedule_trace, build_solve_trace, log_trace
 import time
 
 
@@ -455,9 +455,16 @@ def validate_reschedule(payload: RescheduleRequest):
     return ValidateResponse(valid=not errors, errors=errors)
 
 
-@app.post("/api/reschedule", response_model=RescheduleResult)
+class RescheduleResponse(RescheduleResult):
+    trace: list[TraceStep] = Field(default_factory=list)
+
+
+@app.post("/api/reschedule", response_model=RescheduleResponse)
 def reschedule(payload: RescheduleRequest):
-    return reschedule_project(payload.ir, payload.calendar, payload.progress, payload.time_limit_sec)
+    result = reschedule_project(payload.ir, payload.calendar, payload.progress, payload.time_limit_sec)
+    trace = build_reschedule_trace(payload.ir, payload.calendar, payload.progress, result)
+    log_trace("/api/reschedule", payload.ir, result, trace)
+    return RescheduleResponse(**dict(result), trace=trace)
 
 
 @app.post("/api/auto-assign", response_model=AutoAssignResponse)
