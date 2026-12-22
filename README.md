@@ -56,6 +56,8 @@ The FastAPI draft and planning endpoints read `GEMINI_API_KEY` on the server. Th
 
 Each planning endpoint can retry once on the same model after HTTP 503 or 504. Both attempts and a 200–400 ms delay share a 45-second deadline, with at least five seconds reserved for a retry. The optional `GEMINI_DRAFT_FALLBACK_MODEL` still applies to `/api/parse/draft` and is disabled by default.
 
+The `/api/ai/*` endpoints and the assistant try `GEMINI_DRAFT_MODEL` first, then the backup models in `gemini_client.py`, within 25 seconds in total. When every model fails they fall back to local rules (`source: "rule"`) and log the HTTP status of each failed call.
+
 ## Hỏi ConstraintLens
 
 Mở **Hỏi ConstraintLens** ở thanh dự án hoặc trong trình chỉnh sửa công việc. Hỏi bằng tiếng Việt tự nhiên, có thể bỏ dấu hoặc dùng cách nói như “Bảng Kanban xài như thế nào?”. Bạn có thể hỏi về tab khác hoặc chọn một câu hỏi gợi ý. Câu hỏi có tối đa 240 ký tự. Bấm **Đóng trợ giúp** hoặc `Esc` để quay lại vị trí vừa mở.

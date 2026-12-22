@@ -59,9 +59,8 @@ from validator import validate_dependencies
 
 # Model ưu tiên theo thứ tự: thử model 1 trước, nếu không khả dụng thì fallback
 # Mã model phải có trong danh sách của Google (https://ai.google.dev/gemini-api/docs/models).
-# gemini-3.6/3.7/3.8-flash không tồn tại nên mọi lời gọi trả về 404.
 _PRIMARY_MODEL = "gemini-3.5-flash"
-_FALLBACK_MODEL = "gemini-2.5-flash"
+_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 _DEFAULT_DRAFT_MODEL = "gemini-3.5-flash"
 _LEGACY_TIMEOUT_MS = 20_000  # 20 giây – đủ cho Streamlit không bị treo giao diện
 _DRAFT_TIMEOUT_MS = 45_000  # 45 giây – đủ thời gian cho thinking_level MEDIUM khi lập kế hoạch

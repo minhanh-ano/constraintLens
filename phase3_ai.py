@@ -23,6 +23,7 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel, Field
 
+from gemini_client import generate
 from models import ProjectMember, SchedulingIR, Task
 from phase2_cpsat import WhatIfRequest, WhatIfResponse, simulate_what_if
 from privacy import member_aliases, redact, restore_names
@@ -30,7 +31,6 @@ from project_calendar import ProjectCalendar, date_at_offset, day_offset, end_of
 from solver import CompletedTask, ScheduledTask
 
 AI_SOURCE = Literal["gemini", "rule"]
-GEMINI_PHASE3_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
 
 _TModel = TypeVar("_TModel", bound=BaseModel)
 
@@ -47,30 +47,9 @@ def _fmt_vi(d: date | None) -> str:
 
 def _call_gemini_json(prompt: str, schema_cls: type[_TModel], api_key: str) -> _TModel | None:
     """Gọi Gemini trả về JSON theo schema Pydantic; trả về None nếu không có key hoặc gặp lỗi."""
-    if not api_key or not api_key.strip():
-        return None
-    try:
-        from google import genai
-        from google.genai import types
-        client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=20_000))
-    except Exception:
-        return None
-
-    for model in GEMINI_PHASE3_MODELS:
-        try:
-            config = types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=schema_cls,
-                temperature=0.2,
-            )
-            resp = client.models.generate_content(model=model, contents=prompt, config=config)
-            raw = (resp.text or "").strip()
-            if not raw or api_key in raw:
-                continue
-            return schema_cls.model_validate_json(raw)
-        except Exception:
-            continue
-    return None
+    result = generate(schema_cls.__name__.strip("_"), prompt, api_key, schema_cls.model_validate_json,
+                      response_mime_type="application/json", response_schema=schema_cls)
+    return result[0] if result else None
 
 
 # =============================================================================
