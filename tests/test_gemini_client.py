@@ -3,6 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from google.genai import Client, _transformers
 from google.genai.errors import ClientError
 
 import assistant
@@ -47,13 +48,20 @@ class GeminiClientTests(unittest.TestCase):
         with self.assertLogs("parser", "WARNING"):
             self.assertIsNone(assistant.ask_gemini("mẹo thuyết trình", None, KEY))
 
+    def test_response_schemas_are_accepted_by_developer_api(self):
+        api = Client(api_key=KEY)
+        for schema in (phase3_ai._GeminiBreakdownPayload, phase3_ai._GeminiStandupPayload,
+                       phase3_ai._GeminiWhatIfPayload, phase3_ai._GeminiWeeklyReportPayload):
+            with self.subTest(schema.__name__):
+                _transformers.t_schema(api._api_client, schema)
+
     def test_no_key_makes_no_call(self):
         self.assertIsNone(gemini_client.generate("X", "p", " ", str))
         self.call.assert_not_called()
 
     def test_stops_when_time_is_up(self):
         self.call.side_effect = RuntimeError("x")
-        with patch.object(gemini_client, "monotonic", side_effect=[0, 0, 0, 24, 24]), self.assertLogs("parser", "WARNING"):
+        with patch.object(gemini_client, "monotonic", side_effect=[0, 0, 0, 30, 30]), self.assertLogs("parser", "WARNING"):
             self.assertIsNone(gemini_client.generate("X", "p", KEY, str))
         self.assertEqual(len(self._models()), 1)
 

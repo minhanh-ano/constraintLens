@@ -94,7 +94,7 @@ class OutgoingPromptTests(unittest.TestCase):
 
     def test_what_if(self):
         request = phase3_ai.WhatIfNLRequest(ir=_ir(), calendar=CALENDAR, question=f"Bình làm T2 nhanh hơn 1 ngày thì sao? {CONTACTS}")
-        _, result = self._capture({"duration_deltas": {"T2": -1}}, lambda: phase3_ai.run_what_if_nl(request, "k"))
+        _, result = self._capture({"duration_deltas": [{"task_id": "T2", "days": -1}]}, lambda: phase3_ai.run_what_if_nl(request, "k"))
         self.assertIn("Bình", result.question)
         self.assertEqual(result.source, "gemini")
 
