@@ -1,4 +1,24 @@
-# ConstraintLens scheduling
+# ConstraintLens
+
+Trợ lý giúp nhóm sinh viên chia việc, xếp lịch đồ án và xếp lại lịch khi có người trễ. Thuật toán CP-SAT tính lịch, Gemini chỉ hiểu lời kể và soạn nháp, còn con người là người bấm chấp nhận.
+
+Đồ án môn CSC10014 Tư duy tính toán, lớp 25C03, Nhóm 5 (HolyC).
+
+- **Dùng thử:** https://constraint-lens-eta.vercel.app/ (lần mở đầu có thể đợi khoảng 1 phút vì máy chủ miễn phí ngủ khi không ai dùng)
+- **Video demo:** https://www.youtube.com/watch?v=RoAng__JSOY
+
+![Màn hình Kế hoạch](docs/ui-evidence/dot-1b/03-ke-hoach.jpg)
+
+| Muốn xem | Ở đâu |
+|---|---|
+| Kiểm tra dữ liệu và vòng lặp phụ thuộc | `validator.py` |
+| Bộ giải lịch và xếp lại theo tiến độ | `solver.py`, `phase2_cpsat.py` |
+| Soát lại lịch độc lập | `decision_trace.py` |
+| Trợ lý định tuyến theo luật, lọc an toàn, che dữ liệu | `assistant.py`, `privacy.py` |
+| Giao diện React | `frontend/src/` |
+| Bộ câu hỏi đánh giá và benchmark | `evaluation/`, `benchmarks/` |
+| Quyết định thiết kế | `docs/adr/` |
+| Cấu hình mẫu | `.env.example` |
 
 ## Local setup
 
@@ -98,4 +118,4 @@ Ví dụ cho đề xuất ban đầu chưa được chấp nhận.
 - Với lịch lập lại theo tiến độ, `progress` chứa `progress_as_of_date`, `actual_finishes` và `remaining_durations` theo ID. Có thể dựng hai bảng từ `progressFromPlan(plan)` với báo cáo thuộc đúng bản lịch. Giữ công việc đã xác nhận hoàn thành trong `tasks` và chỉ biểu diễn mốc thực tế của nó trong `actual_finishes`. Nếu đang làm, gửi số ngày còn lại đã xác nhận. Công việc tương lai dùng ước lượng gốc. Trường `status` của task chỉ là thông tin Kanban tùy chọn.
 - HTTP 200 trả `context_ref`, `basis`, `facts`, `possible_explanations`, `suggestions`, `unknowns` và `ai_status`. `basis` ghi các mã snapshot, vai trò đang phân tích, hạn dùng để đánh giá và ID dữ kiện ưu tiên. Khi cả hai lịch có nghiệm, hạn của đề xuất được áp dụng cho cả cặp. Mỗi dữ kiện có `id`, `kind`, `role`, `task_ids` và `data`. Dữ kiện so sánh có `role: null`. Dùng `fact_ids` nối giải thích hoặc gợi ý với dữ kiện. Mọi gợi ý có `status: "unverified"` và cần tính lại lịch sau khi người dùng thay đổi dữ liệu.
 - Kết quả giải thiếu nghiệm có thể được gửi ở `proposal` với `scheduled_tasks: []`. Có thể gửi `tasks: []` nếu chỉ có trạng thái lần giải. API báo riêng `UNKNOWN`, `INFEASIBLE`, `INVALID_INPUT` và `MODEL_INVALID`. Đề xuất `FEASIBLE` trễ chỉ cho biết nghiệm hiện có trễ. `reported_optimal_late` áp dụng có điều kiện khi trạng thái `OPTIMAL` do CP-SAT của ConstraintLens trả về cho đúng snapshot. Mục tiêu chính của solver hiện tại là tối thiểu hóa ngày kết thúc. Dự án đã hoàn thành dùng ngày thực tế muộn nhất.
-- Payload sai cấu trúc hoặc snapshot mâu thuẫn trả HTTP 422. Thiếu một hoặc cả hai lịch và lỗi Gemini trả HTTP 200 với dữ kiện sẵn có. Câu hỏi tra cứu trực tiếp, lịch không đổi và dự án đã hoàn thành có `ai_status: "skipped"`. Với câu hỏi cần ưu tiên giải thích hoặc gợi ý, Gemini có tối đa một lượt gọi trong 8 giây. Recovery dùng cấu hình `GEMINI_API_KEY` và `GEMINI_DRAFT_MODEL` hiện có với mặc định `gemini-3.6-flash`. Provider chỉ nhận chủ đề suy ra tại chỗ, mã tạm và dữ kiện rút gọn. Backend kiểm tra toàn bộ mã tham chiếu trước khi ưu tiên nội dung. Các trạng thái dự phòng gồm `missing_key`, `unavailable`, `timeout` và `invalid_output`.
+- Payload sai cấu trúc hoặc snapshot mâu thuẫn trả HTTP 422. Thiếu một hoặc cả hai lịch và lỗi Gemini trả HTTP 200 với dữ kiện sẵn có. Câu hỏi tra cứu trực tiếp, lịch không đổi và dự án đã hoàn thành có `ai_status: "skipped"`. Với câu hỏi cần ưu tiên giải thích hoặc gợi ý, Gemini có tối đa một lượt gọi trong 8 giây. Recovery dùng cấu hình `GEMINI_API_KEY` và `GEMINI_DRAFT_MODEL` hiện có với mặc định `gemini-3.5-flash`. Provider chỉ nhận chủ đề suy ra tại chỗ, mã tạm và dữ kiện rút gọn. Backend kiểm tra toàn bộ mã tham chiếu trước khi ưu tiên nội dung. Các trạng thái dự phòng gồm `missing_key`, `unavailable`, `timeout` và `invalid_output`.
