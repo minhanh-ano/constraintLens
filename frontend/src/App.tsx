@@ -299,6 +299,7 @@ export default function App() {
   const cloudVersion = useRef(cloudLink?.version ?? 0);
   const importInput = useRef<HTMLInputElement>(null);
   const focusTarget = useRef<string | null>(null);
+  const revealProposal = useRef(false);
   const editVersion = useRef(0);
   const applyBlocked = planningApplyBlock(ir.tasks.length, plans, !!asOfInput || entries.size > 0, !!phase || editing !== null);
   const latestApplyBlock = useRef(applyBlocked);
@@ -418,7 +419,8 @@ export default function App() {
   function askAssistant(message: string) {
     const start = accepted?.calendar.project_start_date;
     return post<AssistantReply>("/api/assistant", { message, project: {
-      ir,
+      // Cùng số ngày còn lại với trang Kế hoạch, để hai nơi không nói khác nhau.
+      ir: { ...ir, tasks: healthTasks },
       schedule: accepted && start ? accepted.scheduledTasks.map((task) => ({
         id: task.id, start_date: dateAtOffset(start, task.start_day), end_date: dateAtOffset(start, task.end_day - 1),
       })) : [],
@@ -573,6 +575,12 @@ export default function App() {
       focusTarget.current = null;
     }
   }, [workspace, planningView, setupStage]);
+  useEffect(() => {
+    // Lịch mới nằm dưới nút "Xếp lại lịch", không cuộn tới thì người dùng tưởng chưa có gì xảy ra.
+    if (!revealProposal.current || proposal?.source !== "progress") return;
+    revealProposal.current = false;
+    if (workspace === "recovery") focusSection("schedule-proposal");
+  }, [proposal, workspace]);
   useEffect(() => {
     if (previousAssistantStep.current !== assistant.step && workspace === "setup") {
       if (assistant.step === "review") focusSection("draft-heading");
@@ -1306,6 +1314,7 @@ export default function App() {
     const confirmation = source === "progress" ? {
       snapshot, completedTasks: completed_tasks, reviewedTodoTaskIds: todoReview.map(({ id }) => id),
     } : undefined;
+    revealProposal.current = source === "progress";
     dispatchPlan({ type: "propose", revision: plans.revision, confirmation, plan: {
       calendar: finish, status, scheduledTasks: scheduled_tasks, solveTimeMs: solve_time_ms,
       tasks: ir.tasks, members,

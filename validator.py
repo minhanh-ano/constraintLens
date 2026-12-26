@@ -242,9 +242,9 @@ def validate_progress(ir: SchedulingIR, calendar: ProjectCalendar, snapshot: Pro
                     errors.append(f"'{task.id}' ({task.status}) cần công việc tiên quyết '{dep_id}' ở trạng thái Done.")
                     continue
                 dep_finish = snapshot.task_progress.get(dep_id, empty).actual_finish_date
-                # Một công việc phụ thuộc chỉ có thể bắt đầu từ ngày kế tiếp.
-                if task.status == "Done" and finish is not None and dep_finish is not None and finish <= dep_finish:
-                    errors.append(f"Ngày hoàn thành của '{task.id}' phải sau ngày hoàn thành của tiên quyết '{dep_id}'.")
+                # Hai việc nối nhau có thể xong cùng ngày; việc sau không thể xong trước việc trước.
+                if task.status == "Done" and finish is not None and dep_finish is not None and finish < dep_finish:
+                    errors.append(f"Ngày hoàn thành của '{task.id}' không được trước ngày hoàn thành của tiên quyết '{dep_id}'.")
 
     errors.extend(calendar_range_errors(calendar, end_of_day_boundary(start, as_of) + remaining))
     return errors

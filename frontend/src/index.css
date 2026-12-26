@@ -2557,3 +2557,20 @@
     .member-config-btn { font-size: 0.7rem; padding: 0.18rem 0.45rem; }
   }
 }
+
+/* Màn hình hẹp có thêm nút "Đăng nhập" của Google: cho thanh trên xuống dòng thay vì đẩy nút ra ngoài màn hình. */
+@layer components {
+  @media (max-width: 1000px) {
+    .app-shell .project-bar .project-bar-inner { grid-template-columns: minmax(7rem, 1fr) auto; }
+    .app-shell .project-bar .project-bar-actions { flex-wrap: wrap; justify-content: flex-end; }
+  }
+  @media (max-width: 700px) {
+    .app-shell .project-bar .project-bar-inner { grid-template-columns: minmax(0, 1fr); gap: 0.45rem; }
+    .app-shell .project-bar .project-title, .app-shell .project-bar .project-bar-actions { grid-column: 1 / -1; }
+    .app-shell .project-bar .project-journey { grid-row: 3; }
+  }
+  @media (max-width: 1100px) {
+    .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    .welcome-board { max-width: 26rem; }
+  }
+}

@@ -68,7 +68,8 @@ function countUp(root: Element) {
     const step = (now: number) => {
       // React vừa cập nhật chữ thì dừng ngay, không ghi đè số mới.
       if (textNode.nodeValue !== last) return;
-      const t = Math.min(1, (now - start) / duration);
+      // Mốc của khung hình có thể sớm hơn `start`, không chặn dưới thì số chạy ra âm ("dư -9 ngày").
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
       const eased = 1 - Math.pow(1 - t, 3);
       last = t >= 1 ? original : `${before}${Math.round(end * eased)}${after}`;
       textNode.nodeValue = last;
