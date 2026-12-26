@@ -28,8 +28,8 @@ export function friendlyErrors(errors: string[], tasks: Task[]): string[] {
     if (match) { out.push(`${name(match[1])} không phải việc đang làm nên không cần ghi số ngày còn lại. Xóa ô đó đi nhé.`); continue; }
     match = /^Chỉ công việc Done mới được có ngày hoàn thành thực tế: '([^']+)'\.$/.exec(error);
     if (match) { out.push(`${name(match[1])} chưa xong nên chưa cần ngày xong thực tế. Xóa ngày đó đi nhé.`); continue; }
-    match = /^Ngày hoàn thành của '([^']+)' phải sau ngày hoàn thành của tiên quyết '([^']+)'\.$/.exec(error);
-    if (match) { out.push(`${name(match[1])} phải xong sau ${name(match[2])}, vì nó được làm sau. Bạn xem lại hai ngày xong nhé.`); continue; }
+    match = /^Ngày hoàn thành của '([^']+)' (?:phải sau|không được trước) ngày hoàn thành của tiên quyết '([^']+)'\.$/.exec(error);
+    if (match) { out.push(`${name(match[1])} đang ghi xong trước ${name(match[2])}, dù nó được làm sau. Bạn xem lại hai ngày xong nhé.`); continue; }
     if (error === "Lịch đang áp dụng vẫn được giữ.") { out.push("Lịch cũ vẫn được giữ nguyên, chưa có gì bị đổi."); continue; }
     out.push(error.replace(/\bDoing\b/g, "Đang làm").replace(/\bDone\b/g, "Xong").replace(/\bTo Do\b/g, "Cần làm")
       .replace(/công việc tiên quyết/g, "việc phải làm trước").replace(/tiên quyết/g, "việc làm trước"));

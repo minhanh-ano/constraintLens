@@ -193,13 +193,21 @@ class RescheduleTests(unittest.TestCase):
                     self.assertIsNone(result.project_finish_date_exclusive)
             model.assert_not_called()
 
-    def test_completed_dependency_must_have_finished_on_an_earlier_day(self):
+    def test_completed_task_cannot_finish_before_its_dependency(self):
         ir = project(task("A", 3, status="Done"), task("B", 2, depends=("A",), status="Done"))
-        for earlier in ("2026-11-14", "2026-11-15"):
-            result = reschedule_project(ir, CALENDAR, snapshot("2026-11-16", A={"actual_finish_date": earlier},
-                                                               B={"actual_finish_date": "2026-11-14"}))
-            self.assertEqual(result.status, "INVALID_INPUT")
-            self.assertIn("phải sau", " ".join(result.errors))
+        result = reschedule_project(ir, CALENDAR, snapshot("2026-11-16", A={"actual_finish_date": "2026-11-15"},
+                                                           B={"actual_finish_date": "2026-11-14"}))
+        self.assertEqual(result.status, "INVALID_INPUT")
+        self.assertIn("không được trước", " ".join(result.errors))
+
+    def test_dependent_tasks_may_finish_on_the_same_day(self):
+        # Người dùng thử bấm "Xong rồi" cho mọi việc trong cùng một ngày báo cáo.
+        ir = project(task("A", 3, status="Done"), task("B", 2, depends=("A",), status="Done"),
+                     task("C", 2, depends=("B",)))
+        same_day = {"actual_finish_date": "2026-11-14"}
+        result = reschedule_project(ir, CALENDAR, snapshot("2026-11-14", A=same_day, B=same_day))
+        self.assertEqual(result.status, "OPTIMAL")
+        self.assertEqual([item.id for item in result.scheduled_tasks], ["C"])
 
     def test_r9_all_done_preserves_same_day_independent_history_without_new_intervals(self):
         ir = project(task("A", 3, status="Done"), task("B", 2, status="Done"))

@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from application_guide import TOPICS, match_topics, normalize
 from gemini_client import generate
-from models import SchedulingIR
+from models import SchedulingIR, Task
 from privacy import member_aliases, redact, restore_names
 
 Intent = Literal["greeting", "project_status", "who_does", "task_dates", "schedule_action", "help", "workload",
@@ -163,6 +163,59 @@ def _find_member(text: str, ir: SchedulingIR | None):
     return None
 
 
+_NUMBER_WORDS = {"mot": 1, "hai": 2, "ba": 3, "bon": 4, "nam": 5, "sau": 6, "bay": 7, "tam": 8, "chin": 9, "muoi": 10}
+_DELAY = re.compile(r"\b(?:tre|cham|them|lau hon|keo dai)\b(?: \w+){0,2}? (\d{1,3}|" + "|".join(_NUMBER_WORDS) + r") (ngay|hom|tuan)\b")
+
+
+def _delay_days(text: str) -> int | None:
+    """Số ngày trễ trong câu giả định: "trễ thêm 3 ngày", "chậm một tuần"."""
+    match = _DELAY.search(text)
+    if match is None:
+        return None
+    count = _NUMBER_WORDS.get(match[1]) or int(match[1])
+    return (count * 7 if match[2] == "tuan" else count) or None
+
+
+def project_delay(project: AssistantProject, task_id: str, extra_days: int) -> dict[str, date]:
+    """Ngày xong mới của từng việc khi một việc kéo dài thêm `extra_days` ngày làm.
+
+    Giữ nguyên thứ tự trong lịch đang dùng, chỉ đẩy lùi việc phải chờ (việc làm trước hoặc cùng người),
+    và bỏ qua cuối tuần, ngày lễ, ngày bận. Vì không xếp lại nên kết quả là mốc an toàn, không sớm hơn thực tế.
+    """
+    ir, tasks = project.ir, {task.id: task for task in project.ir.tasks}
+    members = {member.id: member for member in ir.members}
+
+    def is_off(task: Task, day: date) -> bool:
+        if (ir.work_calendar.exclude_weekends and day.weekday() >= 5) or day in ir.work_calendar.holidays:
+            return True
+        return any(span.start_date <= day <= span.end_date for member_id in task.effective_assignee_ids()
+                   if member_id in members for span in members[member_id].unavailable_ranges)
+
+    ends: dict[str, date] = {}
+    busy_until: dict[str, date] = {}
+    one_day = timedelta(days=1)
+    for item in sorted(project.schedule, key=lambda planned: (planned.start_date, planned.end_date)):
+        task = tasks.get(item.id)
+        if task is None:
+            continue
+        span = [item.start_date + timedelta(days=i) for i in range((item.end_date - item.start_date).days + 1)]
+        work = sum(not is_off(task, day) for day in span) or len(span)
+        if item.id == task_id:
+            work += extra_days
+        waits = [ends[dep] for dep in task.dependencies if dep in ends]
+        waits += [busy_until[mid] for mid in task.effective_assignee_ids() if mid in busy_until]
+        day = max([item.start_date, *(end + one_day for end in waits)])
+        while True:
+            work -= not is_off(task, day)
+            if work <= 0:
+                break
+            day += one_day
+        ends[item.id] = day
+        for member_id in task.effective_assignee_ids():
+            busy_until[member_id] = day
+    return ends
+
+
 def classify(message: str, project: AssistantProject | None) -> tuple[Intent, str]:
     text = normalize(message)
     ir = project.ir if project else None
@@ -174,6 +227,8 @@ def classify(message: str, project: AssistantProject | None) -> tuple[Intent, st
         return "greeting", "lời chào"
     if not (task or member) and not _has(text, *APP_WORDS) and (not words or len(words) <= 2 or (len(words) <= 4 and _has(text, *VAGUE))):
         return "clarify", "câu quá ngắn hoặc chỉ có đại từ"
+    if task and _delay_days(text) and not _has(text, *WHO):
+        return "project_status", "giả định một việc bị trễ + nhắc tên việc"
     if task and _has(text, *WHEN) and not _has(text, "ai", "cua ai"):
         return "task_dates", "hỏi thời gian + nhắc tên việc"
     if (task or member) and _has(text, *WHO):
@@ -328,11 +383,37 @@ def answer(request: AssistantRequest, api_key: str = "", gemini=ask_gemini) -> A
         else:
             reply = f"{task.name} làm từ {_fmt(item.start_date)} đến hết {_fmt(item.end_date)} ({task.duration} ngày)."
         trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Lấy ngày từ lịch đã chấp nhận."))
+    elif (delay := _delay_days(text)) and _has(text, "neu", "gia su", "lo", "thi") and (
+            _find_task(text, ir) is None or project.final_work_date is None):
+        if project.final_work_date is None:
+            reply = "Chưa có lịch nên mình chưa tính được. Bạn tính lịch rồi chấp nhận trước nhé."
+            actions.append(AssistantAction(label="Đến phần Tính lịch", target="schedule"))
+        else:
+            reply = f"Bạn cho mình biết việc nào bị trễ {delay} ngày nhé, ví dụ: \"Nếu {ir.tasks[0].name} trễ thêm {delay} ngày thì có kịp hạn không?\"" if ir.tasks else "Dự án chưa có công việc nào."
+        trace.append(AssistantTraceStep(step="Đọc dữ liệu", detail="Thiếu tên việc hoặc chưa có lịch nên không đoán."))
+    elif delay and (late_task := _find_task(text, ir)) and project.final_work_date:
+        ends = project_delay(project, late_task.id, delay)
+        if late_task.status == "Done" or late_task.id not in ends:
+            reply = f"{late_task.name} đã xong rồi nên không trễ thêm được nữa." if late_task.status == "Done" else f"{late_task.name} chưa có trong lịch đang dùng. Bạn tính lại lịch trước nhé."
+        else:
+            finish = max([project.final_work_date, *ends.values()])
+            parts = [f"Nếu {late_task.name} trễ thêm {delay} ngày thì việc này xong ngày {_fmt(ends[late_task.id])}, cả nhóm xong ngày {_fmt(finish)}."]
+            if project.target_deadline_date:
+                gap = (project.target_deadline_date - finish).days
+                parts.append(f"Vẫn kịp hạn nộp, dư {gap} ngày." if gap >= 0 else f"Như vậy trễ hạn {-gap} ngày.")
+            parts.append(f"Lịch hiện tại xong ngày {_fmt(project.final_work_date)}. Mình tính khi giữ nguyên thứ tự việc, "
+                         "xếp lại lịch có thể nhanh hơn.")
+            reply = " ".join(parts)
+        actions.append(AssistantAction(label="Đến trang Kế hoạch", target="schedule"))
+        trace.append(AssistantTraceStep(step="Tính thử", detail=f"Kéo dài {late_task.id} thêm {delay} ngày rồi đẩy lùi các việc phải chờ, bỏ qua ngày nghỉ."))
     else:  # project_status
         done = sum(t.status == "Done" for t in ir.tasks)
         unassigned = [t.name for t in ir.tasks if not t.effective_assignee_ids()]
         asking_unassigned = _has(text, "chua ai nhan", "trong nguoi", "chua phan cong", "chua giao")
         parts = [f"Nhóm có {len(ir.tasks)} việc, đã xong {done}."]
+        if _has(text, "neu", "gia su") and _has(text, "thi"):
+            parts.insert(0, "Mình chưa tính được tình huống này trong khung chat, bạn thử phần giả lập Nếu–Thì ở trang Kế hoạch nhé. "
+                            "Còn đây là lịch hiện tại, chưa tính tình huống bạn hỏi.")
         if unassigned:
             parts.append(f"Còn {len(unassigned)} việc chưa ai nhận: {', '.join(unassigned)}.")
             actions.append(AssistantAction(label="Xem bảng việc", target="board"))
