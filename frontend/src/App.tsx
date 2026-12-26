@@ -542,7 +542,8 @@ export default function App() {
       ? `Còn ${unassignedCount} việc chưa có người phụ trách. Chọn người ngay trên từng thẻ ở bảng công việc.`
       : "Tất cả công việc đã có người phụ trách.", done: ir.tasks.length > 0 && unassignedCount === 0 },
     { label: planningNeedsReport ? "Cập nhật báo cáo tiến độ" : "Tính và áp dụng lịch", detail: proposal?.revision === plans.revision
-      ? "Đã có lịch đề xuất. Xem lại rồi chấp nhận để tiếp tục." : planningNeedsReport
+      ? canAcceptProposal(plans) ? "Đã có lịch đề xuất. Xem lại rồi chấp nhận để tiếp tục."
+        : "Lịch đề xuất chưa áp dụng được. Mở lịch để xem lý do và cách sửa." : planningNeedsReport
         ? "Tiến độ công việc đã đổi. Vào trang Tiến độ để báo cáo rồi tính lại lịch."
         : accepted && outdated
           ? "Thông tin dự án đã thay đổi. Hãy tính lại để cập nhật lịch." : "Tính lịch ban đầu rồi xem và chấp nhận lịch đề xuất.",
@@ -561,7 +562,7 @@ export default function App() {
   const daysLate = accepted && !outdated ? acceptedAssessment?.daysLate ?? 0 : 0;
   const railStatus: Record<Workspace, { text: string; tone?: "good" | "warn"; meter?: number }> = {
     setup: setupStepsDone === 4 ? { text: "Đủ việc, đủ người", tone: "good" } : { text: `Xong ${setupStepsDone}/4 bước`, meter: setupStepsDone / 4 },
-    planning: proposal?.revision === plans.revision ? { text: "Có lịch mới chờ duyệt", tone: "warn" }
+    planning: proposal?.revision === plans.revision ? { text: canAcceptProposal(plans) ? "Có lịch mới chờ duyệt" : "Lịch mới chưa dùng được", tone: "warn" }
       : accepted && outdated ? { text: "Cần tính lại lịch", tone: "warn" }
         : planFinish && daysLate > 0 ? { text: `Trễ ${daysLate} ngày`, tone: "warn" }
           : planFinish ? { text: `Xong ngày ${shortDate(planFinish)}`, tone: "good" }
@@ -2180,7 +2181,7 @@ export default function App() {
                 <div>
                   <span className="setup-flow-step">Bước 1 trên 3: công việc</span>
                   <h3 id="source-heading">{setupMethod === "ai" ? "Mô tả dự án để AI gợi ý" : setupMethod === "manual" ? "Thêm công việc đầu tiên" : "Nhóm bạn đang làm gì?"}</h3>
-                  <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Mỗi mẫu đã chia sẵn các giai đoạn và thứ tự làm. Chọn cái gần nhất, rồi sửa cho giống nhóm mình."}</p>
+                  <p className="helper">{setupMethod === "ai" ? "AI chỉ gợi ý. Bạn sẽ xem lại và xác nhận trước khi thêm vào dự án." : setupMethod === "manual" ? "Bắt đầu với việc quan trọng nhất. Bạn có thể thêm các việc khác sau." : "Mỗi mẫu đã chia sẵn các giai đoạn và thứ tự làm. Chọn cái gần nhất rồi sửa cho giống nhóm mình; thành viên thì bạn thêm ở bước sau."}</p>
                 </div>
                 <button type="button" className="button quiet" onClick={() => { assistant.cancelRequest(); setSetupMethod("choose"); }}>Đổi cách bắt đầu</button>
               </div>
@@ -2219,7 +2220,7 @@ export default function App() {
                 </div>
               ) : presetError ? (
                 <div role="alert" className="notice error"><p>{presetError}</p><button className="button" onClick={() => { setPresetError(""); setPresetRequest((number) => number + 1); }}>Tải lại mẫu</button></div>
-              ) : <p className="template-loading helper">Đang lấy các mẫu ra…</p>)}
+              ) : <p className="template-loading helper">Đang lấy các mẫu ra… Lần đầu mở có thể mất khoảng một phút vì máy chủ vừa thức dậy.</p>)}
             </section>}
 
             {setupStage === "members" && <section className="setup-flow-card" aria-labelledby="setup-team-step-heading">

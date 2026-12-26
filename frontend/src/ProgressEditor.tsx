@@ -200,7 +200,7 @@ export function ProgressEditor(props: ProgressEditorProps) {
           {proposed ? <>
             <small>Lịch mới vừa xếp</small>
             {proposedLate > 0 ? <strong className="is-late">Vẫn trễ {proposedLate} ngày</strong> : <strong className="is-ok">Kịp hạn</strong>}
-            <span>{proposed.finalDate ? `Dự kiến xong ${short(proposed.finalDate)}, hạn nộp ${short(proposed.deadline)}. ` : ""}Xem ở dưới rồi bấm Chấp nhận.</span>
+            <span>{proposed.finalDate ? `Dự kiến xong ${short(proposed.finalDate)}, hạn nộp ${short(proposed.deadline)}. ` : ""}{proposedLate > 0 ? "Chưa chấp nhận được, xem cách sửa ở dưới." : "Xem ở dưới rồi bấm Chấp nhận."}</span>
           </> : <>
             <small>Có kịp hạn không?</small>
             {late > 0 ? <strong className="is-late">Đang trễ {late} ngày</strong>
