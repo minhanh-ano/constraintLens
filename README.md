@@ -7,7 +7,7 @@ Trợ lý giúp nhóm sinh viên chia việc, xếp lịch đồ án và xếp l
 - **Dùng thử:** https://constraint-lens-eta.vercel.app/ (lần mở đầu có thể đợi khoảng 1 phút vì máy chủ miễn phí ngủ khi không ai dùng)
 - **Video demo:** https://www.youtube.com/watch?v=RoAng__JSOY
 
-![Màn hình Kế hoạch](docs/ui-evidence/dot-1b/03-ke-hoach.jpg)
+![Màn hình Kế hoạch](docs/man-hinh-ke-hoach.jpg)
 
 | Muốn xem | Ở đâu |
 |---|---|
